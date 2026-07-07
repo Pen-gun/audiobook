@@ -1,0 +1,145 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Better Auth models (User / Session / Account / Verification)
+//
+// These are generated/updated by the Better Auth CLI:
+//   npx @better-auth/cli generate
+// After they exist, wire the app-side relations (see the NOTEs on Progress /
+// Bookmark below) and add `progress Progress[]` / `bookmarks Bookmark[]`
+// back-relations on the generated User model.
+// ─────────────────────────────────────────────────────────────────────────────
+
+// ─────────────────────────────────────────────────────────────────────────────
+// App models
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Book {
+  id            String   @id @default(uuid())
+  title         String
+  author        String
+  description   String?
+  coverImageUrl String?
+  createdAt     DateTime @default(now())
+
+  chapters  Chapter[]
+  progress  Progress[]
+  bookmarks Bookmark[]
+}
+
+model Chapter {
+  id          String @id @default(uuid())
+  bookId      String
+  book        Book   @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  title       String
+  order       Int
+  audioUrl    String
+  durationSec Int
+
+  bookmarks Bookmark[]
+
+  @@index([bookId])
+}
+
+model Progress {
+  id          String   @id @default(uuid())
+  userId      String
+  bookId      String
+  book        Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  chapterId   String
+  positionSec Int      @default(0)
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, bookId])
+}
+
+model Bookmark {
+  id          String   @id @default(uuid())
+  userId      String
+  bookId      String
+  book        Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  chapterId   String
+  chapter     Chapter  @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  positionSec Int
+  note        String?
+  createdAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model User {
+  id            String    @id
+  name          String
+  email         String
+  emailVerified Boolean   @default(false)
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  sessions      Session[]
+  accounts      Account[]
+  progress      Progress[]
+  bookmarks     Bookmark[]
+
+  @@unique([email])
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([token])
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}

@@ -1,0 +1,21 @@
+services:
+  backend:
+    container_name: audiobook-backend
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "51213:51213"
+    env_file:
+      - ./backend/.env
+    depends_on:
+      - database
+
+  database:
+    container_name: audiobook-database
+    image: postgres:15.3-alpine
+    restart: always
+    ports:
+      - "5432:5432"
+    env_file:
+      - ./backend/.env
