@@ -1,0 +1,20 @@
+.DS_Store
+
+# Dependencies
+node_modules/
+backend/node_modules/
+
+# Build and cache output
+dist/
+backend/dist/
+coverage/
+*.tsbuildinfo
+
+# Environment files
+.env
+.env.*
+!backend/.env.example
+backend/.env
+
+# Misc local artifacts
+*.log

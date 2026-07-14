@@ -5,11 +5,21 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     ports:
-      - "51213:51213"
+      - "3000:3000"
     env_file:
       - ./backend/.env
+    environment:
+      # Inside the compose network the DB is reached via the `database` service
+      # name, not localhost — this overrides DATABASE_URL from ./backend/.env.
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@database:5432/${POSTGRES_DB}?schema=public
+      BETTER_AUTH_URL: http://localhost:3000
+      PORT: 3000
     depends_on:
-      - database
+      database:
+        condition: service_healthy
+    restart: always
+    networks:
+      - audiobook-network
 
   database:
     container_name: audiobook-database
@@ -19,3 +29,19 @@ services:
       - "5432:5432"
     env_file:
       - ./backend/.env
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - audiobook-network
+
+networks:
+  audiobook-network:
+    driver: bridge
+
+volumes:
+  db_data:
