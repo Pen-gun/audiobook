@@ -7,14 +7,17 @@ import { prisma } from "./prisma";
 const isProd = process.env.NODE_ENV === "production";
 
 /**
- * Origins allowed to send credentialed (cookie) requests to the auth handler.
- * Keep this in sync with the CORS `origin` list in `src/index.ts`.
- *
- * - http://localhost:3001 → future Next.js web dev server (placeholder)
- * React Native has no fixed origin; it talks to the API directly (no CORS),
- * so it does not need to be listed here.
+ * Origins allowed to send credentialed (cookie) requests to the auth handler
+ * and CORS. Comma-separated in TRUSTED_ORIGINS; defaults to the local web dev
+ * server. React Native has no fixed origin; it talks to the API directly (no
+ * CORS), so it does not need to be listed here.
  */
-export const trustedOrigins = ["http://localhost:3001"];
+export const trustedOrigins = (
+  process.env.TRUSTED_ORIGINS ?? "http://localhost:3001"
+)
+  .split(",")
+  .map((o) => o.trim())
+  .filter(Boolean);
 
 export const auth = betterAuth({
   database: prismaAdapter(prisma, {

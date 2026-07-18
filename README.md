@@ -63,6 +63,7 @@ The API expects the following values in `backend/.env`:
 - `BETTER_AUTH_SECRET`
 - `BETTER_AUTH_URL`
 - `PORT`
+- `TRUSTED_ORIGINS` - comma-separated browser origins allowed for CORS/auth
 
 ## API Endpoints
 

@@ -27,7 +27,8 @@ COPY package.json tsconfig.json prisma.config.ts ./
 COPY prisma ./prisma
 COPY src ./src
 COPY entrypoint.sh ./
-RUN chmod +x entrypoint.sh
+RUN chmod +x entrypoint.sh && chown -R node:node /app
+USER node
 
 EXPOSE 3000
 CMD ["./entrypoint.sh"]

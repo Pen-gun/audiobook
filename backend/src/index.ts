@@ -1,4 +1,4 @@
-import "dotenv/config";
+import "./lib/env";
 import { serve } from "@hono/node-server";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
@@ -21,6 +21,13 @@ app.use(
     credentials: true,
   })
 );
+
+// Catch unhandled errors (e.g. Prisma/DB failures) — log server-side, never
+// leak internals to the client.
+app.onError((err, c) => {
+  console.error(err);
+  return c.json({ error: "Internal server error" }, 500);
+});
 
 // Health check.
 app.get("/", (c) => c.json({ status: "ok", service: "audiobook-backend" }));
