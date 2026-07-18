@@ -1,15 +1,18 @@
-import "./lib/env";
+import "@/lib/env";
 import { serve } from "@hono/node-server";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
 
-import { auth, trustedOrigins } from "./lib/auth";
-import books from "./features/books/server/route";
-import chapters from "./features/chapters/server/route";
-import progress from "./features/progress/server/route";
+import authentication from "@/features/auth/server/route";
+import books from "@/features/books/server/route";
+import chapters from "@/features/chapters/server/route";
+import progress from "@/features/progress/server/route";
+import { apiJson } from "@/lib/apiHelper/api-response";
+import { trustedOrigins } from "@/lib/authHelper/auth";
+import { registerOpenApiDocs } from "./openapi";
 
-const app = new Hono();
+const app = new Hono().basePath("/api");
 
 // Request logging.
 app.use(logger());
@@ -30,17 +33,18 @@ app.use(
 // leak internals to the client.
 app.onError((err, c) => {
   console.error(err);
-  return c.json({ error: "Internal server error" }, 500);
+  return apiJson(c, { error: "Internal server error" }, 500);
 });
 
-// Health check.
-app.get("/", (c) => c.json({ status: "ok", service: "audiobook-backend" }));
+// Health check — GET /api/health.
+app.get("/health", (c) => apiJson(c, { status: "ok", service: "audiobook-backend" }));
 
-// Better Auth — handles /api/auth/sign-up/email, /sign-in/email, /get-session, etc.
-app.on(["POST", "GET"], "/api/auth/*", (c) => auth.handler(c.req.raw));
+// API docs — Swagger UI at /api/docs, raw spec at /api/openapi.json.
+registerOpenApiDocs(app);
 
 // App routes.
 const routes = app
+  .route("/auth", authentication)
   .route("/books", books)
   .route("/chapters", chapters)
   .route("/progress", progress);

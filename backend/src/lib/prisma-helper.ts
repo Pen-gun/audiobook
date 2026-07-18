@@ -1,6 +1,6 @@
 import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "../../generated/prisma/client";
+import { PrismaClient } from "@generated/prisma/client";
 
 // Reuse a single PrismaClient across hot-reloads in dev (tsx watch re-imports
 // modules) so we don't exhaust the Postgres connection pool with new clients.

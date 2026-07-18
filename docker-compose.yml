@@ -18,8 +18,8 @@ services:
       database:
         condition: service_healthy
     healthcheck:
-      # Hits GET / (the health endpoint). Alpine node image has no curl; use node.
-      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      # Hits GET /api/health. Alpine node image has no curl; use node.
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 30s
       timeout: 5s
       retries: 3

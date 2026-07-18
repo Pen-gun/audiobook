@@ -68,13 +68,20 @@ The API expects the following values in `backend/.env`:
 
 ## API Endpoints
 
-- `GET /` - health check
-- `GET /books` - list books with chapters
-- `GET /books/:id` - fetch a single book
-- `GET /chapters/:id` - fetch a single chapter
-- `GET /progress/:bookId` - fetch the current user's progress
-- `PUT /progress/:bookId` - upsert the current user's progress
+All routes live under `/api` (same structure as sajilopasal). Interactive docs:
+`GET /api/docs` (Swagger UI) — raw spec at `GET /api/openapi.json`.
+
+- `GET /api/health` - health check
+- `GET /api/books` - list books with chapters
+- `GET /api/books/:id` - fetch a single book
+- `GET /api/chapters/:id` - fetch a single chapter
+- `GET /api/progress/:bookId` - fetch the current user's progress
+- `PUT /api/progress/:bookId` - upsert the current user's progress
 - `/api/auth/*` - Better Auth routes
+
+JSON responses use a consistent envelope: success returns
+`{ statusCode, data, message, success: true }`; errors return
+`{ statusCode, data: null, message, success: false, errors }`.
 
 ## Notes
 

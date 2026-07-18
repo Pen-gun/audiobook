@@ -1,15 +1,17 @@
 import { Hono } from "hono";
-import { zValidator } from "@hono/zod-validator";
 
-import { prisma } from "../../../lib/prisma";
-import { sessionMiddleware } from "../../../lib/session-middleware";
-import { upsertProgressSchema } from "../schemas";
+import { apiJson } from "@/lib/apiHelper/api-response";
+import { apiZValidator as zValidator } from "@/lib/apiHelper/api-validator";
+import { authMiddleware } from "@/lib/authHelper/auth-middleware";
+import { prisma } from "@/lib/prisma-helper";
+
+import { upsertProgressSchema } from "../schema";
 
 // Both routes require an authenticated Better Auth session.
 const app = new Hono()
-  // GET /progress/:bookId — current user's progress for a book.
-  .get("/:bookId", sessionMiddleware, async (c) => {
-    const user = c.get("user");
+  // GET /api/progress/:bookId — current user's progress for a book.
+  .get("/:bookId", authMiddleware, async (c) => {
+    const { user } = c.get("session");
     const { bookId } = c.req.param();
 
     const progress = await prisma.progress.findUnique({
@@ -22,25 +24,25 @@ const app = new Hono()
     });
 
     if (!progress) {
-      return c.json({ error: "No progress found for this book" }, 404);
+      return apiJson(c, { error: "No progress found for this book" }, 404);
     }
 
-    return c.json({ data: progress });
+    return apiJson(c, { progress });
   })
-  // PUT /progress/:bookId — upsert the current user's progress for a book.
+  // PUT /api/progress/:bookId — upsert the current user's progress for a book.
   .put(
     "/:bookId",
-    sessionMiddleware,
+    authMiddleware,
     zValidator("json", upsertProgressSchema),
     async (c) => {
-      const user = c.get("user");
+      const { user } = c.get("session");
       const { bookId } = c.req.param();
       const { chapterId, positionSec } = c.req.valid("json");
 
       // Guard against pointing progress at a non-existent book.
       const book = await prisma.book.findUnique({ where: { id: bookId } });
       if (!book) {
-        return c.json({ error: "Book not found" }, 404);
+        return apiJson(c, { error: "Book not found" }, 404);
       }
 
       const progress = await prisma.progress.upsert({
@@ -62,7 +64,7 @@ const app = new Hono()
         },
       });
 
-      return c.json({ data: progress });
+      return apiJson(c, { progress });
     }
   );
 

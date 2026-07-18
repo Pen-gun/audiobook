@@ -1,9 +1,10 @@
 import { Hono } from "hono";
 
-import { prisma } from "../../../lib/prisma";
+import { apiJson } from "@/lib/apiHelper/api-response";
+import { prisma } from "@/lib/prisma-helper";
 
 const app = new Hono()
-  // GET /chapters/:id — single chapter details.
+  // GET /api/chapters/:id — single chapter details.
   .get("/:id", async (c) => {
     const { id } = c.req.param();
     const chapter = await prisma.chapter.findUnique({
@@ -11,10 +12,10 @@ const app = new Hono()
     });
 
     if (!chapter) {
-      return c.json({ error: "Chapter not found" }, 404);
+      return apiJson(c, { error: "Chapter not found" }, 404);
     }
 
-    return c.json({ data: chapter });
+    return apiJson(c, { chapter });
   });
 
 export default app;

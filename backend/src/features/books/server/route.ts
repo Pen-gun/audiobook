@@ -1,9 +1,10 @@
 import { Hono } from "hono";
 
-import { prisma } from "../../../lib/prisma";
+import { apiJson } from "@/lib/apiHelper/api-response";
+import { prisma } from "@/lib/prisma-helper";
 
 const app = new Hono()
-  // GET /books — list all books with their chapters (chapters ordered).
+  // GET /api/books — list all books with their chapters (chapters ordered).
   .get("/", async (c) => {
     const books = await prisma.book.findMany({
       orderBy: { createdAt: "desc" },
@@ -13,9 +14,9 @@ const app = new Hono()
         },
       },
     });
-    return c.json({ data: books });
+    return apiJson(c, { books });
   })
-  // GET /books/:id — single book with chapters ordered by `order`.
+  // GET /api/books/:id — single book with chapters ordered by `order`.
   .get("/:id", async (c) => {
     const { id } = c.req.param();
     const book = await prisma.book.findUnique({
@@ -28,10 +29,10 @@ const app = new Hono()
     });
 
     if (!book) {
-      return c.json({ error: "Book not found" }, 404);
+      return apiJson(c, { error: "Book not found" }, 404);
     }
 
-    return c.json({ data: book });
+    return apiJson(c, { book });
   });
 
 export default app;
