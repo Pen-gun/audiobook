@@ -5,4 +5,4 @@ echo "▶ Applying database migrations..."
 npx prisma migrate deploy
 
 echo "▶ Starting audiobook backend..."
-exec npm run start
+exec node dist/index.js

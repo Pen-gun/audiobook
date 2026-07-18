@@ -2,7 +2,12 @@
   "permissions": {
     "allow": [
       "Bash(node -e \"const p=require\\('./node_modules/better-auth/package.json'\\); console.log\\(JSON.stringify\\(p.exports['./adapters/prisma'],null,1\\)\\)\")",
-      "Bash(npx tsx -e ' *)"
+      "Bash(npx tsx -e ' *)",
+      "Bash(docker compose *)",
+      "Bash(curl -s https://hono.dev/docs/guides/best-practices)",
+      "Bash(grep -v '^\\\\s*$')",
+      "Bash(curl -s https://hono.dev/llms-small.txt)",
+      "Bash(curl -s https://hono.dev/docs/getting-started/nodejs)"
     ]
   },
   "enabledPlugins": {

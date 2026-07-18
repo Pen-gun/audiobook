@@ -44,8 +44,9 @@ The compose file maps the API to `http://localhost:3000` and PostgreSQL to `loca
 Available in `backend/package.json`:
 
 - `npm run dev` - start the API in watch mode
-- `npm run build` - type-check the project
-- `npm run start` - run the API without watch mode
+- `npm run typecheck` - type-check the project
+- `npm run build` - type-check and bundle the API to `dist/`
+- `npm run start` - run the built API from `dist/`
 - `npm run prisma:migrate` - create and apply a Prisma migration
 - `npm run prisma:generate` - generate Prisma client code
 - `npm run prisma:studio` - open Prisma Studio
