@@ -1,12 +1,23 @@
-node_modules
-dist
+# Dependencies
+node_modules/
 
-# Keep environment variables out of version control
+# Build output
+dist/
+
+# Prisma / generated artifacts
+generated/
+
+# Environment files
 .env
-.env.local
-
-# Prisma generated client
-/generated
+.env.*
+!.env.example
 
 # Logs
 *.log
+npm-debug.log*
+
+# TypeScript cache
+*.tsbuildinfo
+
+# OS junk
+.DS_Store
