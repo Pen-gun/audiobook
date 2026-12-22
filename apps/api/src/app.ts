@@ -4,6 +4,7 @@ import { logger } from "hono/logger";
 
 import me from "#src/features/access-control/server/route";
 import authentication from "#src/features/auth/server/route";
+import bookmarks from "#src/features/bookmarks/server/route";
 import books from "#src/features/books/server/route";
 import chapters from "#src/features/chapters/server/route";
 import genres from "#src/features/genres/server/route";
@@ -48,6 +49,7 @@ const routes = app
   .route("/auth", authentication)
   .route("/me", me)
   .route("/books", books)
+  .route("/bookmarks", bookmarks)
   .route("/chapters", chapters)
   .route("/genres", genres)
   .route("/home", home)

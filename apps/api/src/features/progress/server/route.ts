@@ -1,71 +1,39 @@
+import { paginationQuery, upsertProgressBody } from "@audiobook/shared";
 import { Hono } from "hono";
+import { z } from "zod";
 
 import { apiJson } from "#src/lib/apiHelper/api-response";
 import { apiZValidator as zValidator } from "#src/lib/apiHelper/api-validator";
 import { authMiddleware } from "#src/lib/authHelper/auth-middleware";
-import { prisma } from "#src/lib/prisma-helper";
+import { getProgress, listProgress, upsertProgress } from "../service";
 
-import { upsertProgressBody as upsertProgressSchema } from "@audiobook/shared";
+const listQuery = paginationQuery.extend({
+  status: z.enum(["in_progress", "finished"]).default("in_progress"),
+});
 
-// Both routes require an authenticated Better Auth session.
 const app = new Hono()
-  // GET /api/progress/:bookId — current user's progress for a book.
+  // GET /api/progress?status= — registered before /:bookId.
+  .get("/", authMiddleware, zValidator("query", listQuery), async (c) => {
+    const { user } = c.get("session");
+    const { status, cursor, limit } = c.req.valid("query");
+    return apiJson(c, await listProgress(user.id, status, { cursor, limit }));
+  })
+  // GET /api/progress/:bookId — null when nothing recorded yet.
   .get("/:bookId", authMiddleware, async (c) => {
     const { user } = c.get("session");
-    const { bookId } = c.req.param();
-
-    const progress = await prisma.progress.findUnique({
-      where: {
-        userId_bookId: {
-          userId: user.id,
-          bookId,
-        },
-      },
-    });
-
-    if (!progress) {
-      return apiJson(c, { error: "No progress found for this book" }, 404);
-    }
-
+    const progress = await getProgress(user.id, c.req.param("bookId"));
     return apiJson(c, { progress });
   })
-  // PUT /api/progress/:bookId — upsert the current user's progress for a book.
-  .put(
-    "/:bookId",
-    authMiddleware,
-    zValidator("json", upsertProgressSchema),
-    async (c) => {
-      const { user } = c.get("session");
-      const { bookId } = c.req.param();
-      const { chapterId, positionSec } = c.req.valid("json");
-
-      // Guard against pointing progress at a non-existent book.
-      const book = await prisma.book.findUnique({ where: { id: bookId } });
-      if (!book) {
-        return apiJson(c, { error: "Book not found" }, 404);
-      }
-
-      const progress = await prisma.progress.upsert({
-        where: {
-          userId_bookId: {
-            userId: user.id,
-            bookId,
-          },
-        },
-        update: {
-          chapterId,
-          positionSec,
-        },
-        create: {
-          userId: user.id,
-          bookId,
-          chapterId,
-          positionSec,
-        },
-      });
-
-      return apiJson(c, { progress });
+  // PUT /api/progress/:bookId
+  .put("/:bookId", authMiddleware, zValidator("json", upsertProgressBody), async (c) => {
+    const { user } = c.get("session");
+    const result = await upsertProgress(user.id, c.req.param("bookId"), c.req.valid("json"));
+    if (!result.ok) {
+      return result.code === "BOOK_UNAVAILABLE"
+        ? apiJson(c, { error: "Book is not available", code: result.code }, 404)
+        : apiJson(c, { error: "Chapter does not belong to this book", code: result.code }, 400);
     }
-  );
+    return apiJson(c, { progress: result.progress });
+  });
 
 export default app;
