@@ -6,6 +6,8 @@ import me from "#src/features/access-control/server/route";
 import authentication from "#src/features/auth/server/route";
 import books from "#src/features/books/server/route";
 import chapters from "#src/features/chapters/server/route";
+import genres from "#src/features/genres/server/route";
+import home from "#src/features/home/server/route";
 import progress from "#src/features/progress/server/route";
 import { apiJson } from "#src/lib/apiHelper/api-response";
 import { trustedOrigins } from "#src/lib/authHelper/auth";
@@ -47,6 +49,8 @@ const routes = app
   .route("/me", me)
   .route("/books", books)
   .route("/chapters", chapters)
+  .route("/genres", genres)
+  .route("/home", home)
   .route("/progress", progress);
 
 // Exported for a typed hono/client (`hc<AppType>`) in the web/mobile apps.
