@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
 
+import adminBooks from "#src/features/admin-books/server/route";
 import me from "#src/features/access-control/server/route";
 import authentication from "#src/features/auth/server/route";
 import bookmarks from "#src/features/bookmarks/server/route";
@@ -12,6 +13,7 @@ import home from "#src/features/home/server/route";
 import library from "#src/features/library/server/route";
 import progress from "#src/features/progress/server/route";
 import reviews from "#src/features/reviews/server/route";
+import uploads from "#src/features/uploads/server/route";
 import { apiJson } from "#src/lib/apiHelper/api-response";
 import { trustedOrigins } from "#src/lib/authHelper/auth";
 import { registerOpenApiDocs } from "#src/openapi";
@@ -50,6 +52,8 @@ registerOpenApiDocs(app);
 const routes = app
   .route("/auth", authentication)
   .route("/me", me)
+  .route("/admin/books", adminBooks)
+  .route("/admin/uploads", uploads)
   .route("/books", books)
   .route("/bookmarks", bookmarks)
   .route("/chapters", chapters)
