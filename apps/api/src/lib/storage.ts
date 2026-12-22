@@ -45,6 +45,9 @@ function s3(): S3Client {
     region: process.env.S3_REGION,
     ...(process.env.S3_ENDPOINT ? { endpoint: process.env.S3_ENDPOINT } : {}),
     forcePathStyle: process.env.S3_FORCE_PATH_STYLE === "true",
+    // Newer SDKs add a CRC32 of an empty body to presigned PUTs; break uploads.
+    requestChecksumCalculation: "WHEN_REQUIRED",
+    responseChecksumValidation: "WHEN_REQUIRED",
     credentials: {
       accessKeyId: process.env.S3_ACCESS_KEY_ID!,
       secretAccessKey: process.env.S3_SECRET_ACCESS_KEY!,
@@ -76,7 +79,7 @@ export async function presignPut(
       ContentType: contentType,
       ContentLength: sizeBytes,
     }),
-    { expiresIn: PUT_EXPIRES_SEC },
+    { expiresIn: PUT_EXPIRES_SEC, signableHeaders: new Set(["content-type"]) },
   );
   return { url, expiresAt: new Date(Date.now() + PUT_EXPIRES_SEC * 1000).toISOString() };
 }

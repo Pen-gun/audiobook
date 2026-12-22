@@ -36,6 +36,11 @@ describe("storage", () => {
   it("presigns PUT for 900s", async () => {
     const { url } = await presignPut("audio/b1/x.mp3", "audio/mpeg", 1234);
     expect(url).toContain("X-Amz-Expires=900");
+    expect(url.toLowerCase()).not.toContain("x-amz-checksum");
+    expect(url.toLowerCase()).not.toContain("x-amz-sdk-checksum");
+    const signed = decodeURIComponent(new URL(url).searchParams.get("X-Amz-SignedHeaders")!);
+    expect(signed).toContain("content-length");
+    expect(signed).toContain("content-type");
   });
 
   it("builds public cover urls", () => {
