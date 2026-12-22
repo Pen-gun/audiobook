@@ -2,6 +2,7 @@ import "dotenv/config";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 
+import { sendEmail } from "#src/lib/email";
 import { prisma } from "#src/lib/prisma-helper";
 
 const isProd = process.env.NODE_ENV === "production";
@@ -19,6 +20,17 @@ export const trustedOrigins = (
   .map((o) => o.trim())
   .filter(Boolean);
 
+const webUrl = (process.env.WEB_URL ?? "http://localhost:3001").replace(/\/+$/, "");
+const googleId = process.env.GOOGLE_CLIENT_ID?.trim();
+const googleSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
+const cookieDomain = process.env.COOKIE_DOMAIN?.trim() || undefined;
+
+const escapeHtml = (s: string) =>
+  s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+const linkEmail = (heading: string, link: string, cta: string) =>
+  `<p>${escapeHtml(heading)}</p><p><a href="${link}">${escapeHtml(cta)}</a></p><p>If the button does not work, copy this link: ${link}</p>`;
+
 export const auth = betterAuth({
   database: prismaAdapter(prisma, {
     provider: "postgresql",
@@ -27,7 +39,54 @@ export const auth = betterAuth({
   baseURL: process.env.BETTER_AUTH_URL,
   emailAndPassword: {
     enabled: true,
+    // Unverified users may sign in and browse; streaming checks emailVerified.
+    requireEmailVerification: false,
+    sendResetPassword: async ({ user, token }) => {
+      const link = `${webUrl}/reset-password?token=${encodeURIComponent(token)}`;
+      void sendEmail({
+        to: user.email,
+        subject: "Reset your password",
+        html: linkEmail("Reset your Audiobook password.", link, "Reset password"),
+      });
+    },
   },
+  emailVerification: {
+    sendOnSignUp: true,
+    autoSignInAfterVerification: true,
+    sendVerificationEmail: async ({ user, token }) => {
+      const link = `${webUrl}/verify-email?token=${encodeURIComponent(token)}`;
+      void sendEmail({
+        to: user.email,
+        subject: "Verify your email address",
+        html: linkEmail("Confirm your email to finish setting up Audiobook.", link, "Verify email"),
+      });
+    },
+  },
+  ...(googleId && googleSecret
+    ? { socialProviders: { google: { clientId: googleId, clientSecret: googleSecret } } }
+    : {}),
+  databaseHooks: {
+    user: {
+      create: {
+        after: async (user) => {
+          try {
+            const role = await prisma.role.findUnique({ where: { key: "listener" } });
+            if (!role) {
+              console.error("[auth] listener role missing; new user has no role", user.id);
+              return;
+            }
+            await prisma.userRole.createMany({
+              data: [{ userId: user.id, roleId: role.id }],
+              skipDuplicates: true,
+            });
+          } catch (err) {
+            console.error("[auth] failed to attach listener role", err);
+          }
+        },
+      },
+    },
+  },
+  rateLimit: { enabled: process.env.NODE_ENV !== "test", window: 60, max: 20 },
   user: {
     additionalFields: {
       isSuperAdmin: { type: "boolean", required: false, defaultValue: false, input: false },
@@ -40,6 +99,8 @@ export const auth = betterAuth({
     // exercised with curl / Postman locally (no Origin header) without hitting
     // MISSING_OR_NULL_ORIGIN. This MUST stay enabled in production.
     disableCSRFCheck: !isProd,
+    crossSubDomainCookies: { enabled: !!cookieDomain, domain: cookieDomain },
+    defaultCookieAttributes: { sameSite: "lax", secure: isProd },
   },
 });
 

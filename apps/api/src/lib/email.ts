@@ -1,0 +1,40 @@
+import "dotenv/config";
+import { Resend } from "resend";
+
+export type EmailMsg = { to: string; subject: string; html: string };
+
+const outbox: EmailMsg[] = [];
+
+/** Test-only: emails captured instead of sent (NODE_ENV=test). */
+export const getOutbox = (): EmailMsg[] => outbox;
+export const clearOutbox = (): void => {
+  outbox.length = 0;
+};
+
+const DEFAULT_FROM = "Audiobook <onboarding@resend.dev>";
+
+let resend: Resend | undefined;
+
+/**
+ * Sends via Resend when RESEND_API_KEY is set (non-empty), otherwise logs to the
+ * console. In NODE_ENV=test it only records to the outbox, never calling Resend.
+ */
+export async function sendEmail(msg: EmailMsg): Promise<void> {
+  if (process.env.NODE_ENV === "test") {
+    outbox.push(msg);
+    return;
+  }
+  const apiKey = process.env.RESEND_API_KEY?.trim();
+  if (!apiKey) {
+    console.log(`[email] (no RESEND_API_KEY) to=${msg.to} subject=${msg.subject}\n${msg.html}`);
+    return;
+  }
+  resend ??= new Resend(apiKey);
+  const { error } = await resend.emails.send({
+    from: process.env.EMAIL_FROM?.trim() || DEFAULT_FROM,
+    to: msg.to,
+    subject: msg.subject,
+    html: msg.html,
+  });
+  if (error) console.error("[email] Resend failed:", error);
+}
