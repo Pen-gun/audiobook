@@ -62,6 +62,7 @@ All variables are in `apps/api/.env.example`. Copy it to `apps/api/.env`.
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | no | Google sign-in; enabled only when both are set (redirect URI `<BETTER_AUTH_URL>/api/auth/callback/google`) |
 | `COOKIE_DOMAIN` | no | Shared parent domain for session cookies across subdomains; leave unset locally |
 | `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_PASSWORD` | seed only | Credentials of the super admin created by the seed script |
+| `SEED_DEMO` | seed only | Demo books are seeded unless `NODE_ENV=production`; set `SEED_DEMO=1` to seed them in production too |
 | `S3_ENDPOINT` | no | S3 endpoint; unset for AWS S3 (`http://localhost:8333` for local SeaweedFS) |
 | `S3_REGION` | yes | S3 region (`us-east-1` locally) |
 | `S3_BUCKET` | yes | Bucket name (`audiobook`) |
@@ -84,7 +85,7 @@ All variables are in `apps/api/.env.example`. Copy it to `apps/api/.env`.
 
 ## Database: reset and seed
 
-The seed script creates the system roles and the super admin from `SUPER_ADMIN_EMAIL` / `SUPER_ADMIN_PASSWORD`. The super admin can only be created this way; no route can grant or clear it.
+The seed script creates the system roles and the super admin from `SUPER_ADMIN_EMAIL` / `SUPER_ADMIN_PASSWORD`. The super admin can only be created this way; no route can grant or clear it. It is safe to re-run: roles, permissions, genres and the super admin are upserted, and each demo book is created only if no book has its slug yet (existing books and listeners' progress, reviews and library entries are never touched).
 
 ```bash
 pnpm --filter @audiobook/api exec prisma migrate reset --force
