@@ -9,7 +9,9 @@ import books from "#src/features/books/server/route";
 import chapters from "#src/features/chapters/server/route";
 import genres from "#src/features/genres/server/route";
 import home from "#src/features/home/server/route";
+import library from "#src/features/library/server/route";
 import progress from "#src/features/progress/server/route";
+import reviews from "#src/features/reviews/server/route";
 import { apiJson } from "#src/lib/apiHelper/api-response";
 import { trustedOrigins } from "#src/lib/authHelper/auth";
 import { registerOpenApiDocs } from "#src/openapi";
@@ -53,7 +55,9 @@ const routes = app
   .route("/chapters", chapters)
   .route("/genres", genres)
   .route("/home", home)
-  .route("/progress", progress);
+  .route("/library", library)
+  .route("/progress", progress)
+  .route("/reviews", reviews);
 
 // Exported for a typed hono/client (`hc<AppType>`) in the web/mobile apps.
 export type AppType = typeof routes;
