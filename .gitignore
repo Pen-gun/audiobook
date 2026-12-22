@@ -2,19 +2,21 @@
 
 # Dependencies
 node_modules/
-backend/node_modules/
+apps/*/node_modules/
+packages/*/node_modules/
 
 # Build and cache output
 dist/
-backend/dist/
+apps/*/dist/
 coverage/
 *.tsbuildinfo
+.turbo/
 
 # Environment files
 .env
 .env.*
-!backend/.env.example
-backend/.env
+!apps/api/.env.example
+apps/api/.env
 
 # Misc local artifacts
 *.log

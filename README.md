@@ -4,7 +4,7 @@ Backend for the Audiobook app. It is a standalone Hono REST API powered by Bette
 
 ## Project Structure
 
-- `backend/` contains the API server, Prisma schema, seed script, and generated client.
+- `apps/api/` contains the API server, Prisma schema, seed script, and generated client.
 - `docker-compose.yml` runs the backend and PostgreSQL together for local development.
 
 ## Requirements
@@ -14,19 +14,18 @@ Backend for the Audiobook app. It is a standalone Hono REST API powered by Bette
 
 ## Setup
 
-1. Install dependencies inside `backend/`.
-2. Copy `backend/.env.example` to `backend/.env` and fill in the values.
+1. Install dependencies from the repo root (pnpm workspace + Turborepo).
+2. Copy `apps/api/.env.example` to `apps/api/.env` and fill in the values.
 3. Generate Prisma artifacts and apply the database migration.
 4. Start the API.
 
 Example:
 
 ```bash
-cd backend
-npm install
-npm run prisma:generate
-npm run prisma:migrate
-npm run dev
+pnpm install
+pnpm --filter @audiobook/api prisma:generate
+pnpm --filter @audiobook/api prisma:migrate
+pnpm dev        # turbo run dev
 ```
 
 ## Docker Compose
@@ -41,21 +40,22 @@ The compose file maps the API to `http://localhost:3000` and PostgreSQL to `loca
 
 ## Scripts
 
-Available in `backend/package.json`:
+Root scripts (`pnpm dev | build | typecheck | test`) run through Turborepo. Scripts in `apps/api/package.json` (run with `pnpm --filter @audiobook/api <script>`):
 
-- `npm run dev` - start the API in watch mode
-- `npm run typecheck` - type-check the project
-- `npm run build` - type-check and bundle the API to `dist/`
-- `npm run start` - run the built API from `dist/`
-- `npm run prisma:migrate` - create and apply a Prisma migration
-- `npm run prisma:generate` - generate Prisma client code
-- `npm run prisma:studio` - open Prisma Studio
-- `npm run db:seed` - seed the database
-- `npm run auth:generate` - generate Better Auth artifacts
+- `dev` - start the API in watch mode
+- `test` - run Vitest
+- `typecheck` - type-check the project
+- `build` - type-check and bundle the API to `dist/`
+- `start` - run the built API from `dist/`
+- `prisma:migrate` - create and apply a Prisma migration
+- `prisma:generate` - generate Prisma client code
+- `prisma:studio` - open Prisma Studio
+- `db:seed` - seed the database
+- `auth:generate` - generate Better Auth artifacts
 
 ## Environment Variables
 
-The API expects the following values in `backend/.env`:
+The API expects the following values in `apps/api/.env`:
 
 - `DATABASE_URL`
 - `POSTGRES_USER`
@@ -86,4 +86,4 @@ JSON responses use a consistent envelope: success returns
 ## Notes
 
 - `progress` routes require an authenticated Better Auth session.
-- Prisma schema and seed files live in `backend/prisma/`.
+- Prisma schema and seed files live in `apps/api/prisma/`.
