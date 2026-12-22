@@ -19,6 +19,7 @@ import reviews from "#src/features/reviews/server/route";
 import uploads from "#src/features/uploads/server/route";
 import { apiJson } from "#src/lib/apiHelper/api-response";
 import { trustedOrigins } from "#src/lib/authHelper/auth";
+import { prisma } from "#src/lib/prisma-helper";
 import { registerOpenApiDocs } from "#src/openapi";
 
 const app = new Hono().basePath("/api");
@@ -47,6 +48,17 @@ app.onError((err, c) => {
 
 // Health check — GET /api/health.
 app.get("/health", (c) => apiJson(c, { status: "ok", service: "audiobook-backend" }));
+
+// Readiness probe � GET /api/ready. 200 only when the database answers.
+app.get("/ready", async (c) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    return apiJson(c, { status: "ready" });
+  } catch (err) {
+    console.error("readiness check failed", err);
+    return apiJson(c, { error: "unavailable", code: "UNAVAILABLE" }, 503);
+  }
+});
 
 // API docs — Swagger UI at /api/docs, raw spec at /api/openapi.json.
 registerOpenApiDocs(app);

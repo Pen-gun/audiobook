@@ -1,356 +1,384 @@
+import {
+  createBookBody,
+  createBookmarkBody,
+  createChapterBody,
+  libraryQuery,
+  paginationQuery,
+  presignUploadBody,
+  reorderChaptersBody,
+  roleBody,
+  setBookStatusBody,
+  setUserRolesBody,
+  startImportBody,
+  updateBookBody,
+  updateBookmarkBody,
+  upsertProgressBody,
+  upsertReviewBody,
+  bookListQuery,
+} from "@audiobook/shared";
 import type { Hono } from "hono";
+import { z } from "zod";
 
-// Hand-written OpenAPI 3.1 spec (same approach as sajilopasal). JSON responses
-// use a consistent envelope: successful responses return
-// `{ statusCode, data, message, success: true }`; errors return
-// `{ statusCode, data: null, message, success: false, errors }`.
+// OpenAPI 3.1 spec assembled from a route table. Request bodies / queries come
+// from the same zod schemas the routes validate with (`z.toJSONSchema`), so the
+// document cannot drift from the validators. Responses use the API envelope:
+// success `{ statusCode, data, message, success: true }`, errors
+// `{ statusCode, data: null, message, success: false, errors, code? }`.
+
+type Auth = "none" | "optional" | "session";
+
+interface RouteDoc {
+  method: "get" | "post" | "put" | "patch" | "delete";
+  path: string; // OpenAPI style, without the /api prefix
+  tag: string;
+  summary: string;
+  auth?: Auth;
+  /** Permission key(s) required (any of). Super admin always passes. */
+  permission?: string;
+  superAdmin?: boolean;
+  description?: string;
+  body?: z.ZodType;
+  query?: z.ZodType;
+  noContent?: boolean;
+}
+
+const json = (schema: z.ZodType) =>
+  z.toJSONSchema(schema, { io: "input", unrepresentable: "any" }) as Record<string, unknown>;
+
+const listQuery = paginationQuery.extend({ q: z.string().optional(), status: z.string().optional() });
+const usersQuery = paginationQuery.extend({ q: z.string().optional() });
+const searchQuery = z.object({ q: z.string().min(1).max(200) });
+const bookmarksQuery = z.object({ bookId: z.string().min(1) });
+const progressQuery = paginationQuery.extend({ status: z.enum(["in_progress", "finished"]).optional() });
+const reviewsQuery = paginationQuery.extend({ bookId: z.string().min(1) });
+const genreBody = z.object({ name: z.string().min(1).max(60) });
+const chapterTitleBody = z.object({ title: z.string().min(1).max(200) });
+
+const routes: RouteDoc[] = [
+  { method: "get", path: "/health", tag: "Health", summary: "Liveness check" },
+  {
+    method: "get",
+    path: "/ready",
+    tag: "Health",
+    summary: "Readiness probe",
+    description: "200 when the database answers `SELECT 1`, otherwise 503 with code `UNAVAILABLE`.",
+  },
+
+  // Auth (Better Auth)
+  { method: "post", path: "/auth/sign-up/email", tag: "Auth", summary: "Sign up with email and password" },
+  { method: "post", path: "/auth/sign-in/email", tag: "Auth", summary: "Sign in with email and password" },
+  { method: "get", path: "/auth/get-session", tag: "Auth", summary: "Get the current session", auth: "session" },
+  { method: "post", path: "/auth/sign-out", tag: "Auth", summary: "Sign out", auth: "session" },
+
+  // Me
+  { method: "get", path: "/me", tag: "Me", summary: "Current user and roles", auth: "session" },
+  {
+    method: "get",
+    path: "/me/permissions",
+    tag: "Me",
+    summary: "Current user's effective permissions",
+    auth: "session",
+  },
+
+  // Catalogue
+  { method: "get", path: "/home", tag: "Catalogue", summary: "Home shelves", auth: "optional" },
+  {
+    method: "get",
+    path: "/books",
+    tag: "Catalogue",
+    summary: "List / search published books",
+    query: bookListQuery,
+  },
+  { method: "get", path: "/books/{slug}", tag: "Catalogue", summary: "Get a published book by slug" },
+  { method: "get", path: "/genres", tag: "Genres", summary: "List genres with published-book counts" },
+  {
+    method: "post",
+    path: "/genres",
+    tag: "Genres",
+    summary: "Create a genre",
+    auth: "session",
+    permission: "genre:manage",
+    body: genreBody,
+  },
+  {
+    method: "patch",
+    path: "/genres/{id}",
+    tag: "Genres",
+    summary: "Rename a genre",
+    auth: "session",
+    permission: "genre:manage",
+    body: genreBody,
+  },
+  {
+    method: "delete",
+    path: "/genres/{id}",
+    tag: "Genres",
+    summary: "Delete a genre",
+    auth: "session",
+    permission: "genre:manage",
+  },
+
+  // Listening
+  {
+    method: "get",
+    path: "/chapters/{id}/stream",
+    tag: "Listening",
+    summary: "Presigned audio URL for a chapter",
+    description:
+      "Requires a verified email. Returns `{ url, expiresAt }` (presigned GET, 3600 s). 404 `BOOK_UNAVAILABLE` for unpublished books.",
+    auth: "session",
+  },
+  { method: "get", path: "/progress", tag: "Listening", summary: "List listening progress", auth: "session", query: progressQuery },
+  { method: "get", path: "/progress/{bookId}", tag: "Listening", summary: "Progress for a book", auth: "session" },
+  {
+    method: "put",
+    path: "/progress/{bookId}",
+    tag: "Listening",
+    summary: "Upsert progress for a book",
+    description: "Position is clamped to the chapter duration; a chapter from another book returns 400.",
+    auth: "session",
+    body: upsertProgressBody,
+  },
+  { method: "get", path: "/bookmarks", tag: "Listening", summary: "List bookmarks for a book", auth: "session", query: bookmarksQuery },
+  { method: "post", path: "/bookmarks", tag: "Listening", summary: "Create a bookmark", auth: "session", body: createBookmarkBody },
+  { method: "patch", path: "/bookmarks/{id}", tag: "Listening", summary: "Update a bookmark", auth: "session", body: updateBookmarkBody },
+  { method: "delete", path: "/bookmarks/{id}", tag: "Listening", summary: "Delete a bookmark", auth: "session", noContent: true },
+
+  // Library
+  { method: "get", path: "/library", tag: "Library", summary: "List saved / in-progress / finished books", auth: "session", query: libraryQuery },
+  { method: "get", path: "/library/{bookId}", tag: "Library", summary: "Is the book saved?", auth: "session" },
+  { method: "put", path: "/library/{bookId}", tag: "Library", summary: "Save a book", auth: "session" },
+  { method: "delete", path: "/library/{bookId}", tag: "Library", summary: "Remove a book from the library", auth: "session", noContent: true },
+
+  // Reviews
+  { method: "get", path: "/reviews", tag: "Reviews", summary: "List reviews for a book", query: reviewsQuery },
+  { method: "get", path: "/reviews/mine/{bookId}", tag: "Reviews", summary: "The caller's review of a book", auth: "session" },
+  { method: "put", path: "/reviews/{bookId}", tag: "Reviews", summary: "Create or update the caller's review", auth: "session", body: upsertReviewBody },
+  { method: "delete", path: "/reviews/{bookId}", tag: "Reviews", summary: "Delete the caller's review", auth: "session", noContent: true },
+  {
+    method: "delete",
+    path: "/reviews/id/{reviewId}",
+    tag: "Reviews",
+    summary: "Delete any review (moderation)",
+    auth: "session",
+    permission: "review:delete:any",
+    noContent: true,
+  },
+
+  // Admin: books
+  {
+    method: "get",
+    path: "/admin/books",
+    tag: "Admin Books",
+    summary: "List books (own or all, by permission)",
+    auth: "session",
+    permission: "book:update:any or book:update:own",
+    query: listQuery,
+  },
+  { method: "post", path: "/admin/books", tag: "Admin Books", summary: "Create a book", auth: "session", permission: "book:create", body: createBookBody },
+  {
+    method: "get",
+    path: "/admin/books/{id}",
+    tag: "Admin Books",
+    summary: "Get a book with chapters",
+    auth: "session",
+    permission: "book:update:own (own books) or book:update:any",
+  },
+  {
+    method: "patch",
+    path: "/admin/books/{id}",
+    tag: "Admin Books",
+    summary: "Update a book",
+    auth: "session",
+    permission: "book:update:own (own books) or book:update:any",
+    body: updateBookBody,
+  },
+  {
+    method: "post",
+    path: "/admin/books/{id}/status",
+    tag: "Admin Books",
+    summary: "Change book status (publish, unpublish, archive)",
+    description: "Publishing needs `book:publish`; archiving needs the book:delete permission; the last chapter of a published book cannot be removed.",
+    auth: "session",
+    permission: "book:publish (publish), book:delete:own / book:delete:any (archive), otherwise book:update:own / book:update:any",
+    body: setBookStatusBody,
+  },
+  {
+    method: "delete",
+    path: "/admin/books/{id}",
+    tag: "Admin Books",
+    summary: "Permanently delete an archived book and its S3 objects",
+    auth: "session",
+    superAdmin: true,
+  },
+  {
+    method: "post",
+    path: "/admin/books/{id}/chapters",
+    tag: "Admin Books",
+    summary: "Add a chapter",
+    auth: "session",
+    permission: "book:update:own (own books) or book:update:any",
+    body: createChapterBody,
+  },
+  {
+    method: "put",
+    path: "/admin/books/{id}/chapters/order",
+    tag: "Admin Books",
+    summary: "Reorder chapters",
+    auth: "session",
+    permission: "book:update:own (own books) or book:update:any",
+    body: reorderChaptersBody,
+  },
+  {
+    method: "patch",
+    path: "/admin/books/{id}/chapters/{chapterId}",
+    tag: "Admin Books",
+    summary: "Rename a chapter",
+    auth: "session",
+    permission: "book:update:own (own books) or book:update:any",
+    body: chapterTitleBody,
+  },
+  {
+    method: "delete",
+    path: "/admin/books/{id}/chapters/{chapterId}",
+    tag: "Admin Books",
+    summary: "Delete a chapter",
+    auth: "session",
+    permission: "book:update:own (own books) or book:update:any",
+  },
+
+  // Admin: uploads
+  {
+    method: "post",
+    path: "/admin/uploads/presign",
+    tag: "Admin Uploads",
+    summary: "Presigned PUT URL for a cover or audio upload",
+    auth: "session",
+    permission: "book:update:own (own books) or book:update:any",
+    body: presignUploadBody,
+  },
+
+  // Admin: users
+  { method: "get", path: "/admin/users", tag: "Admin Users", summary: "List users", auth: "session", permission: "user:read", query: usersQuery },
+  { method: "get", path: "/admin/users/{id}", tag: "Admin Users", summary: "Get a user", auth: "session", permission: "user:read" },
+  { method: "put", path: "/admin/users/{id}/roles", tag: "Admin Users", summary: "Replace a user's roles", auth: "session", permission: "role:manage", body: setUserRolesBody },
+  { method: "post", path: "/admin/users/{id}/ban", tag: "Admin Users", summary: "Ban a user", description: "Banning yourself or a super admin returns 403.", auth: "session", permission: "user:ban" },
+  { method: "post", path: "/admin/users/{id}/unban", tag: "Admin Users", summary: "Unban a user", auth: "session", permission: "user:ban" },
+
+  // Admin: roles
+  { method: "get", path: "/admin/permissions", tag: "Admin Roles", summary: "List all permission keys", auth: "session", permission: "role:manage" },
+  { method: "get", path: "/admin/roles", tag: "Admin Roles", summary: "List roles", auth: "session", permission: "role:manage" },
+  { method: "post", path: "/admin/roles", tag: "Admin Roles", summary: "Create a role", auth: "session", permission: "role:manage", body: roleBody },
+  { method: "patch", path: "/admin/roles/{id}", tag: "Admin Roles", summary: "Edit a role", description: "The system `Listener` role cannot be renamed, but its permissions can be edited.", auth: "session", permission: "role:manage", body: roleBody.partial() },
+  { method: "delete", path: "/admin/roles/{id}", tag: "Admin Roles", summary: "Delete a role", description: "The system `Listener` role cannot be deleted.", auth: "session", permission: "role:manage" },
+
+  // Admin: imports
+  { method: "get", path: "/admin/imports/search", tag: "Admin Imports", summary: "Search LibriVox", auth: "session", permission: "book:import", query: searchQuery },
+  { method: "get", path: "/admin/imports", tag: "Admin Imports", summary: "List import jobs", auth: "session", permission: "book:import", query: paginationQuery },
+  {
+    method: "post",
+    path: "/admin/imports",
+    tag: "Admin Imports",
+    summary: "Start a background import",
+    description: "Returns 201 with the job; 409 if the source is already being imported or exists.",
+    auth: "session",
+    permission: "book:import",
+    body: startImportBody,
+  },
+  { method: "get", path: "/admin/imports/{id}", tag: "Admin Imports", summary: "Get an import job", auth: "session", permission: "book:import" },
+];
+
+const tagDescriptions: Record<string, string> = {
+  Health: "Liveness and readiness.",
+  Auth: "Better Auth email/password session endpoints (Better Auth's own response shapes).",
+  Me: "The signed-in user and their permissions.",
+  Catalogue: "Public catalogue (published books only).",
+  Genres: "Genres.",
+  Listening: "Streaming, progress and bookmarks (any signed-in, non-banned user).",
+  Library: "The user's saved books.",
+  Reviews: "Book reviews.",
+  "Admin Books": "Book and chapter management.",
+  "Admin Uploads": "Presigned uploads to S3.",
+  "Admin Users": "User management.",
+  "Admin Roles": "Roles and permissions.",
+  "Admin Imports": "LibriVox import jobs.",
+};
+
+const errorRef = { $ref: "#/components/schemas/ApiFailureResponse" };
+
+function buildOperation(r: RouteDoc) {
+  const auth = r.auth ?? "none";
+  const notes: string[] = [];
+  if (r.description) notes.push(r.description);
+  if (r.permission) notes.push(`Requires permission: \`${r.permission}\` (super admin always passes).`);
+  if (r.superAdmin) notes.push("Requires: super admin.");
+  if (auth === "session" && !r.permission && !r.superAdmin) notes.push("Requires a signed-in, non-banned user.");
+  if (auth === "optional") notes.push("Works anonymously; personalised when signed in.");
+
+  const parameters: unknown[] = [...r.path.matchAll(/\{(\w+)\}/g)].map((m) => ({
+    name: m[1],
+    in: "path",
+    required: true,
+    schema: { type: "string" },
+  }));
+  if (r.query) {
+    const schema = json(r.query) as { properties?: Record<string, unknown>; required?: string[] };
+    for (const [name, prop] of Object.entries(schema.properties ?? {})) {
+      parameters.push({ name, in: "query", required: schema.required?.includes(name) ?? false, schema: prop });
+    }
+  }
+
+  const responses: Record<string, unknown> = {
+    [r.noContent ? "204" : "200"]: r.noContent
+      ? { description: "No content." }
+      : {
+          description: "Success envelope; the payload is in `data`.",
+          content: { "application/json": { schema: { $ref: "#/components/schemas/ApiSuccessResponse" } } },
+        },
+  };
+  if (r.body || r.query) responses["400"] = { description: "Validation failed.", content: { "application/json": { schema: errorRef } } };
+  if (auth === "session") {
+    responses["401"] = { description: "No valid session.", content: { "application/json": { schema: errorRef } } };
+    if (r.permission || r.superAdmin) {
+      responses["403"] = { description: "Missing permission.", content: { "application/json": { schema: errorRef } } };
+    }
+  }
+
+  return {
+    tags: [r.tag],
+    summary: r.summary,
+    ...(notes.length ? { description: notes.join(" ") } : {}),
+    operationId: `${r.method}${r.path.replace(/[{}]/g, "").split(/[/-]/).filter(Boolean).map((x) => x[0]!.toUpperCase() + x.slice(1)).join("")}`,
+    ...(auth === "session" ? { security: [{ sessionCookie: [] }] } : {}),
+    ...(parameters.length ? { parameters } : {}),
+    ...(r.body
+      ? { requestBody: { required: true, content: { "application/json": { schema: json(r.body) } } } }
+      : {}),
+    responses,
+  };
+}
+
+const paths: Record<string, Record<string, unknown>> = {};
+for (const r of routes) {
+  const key = `/api${r.path}`;
+  (paths[key] ??= {})[r.method] = buildOperation(r);
+}
+
 export const openApiSpec = {
   openapi: "3.1.0",
   info: {
     title: "Audiobook API",
     version: "1.0.0",
     description:
-      "Standalone Hono REST API for the Audiobook app (Better Auth + Prisma/PostgreSQL). " +
-      "All routes live under `/api`. Successful responses return `{ statusCode, data, message, success: true }`; " +
-      "errors return `{ statusCode, data: null, message, success: false, errors }`. " +
-      "Progress routes require an authenticated Better Auth session cookie. " +
-      "Better Auth exposes additional routes under `/api/auth/*`; only the ones used by the app are documented here " +
-      "(these return Better Auth's own response shapes, not the envelope).",
+      "Hono REST API for the Audiobook platform. All routes live under `/api`. " +
+      "Successful responses return `{ statusCode, data, message, success: true }`; errors return " +
+      "`{ statusCode, data: null, message, success: false, errors, code? }`. " +
+      "Authenticated routes use the Better Auth session cookie. Authorisation is permission-based; " +
+      "the required permission is noted on each operation.",
   },
   servers: [{ url: "/", description: "Current deployment" }],
-  tags: [
-    { name: "Health", description: "Service health." },
-    { name: "Auth", description: "Better Auth email/password session endpoints." },
-    { name: "Books", description: "Book catalog with chapters." },
-    { name: "Chapters", description: "Individual chapter details." },
-    { name: "Progress", description: "Per-user listening progress (requires session)." },
-  ],
-  paths: {
-    "/api/health": {
-      get: {
-        tags: ["Health"],
-        summary: "Health check",
-        operationId: "healthCheck",
-        responses: {
-          "200": {
-            description: "Service is up.",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/ApiSuccessResponse" },
-                example: {
-                  statusCode: 200,
-                  data: { status: "ok", service: "audiobook-backend" },
-                  message: "Request successful",
-                  success: true,
-                },
-              },
-            },
-          },
-        },
-      },
-    },
-    "/api/auth/sign-up/email": {
-      post: {
-        tags: ["Auth"],
-        summary: "Sign up with email and password",
-        operationId: "signUpEmail",
-        requestBody: {
-          required: true,
-          content: {
-            "application/json": {
-              schema: {
-                type: "object",
-                required: ["name", "email", "password"],
-                properties: {
-                  name: { type: "string", example: "Jane Doe" },
-                  email: { type: "string", format: "email", example: "jane@example.com" },
-                  password: { type: "string", minLength: 8, example: "a-strong-password" },
-                },
-              },
-            },
-          },
-        },
-        responses: {
-          "200": {
-            description:
-              "User created. Session cookie is set via `Set-Cookie`; body includes the user and a session token.",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/AuthSessionResponse" },
-              },
-            },
-          },
-          "422": { description: "Validation failed (e.g. email already in use, weak password)." },
-        },
-      },
-    },
-    "/api/auth/sign-in/email": {
-      post: {
-        tags: ["Auth"],
-        summary: "Sign in with email and password",
-        operationId: "signInEmail",
-        requestBody: {
-          required: true,
-          content: {
-            "application/json": {
-              schema: {
-                type: "object",
-                required: ["email", "password"],
-                properties: {
-                  email: { type: "string", format: "email" },
-                  password: { type: "string" },
-                },
-              },
-            },
-          },
-        },
-        responses: {
-          "200": {
-            description: "Signed in. Session cookie is set via `Set-Cookie`.",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/AuthSessionResponse" },
-              },
-            },
-          },
-          "401": { description: "Invalid credentials." },
-        },
-      },
-    },
-    "/api/auth/get-session": {
-      get: {
-        tags: ["Auth"],
-        summary: "Get the current session",
-        operationId: "getSession",
-        security: [{ sessionCookie: [] }],
-        responses: {
-          "200": {
-            description: "Current session and user, or `null` when not signed in.",
-          },
-        },
-      },
-    },
-    "/api/auth/sign-out": {
-      post: {
-        tags: ["Auth"],
-        summary: "Sign out",
-        operationId: "signOut",
-        security: [{ sessionCookie: [] }],
-        responses: {
-          "200": { description: "Session revoked and cookie cleared." },
-        },
-      },
-    },
-    "/api/books": {
-      get: {
-        tags: ["Books"],
-        summary: "List all books",
-        description: "Returns all books (newest first) with their chapters ordered by `order`.",
-        operationId: "listBooks",
-        responses: {
-          "200": {
-            description: "Book list in `data.books`.",
-            content: {
-              "application/json": {
-                schema: {
-                  allOf: [
-                    { $ref: "#/components/schemas/ApiSuccessResponse" },
-                    {
-                      type: "object",
-                      properties: {
-                        data: {
-                          type: "object",
-                          properties: {
-                            books: {
-                              type: "array",
-                              items: { $ref: "#/components/schemas/BookWithChapters" },
-                            },
-                          },
-                        },
-                      },
-                    },
-                  ],
-                },
-              },
-            },
-          },
-        },
-      },
-    },
-    "/api/books/{id}": {
-      get: {
-        tags: ["Books"],
-        summary: "Get a single book",
-        operationId: "getBook",
-        parameters: [{ $ref: "#/components/parameters/BookId" }],
-        responses: {
-          "200": {
-            description: "The book (with ordered chapters) in `data.book`.",
-            content: {
-              "application/json": {
-                schema: {
-                  allOf: [
-                    { $ref: "#/components/schemas/ApiSuccessResponse" },
-                    {
-                      type: "object",
-                      properties: {
-                        data: {
-                          type: "object",
-                          properties: {
-                            book: { $ref: "#/components/schemas/BookWithChapters" },
-                          },
-                        },
-                      },
-                    },
-                  ],
-                },
-              },
-            },
-          },
-          "404": { $ref: "#/components/responses/NotFound" },
-        },
-      },
-    },
-    "/api/chapters/{id}": {
-      get: {
-        tags: ["Chapters"],
-        summary: "Get a single chapter",
-        operationId: "getChapter",
-        parameters: [
-          {
-            name: "id",
-            in: "path",
-            required: true,
-            schema: { type: "string", format: "uuid" },
-            description: "Chapter ID.",
-          },
-        ],
-        responses: {
-          "200": {
-            description: "Chapter details in `data.chapter`.",
-            content: {
-              "application/json": {
-                schema: {
-                  allOf: [
-                    { $ref: "#/components/schemas/ApiSuccessResponse" },
-                    {
-                      type: "object",
-                      properties: {
-                        data: {
-                          type: "object",
-                          properties: {
-                            chapter: { $ref: "#/components/schemas/Chapter" },
-                          },
-                        },
-                      },
-                    },
-                  ],
-                },
-              },
-            },
-          },
-          "404": { $ref: "#/components/responses/NotFound" },
-        },
-      },
-    },
-    "/api/progress/{bookId}": {
-      get: {
-        tags: ["Progress"],
-        summary: "Get the current user's progress for a book",
-        operationId: "getProgress",
-        security: [{ sessionCookie: [] }],
-        parameters: [{ $ref: "#/components/parameters/ProgressBookId" }],
-        responses: {
-          "200": {
-            description: "The user's progress in `data.progress`.",
-            content: {
-              "application/json": {
-                schema: {
-                  allOf: [
-                    { $ref: "#/components/schemas/ApiSuccessResponse" },
-                    {
-                      type: "object",
-                      properties: {
-                        data: {
-                          type: "object",
-                          properties: {
-                            progress: { $ref: "#/components/schemas/Progress" },
-                          },
-                        },
-                      },
-                    },
-                  ],
-                },
-              },
-            },
-          },
-          "401": { $ref: "#/components/responses/Unauthorized" },
-          "404": { $ref: "#/components/responses/NotFound" },
-        },
-      },
-      put: {
-        tags: ["Progress"],
-        summary: "Upsert the current user's progress for a book",
-        description: "Creates or updates the listening position. One progress row per user per book.",
-        operationId: "upsertProgress",
-        security: [{ sessionCookie: [] }],
-        parameters: [{ $ref: "#/components/parameters/ProgressBookId" }],
-        requestBody: {
-          required: true,
-          content: {
-            "application/json": {
-              schema: {
-                type: "object",
-                required: ["chapterId"],
-                properties: {
-                  chapterId: {
-                    type: "string",
-                    description: "Chapter the user is currently on.",
-                    example: "1b5704fa-1cc6-4b9b-b28d-928665e83151",
-                  },
-                  positionSec: {
-                    type: "integer",
-                    minimum: 0,
-                    default: 0,
-                    description: "Playback position in seconds within the chapter.",
-                    example: 42,
-                  },
-                },
-              },
-            },
-          },
-        },
-        responses: {
-          "200": {
-            description: "The created or updated progress in `data.progress`.",
-            content: {
-              "application/json": {
-                schema: {
-                  allOf: [
-                    { $ref: "#/components/schemas/ApiSuccessResponse" },
-                    {
-                      type: "object",
-                      properties: {
-                        data: {
-                          type: "object",
-                          properties: {
-                            progress: { $ref: "#/components/schemas/Progress" },
-                          },
-                        },
-                      },
-                    },
-                  ],
-                },
-              },
-            },
-          },
-          "400": { description: "Request body failed validation (Zod issues in `errors`)." },
-          "401": { $ref: "#/components/responses/Unauthorized" },
-          "404": { $ref: "#/components/responses/NotFound" },
-        },
-      },
-    },
-  },
+  tags: Object.entries(tagDescriptions).map(([name, description]) => ({ name, description })),
+  paths,
   components: {
     securitySchemes: {
       sessionCookie: {
@@ -360,60 +388,12 @@ export const openApiSpec = {
         description: "Better Auth session cookie, set by the sign-up/sign-in endpoints.",
       },
     },
-    parameters: {
-      BookId: {
-        name: "id",
-        in: "path",
-        required: true,
-        schema: { type: "string", format: "uuid" },
-        description: "Book ID.",
-      },
-      ProgressBookId: {
-        name: "bookId",
-        in: "path",
-        required: true,
-        schema: { type: "string", format: "uuid" },
-        description: "Book ID.",
-      },
-    },
-    responses: {
-      NotFound: {
-        description: "Resource not found.",
-        content: {
-          "application/json": {
-            schema: { $ref: "#/components/schemas/ApiFailureResponse" },
-            example: {
-              statusCode: 404,
-              data: null,
-              message: "Book not found",
-              success: false,
-              errors: [],
-            },
-          },
-        },
-      },
-      Unauthorized: {
-        description: "No valid session.",
-        content: {
-          "application/json": {
-            schema: { $ref: "#/components/schemas/ApiFailureResponse" },
-            example: {
-              statusCode: 401,
-              data: null,
-              message: "Unauthorized",
-              success: false,
-              errors: [],
-            },
-          },
-        },
-      },
-    },
     schemas: {
       ApiSuccessResponse: {
         type: "object",
         properties: {
           statusCode: { type: "integer", example: 200 },
-          data: { type: "object", nullable: true },
+          data: { type: ["object", "null"] },
           message: { type: "string", example: "Request successful" },
           success: { type: "boolean", const: true },
         },
@@ -426,73 +406,12 @@ export const openApiSpec = {
           message: { type: "string" },
           success: { type: "boolean", const: false },
           errors: { type: "array", items: {} },
-        },
-      },
-      Book: {
-        type: "object",
-        properties: {
-          id: { type: "string", format: "uuid" },
-          title: { type: "string", example: "The Silent Signal" },
-          author: { type: "string", example: "Maya Ellison" },
-          description: { type: "string", nullable: true },
-          coverImageUrl: { type: "string", format: "uri", nullable: true },
-          createdAt: { type: "string", format: "date-time" },
-        },
-      },
-      Chapter: {
-        type: "object",
-        properties: {
-          id: { type: "string", format: "uuid" },
-          bookId: { type: "string", format: "uuid" },
-          title: { type: "string", example: "First Contact" },
-          order: { type: "integer", example: 1 },
-          audioUrl: { type: "string", format: "uri" },
-          durationSec: { type: "integer", example: 1320 },
-        },
-      },
-      BookWithChapters: {
-        allOf: [
-          { $ref: "#/components/schemas/Book" },
-          {
-            type: "object",
-            properties: {
-              chapters: { type: "array", items: { $ref: "#/components/schemas/Chapter" } },
-            },
-          },
-        ],
-      },
-      Progress: {
-        type: "object",
-        properties: {
-          id: { type: "string", format: "uuid" },
-          userId: { type: "string" },
-          bookId: { type: "string", format: "uuid" },
-          chapterId: { type: "string", format: "uuid" },
-          positionSec: { type: "integer", example: 42 },
-          updatedAt: { type: "string", format: "date-time" },
-        },
-      },
-      AuthSessionResponse: {
-        type: "object",
-        properties: {
-          token: { type: "string", description: "Session token (also set as a cookie)." },
-          user: {
-            type: "object",
-            properties: {
-              id: { type: "string" },
-              name: { type: "string" },
-              email: { type: "string", format: "email" },
-              emailVerified: { type: "boolean" },
-              image: { type: "string", nullable: true },
-              createdAt: { type: "string", format: "date-time" },
-              updatedAt: { type: "string", format: "date-time" },
-            },
-          },
+          code: { type: "string", description: "Machine-readable error code, when given." },
         },
       },
     },
   },
-} as const;
+};
 
 function swaggerHtml() {
   return `<!doctype html>

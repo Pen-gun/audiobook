@@ -23,8 +23,8 @@ services:
       seaweedfs-init:
         condition: service_completed_successfully
     healthcheck:
-      # Hits GET /api/health. Alpine node image has no curl; use node.
-      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      # Hits GET /api/ready (200 only when the DB answers). Alpine node image has no curl; use node.
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/api/ready').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 30s
       timeout: 5s
       retries: 3
