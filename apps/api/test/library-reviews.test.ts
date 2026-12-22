@@ -193,6 +193,16 @@ describe("reviews", () => {
     expect((await request(`/api/reviews?bookId=${archived.id}`)).status).toBe(404);
   });
 
+  it("concurrent reviews from different users keep the aggregate consistent", async () => {
+    const u1 = await createUser();
+    const u2 = await createUser();
+    for (let round = 0; round < 10; round++) {
+      const book = await createBook();
+      await Promise.all([put(book.id, u1.cookie, 5), put(book.id, u2.cookie, 1)]);
+      expect(await rating(book.id)).toEqual({ ratingAvg: 3, ratingCount: 2 });
+    }
+  });
+
   it("rate limit (opt-in) returns 429 on the 11th write", async () => {
     rateLimit.enableForTest();
     const { cookie } = await createUser();

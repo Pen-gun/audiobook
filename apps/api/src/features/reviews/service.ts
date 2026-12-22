@@ -13,6 +13,11 @@ export type ReviewDto = {
   user: { id: string; name: string; image: string | null };
 };
 
+/** Serialises rating writes per book: take this first in every review transaction. */
+async function lockBook(tx: Tx, bookId: string): Promise<void> {
+  await tx.$queryRaw`SELECT id FROM "Book" WHERE id = ${bookId} FOR UPDATE`;
+}
+
 /** Recomputes Book.ratingAvg (2 dp) / ratingCount from reviews. Call inside the write's transaction. */
 export async function recomputeRating(tx: Tx, bookId: string): Promise<void> {
   const agg = await tx.review.aggregate({
@@ -57,6 +62,7 @@ export async function upsertReview(userId: string, bookId: string, input: Upsert
   if (!(await isPublished(bookId))) return null;
   const body = input.body ?? null;
   return prisma.$transaction(async (tx) => {
+    await lockBook(tx, bookId);
     const review = await tx.review.upsert({
       where: { userId_bookId: { userId, bookId } },
       update: { rating: input.rating, body },
@@ -71,6 +77,7 @@ export async function upsertReview(userId: string, bookId: string, input: Upsert
 /** Returns false when the user has no review of this book. */
 export async function deleteOwnReview(userId: string, bookId: string): Promise<boolean> {
   return prisma.$transaction(async (tx) => {
+    await lockBook(tx, bookId);
     const { count } = await tx.review.deleteMany({ where: { userId, bookId } });
     if (count === 0) return false;
     await recomputeRating(tx, bookId);
@@ -83,6 +90,7 @@ export async function deleteReviewById(reviewId: string): Promise<boolean> {
   return prisma.$transaction(async (tx) => {
     const review = await tx.review.findUnique({ where: { id: reviewId }, select: { bookId: true } });
     if (!review) return false;
+    await lockBook(tx, review.bookId);
     const { count } = await tx.review.deleteMany({ where: { id: reviewId } });
     if (count === 0) return false;
     await recomputeRating(tx, review.bookId);
