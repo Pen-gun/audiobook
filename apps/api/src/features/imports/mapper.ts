@@ -74,7 +74,7 @@ export function mapLibrivoxBook(raw: unknown): ImportedBook {
 
   const chapters = sections.map(({ s }, idx) => {
     const sourceUrl = str(s.listen_url);
-    if (!sourceUrl) throw new ImportMapError(`Section ${idx + 1} has no audio URL`);
+    if (!/^https?:\/\//i.test(sourceUrl)) throw new ImportMapError(`Section ${idx + 1} has no valid http(s) audio URL`);
     const dur = Number.parseInt(str(s.playtime), 10);
     return {
       title: str(s.title) || `Section ${idx + 1}`,

@@ -1,3 +1,4 @@
+const API_TIMEOUT_MS = 15_000;
 const BASE = "https://librivox.org/api/feed/audiobooks";
 
 export interface LibrivoxSearchResult {
@@ -11,7 +12,7 @@ export interface LibrivoxSearchResult {
 }
 
 async function getJson(url: string): Promise<unknown> {
-  const res = await fetch(url, { headers: { Accept: "application/json" } });
+  const res = await fetch(url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(API_TIMEOUT_MS) });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`LibriVox request failed (${res.status})`);
   const body = (await res.json().catch(() => null)) as { books?: unknown[]; error?: string } | null;

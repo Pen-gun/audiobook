@@ -12,6 +12,7 @@ vi.mock("#src/lib/storage", async () => {
   const actual = await vi.importActual<typeof import("#src/lib/storage")>("#src/lib/storage");
   return {
     ...actual,
+    UPLOAD_RULES: { ...actual.UPLOAD_RULES, audio: { ...actual.UPLOAD_RULES.audio, maxBytes: 1000 } },
     putObjectFromStream: vi.fn(async (_k: string, body: any) => {
       // drain so the response body is consumed
       if (body?.getReader) await new Response(body).arrayBuffer();
@@ -70,6 +71,11 @@ describe("mapLibrivoxBook", () => {
     expect(() => mapLibrivoxBook({ ...raw, sections: [] })).toThrow(ImportMapError);
     expect(() => mapLibrivoxBook({ ...raw, title: "" })).toThrow(ImportMapError);
     expect(() => mapLibrivoxBook(null)).toThrow(ImportMapError);
+  });
+
+  it("rejects non-http audio urls", () => {
+    const bad = { ...raw, sections: [{ ...raw.sections[0], listen_url: "file:///etc/passwd" }] };
+    expect(() => mapLibrivoxBook(bad)).toThrow(ImportMapError);
   });
 });
 
@@ -188,5 +194,49 @@ describe("imports API", () => {
     expect(await prisma.book.count()).toBe(0);
     expect(deleteObjects).toHaveBeenCalledTimes(1);
     expect(vi.mocked(deleteObjects).mock.calls[0]![0]).toHaveLength(2);
+  });
+
+  async function failedJobFor(handler: (url: string) => Response) {
+    stubFetch((url) => (url.includes("librivox.org/api/feed") ? Response.json(bookFixture) : handler(url)));
+    const admin = await createUser({ superAdmin: true });
+    const res = await start(admin.cookie, { externalId: BOOK_ID, copyToStorage: true });
+    await runImport(res.body.data.job.id);
+    return prisma.importJob.findUniqueOrThrow({ where: { id: res.body.data.job.id } });
+  }
+
+  it("fails when Content-Length exceeds the audio max", async () => {
+    const job = await failedJobFor(
+      () => new Response("x", { headers: { "content-type": "audio/mpeg", "content-length": "5000" } }),
+    );
+    expect(job.status).toBe("FAILED");
+    expect(job.error).toMatch(/too large/i);
+    expect(await prisma.book.count()).toBe(0);
+  });
+
+  it("fails when a stream without Content-Length exceeds the audio max", async () => {
+    const job = await failedJobFor(() => {
+      const chunk = new Uint8Array(600);
+      let n = 0;
+      const body = new ReadableStream({
+        pull(ctrl) {
+          if (n++ < 5) ctrl.enqueue(chunk);
+          else ctrl.close();
+        },
+      });
+      return new Response(body, { headers: { "content-type": "audio/mpeg" } });
+    });
+    expect(job.status).toBe("FAILED");
+    expect(job.error).toMatch(/too large/i);
+    expect(await prisma.book.count()).toBe(0);
+  });
+
+  it("concurrent runImport on one job ends DONE with one book", async () => {
+    stubFetch();
+    const admin = await createUser({ superAdmin: true });
+    const res = await start(admin.cookie);
+    await Promise.all([runImport(res.body.data.job.id), runImport(res.body.data.job.id)]);
+    const job = await prisma.importJob.findUniqueOrThrow({ where: { id: res.body.data.job.id } });
+    expect(job.status).toBe("DONE");
+    expect(await prisma.book.count()).toBe(1);
   });
 });

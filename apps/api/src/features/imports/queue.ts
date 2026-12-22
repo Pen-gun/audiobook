@@ -6,6 +6,8 @@ import { librivoxFetchBook } from "./librivox";
 import { type ImportedBook, mapLibrivoxBook } from "./mapper";
 
 const MAX_ERROR_LEN = 500;
+// Per-file download budget; generous because audio files can be hundreds of MB.
+const DOWNLOAD_TIMEOUT_MS = 10 * 60_000;
 
 const pending: string[] = [];
 let draining: Promise<void> | null = null;
@@ -53,13 +55,30 @@ async function copyToS3(
   uploaded: string[],
   fallbackType: string,
 ): Promise<string> {
-  const res = await fetch(url);
+  const maxBytes = UPLOAD_RULES[kind].maxBytes;
+  const tooLarge = () => new Error(`Download too large (limit ${maxBytes} bytes) for ${url}`);
+  const res = await fetch(url, { signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) });
   if (!res.ok || !res.body) throw new Error(`Download failed (${res.status}) for ${url}`);
+  const declared = Number(res.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    await res.body.cancel().catch(() => {});
+    throw tooLarge();
+  }
+  let seen = 0;
+  const limited = res.body.pipeThrough(
+    new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, ctrl) {
+        seen += chunk.byteLength;
+        if (seen > maxBytes) ctrl.error(tooLarge());
+        else ctrl.enqueue(chunk);
+      },
+    }),
+  );
   let type = (res.headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
   if (!(UPLOAD_RULES[kind].types as readonly string[]).includes(type)) type = fallbackType;
   const key = buildObjectKey(kind, bookId, type);
   uploaded.push(key);
-  await putObjectFromStream(key, res.body, type);
+  await putObjectFromStream(key, limited, type);
   return key;
 }
 
@@ -128,6 +147,10 @@ export async function runImport(jobId: string): Promise<void> {
     });
   } catch (err) {
     if (uploaded.length) await deleteObjects(uploaded);
-    await prisma.importJob.update({ where: { id: jobId }, data: { status: "FAILED", error: errorMessage(err) } });
+    // Conditional so a concurrent duplicate run can never overwrite a DONE job.
+    await prisma.importJob.updateMany({
+      where: { id: jobId, status: "RUNNING" },
+      data: { status: "FAILED", error: errorMessage(err) },
+    });
   }
 }
