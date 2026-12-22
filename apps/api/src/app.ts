@@ -2,6 +2,8 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
 
+import adminRoles from "#src/features/admin-roles/server/route";
+import adminUsers from "#src/features/admin-users/server/route";
 import adminBooks from "#src/features/admin-books/server/route";
 import me from "#src/features/access-control/server/route";
 import authentication from "#src/features/auth/server/route";
@@ -54,6 +56,8 @@ const routes = app
   .route("/me", me)
   .route("/admin/books", adminBooks)
   .route("/admin/uploads", uploads)
+  .route("/admin/users", adminUsers)
+  .route("/admin", adminRoles)
   .route("/books", books)
   .route("/bookmarks", bookmarks)
   .route("/chapters", chapters)
