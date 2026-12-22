@@ -84,6 +84,18 @@ describe("admin users", () => {
     expect(missing.status).toBe(404);
   });
 
+  it("re-ban keeps the original bannedAt and still returns 200", async () => {
+    const mod = await createUser({ superAdmin: true });
+    const target = await createUser();
+    const first = await request(`/api/admin/users/${target.user.id}/ban`, { method: "POST", cookie: mod.cookie });
+    expect(first.status).toBe(200);
+    const original = first.body.data.user.bannedAt;
+    await new Promise((r) => setTimeout(r, 20));
+    const again = await request(`/api/admin/users/${target.user.id}/ban`, { method: "POST", cookie: mod.cookie });
+    expect(again.status).toBe(200);
+    expect(again.body.data.user.bannedAt).toBe(original);
+  });
+
   it("ban kills sessions; unban restores after fresh sign-in", async () => {
     const mod = await createUser({ roles: ["moderator"], superAdmin: true });
     const target = await createUser();

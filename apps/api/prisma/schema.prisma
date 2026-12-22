@@ -152,6 +152,7 @@ model Book {
 
   @@unique([source, sourceExternalId])
   @@index([status, createdAt])
+  @@index([ownerId, createdAt])
   // GIN indexes are created in the migration SQL; declared here so Prisma
   // does not treat them as drift and drop them.
   @@index([searchVector], type: Gin, map: "Book_searchVector_idx")
@@ -164,7 +165,8 @@ model Chapter {
   book             Book    @relation(fields: [bookId], references: [id], onDelete: Cascade)
   title            String
   order            Int
-  audioKey         String?
+  // Unique: two chapters sharing one object would lose audio when either is deleted.
+  audioKey         String?  @unique
   externalAudioUrl String?
   durationSec      Int
 
@@ -211,6 +213,7 @@ model Progress {
 
   @@unique([userId, bookId])
   @@index([userId, updatedAt])
+  @@index([chapterId])
 }
 
 model Bookmark {
@@ -226,6 +229,7 @@ model Bookmark {
   createdAt   DateTime @default(now())
 
   @@index([userId, bookId])
+  @@index([chapterId])
 }
 
 model LibraryItem {

@@ -15,6 +15,9 @@ const DEFAULT_FROM = "Audiobook <onboarding@resend.dev>";
 
 let resend: Resend | undefined;
 
+/** "alice@example.com" -> "a***@example.com" for log lines. */
+const redact = (email: string) => email.replace(/^(.).*(@.*)$/, "$1***$2");
+
 /**
  * Sends via Resend when RESEND_API_KEY is set (non-empty), otherwise logs to the
  * console. In NODE_ENV=test it only records to the outbox, never calling Resend.
@@ -27,6 +30,11 @@ export async function sendEmail(msg: EmailMsg): Promise<void> {
   try {
     const apiKey = process.env.RESEND_API_KEY?.trim();
     if (!apiKey) {
+      // The body holds reset/verify tokens: print it only outside production.
+      if (process.env.NODE_ENV === "production") {
+        console.error(`[email] RESEND_API_KEY missing; not sent to=${redact(msg.to)} subject=${msg.subject}`);
+        return;
+      }
       console.log(`[email] (no RESEND_API_KEY) to=${msg.to} subject=${msg.subject}
 ${msg.html}`);
       return;
@@ -41,6 +49,6 @@ ${msg.html}`);
     if (error) console.error("[email] Resend failed:", error);
   } catch (err) {
     // Callers are fire-and-forget; a rejection would be an unhandledRejection.
-    console.error(`[email] send failed to=${msg.to}`, err);
+    console.error(`[email] send failed to=${redact(msg.to)}`, err);
   }
 }

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { errorFields, log } from "#src/lib/log";
 import { prisma } from "#src/lib/prisma-helper";
 import { uniqueSlug } from "#src/lib/slug";
 import { buildObjectKey, deleteObjects, putObjectFromStream, UPLOAD_RULES } from "#src/lib/storage";
@@ -33,7 +34,7 @@ async function drain(): Promise<void> {
       try {
         await runImport(id);
       } catch (err) {
-        console.error("import job crashed", id, err);
+        log("error", "import.crashed", { jobId: id, ...errorFields(err) });
       }
     }
   } finally {
@@ -51,9 +52,19 @@ export async function resumePendingImports(): Promise<void> {
   for (const j of jobs) enqueueImport(j.id);
 }
 
+/**
+ * Short, admin-safe text for ImportJob.error: "<ErrorClass>: <first line>".
+ * Prisma messages embed query invocation text, so they keep only class + code.
+ */
 function errorMessage(err: unknown): string {
-  const msg = err instanceof Error ? err.message : String(err);
-  return (msg || "Import failed").slice(0, MAX_ERROR_LEN);
+  if (!(err instanceof Error)) return (String(err) || "Import failed").slice(0, MAX_ERROR_LEN);
+  const name = err.name || err.constructor?.name || "Error";
+  if (name.startsWith("Prisma")) {
+    const code = (err as { code?: unknown }).code;
+    return `${name}${typeof code === "string" ? ` ${code}` : ""}: database error`.slice(0, MAX_ERROR_LEN);
+  }
+  const first = (err.message || "Import failed").split("\n")[0]!.trim();
+  return `${name}: ${first}`.slice(0, MAX_ERROR_LEN);
 }
 
 async function copyToS3(
@@ -100,6 +111,8 @@ export async function runImport(jobId: string): Promise<void> {
   const job = await prisma.importJob.findUniqueOrThrow({ where: { id: jobId } });
 
   const uploaded: string[] = [];
+  const startedAt = Date.now();
+  log("info", "import.started", { jobId, externalId: job.externalId, copyToStorage: job.copyToStorage });
   try {
     const mapped: ImportedBook = mapLibrivoxBook(await librivoxFetchBook(job.externalId));
     const bookId = randomUUID();
@@ -113,8 +126,9 @@ export async function runImport(jobId: string): Promise<void> {
       if (mapped.coverSourceUrl) {
         try {
           coverKey = await copyToS3(mapped.coverSourceUrl, "cover", bookId, uploaded, "image/jpeg");
-        } catch {
-          // Cover is optional; skip silently and drop any partial upload.
+        } catch (err) {
+          // Cover is optional; skip it and drop any partial upload.
+          log("warn", "import.cover_skipped", { jobId, externalId: job.externalId, ...errorFields(err) });
           const partial = uploaded.length > audioKeys.length ? uploaded.pop() : undefined;
           if (partial) await deleteObjects([partial]);
           coverKey = null;
@@ -153,7 +167,20 @@ export async function runImport(jobId: string): Promise<void> {
       });
       await tx.importJob.update({ where: { id: jobId }, data: { status: "DONE", bookId } });
     });
+    log("info", "import.succeeded", {
+      jobId,
+      externalId: job.externalId,
+      bookId,
+      chapters: mapped.chapters.length,
+      durationMs: Date.now() - startedAt,
+    });
   } catch (err) {
+    log("error", "import.failed", {
+      jobId,
+      externalId: job.externalId,
+      durationMs: Date.now() - startedAt,
+      ...errorFields(err),
+    });
     if (uploaded.length) await deleteObjects(uploaded);
     // Conditional so a concurrent duplicate run can never overwrite a DONE job.
     await prisma.importJob.updateMany({

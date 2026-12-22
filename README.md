@@ -58,7 +58,7 @@ All variables are in `apps/api/.env.example`. Copy it to `apps/api/.env`.
 | `TRUSTED_ORIGINS` | yes | Comma-separated browser origins allowed for CORS and credentialed auth |
 | `WEB_URL` | yes | Web app origin (CORS, links in emails) |
 | `EMAIL_FROM` | no | Sender address (default `Audiobook <onboarding@resend.dev>`) |
-| `RESEND_API_KEY` | no | Resend API key; when unset, verification/reset emails are logged to the console |
+| `RESEND_API_KEY` | production | Resend API key. Required when `NODE_ENV=production` (including the compose API container), so reset/verify links are never only in logs. Outside production, when unset, emails are printed to the console |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | no | Google sign-in; enabled only when both are set (redirect URI `<BETTER_AUTH_URL>/api/auth/callback/google`) |
 | `COOKIE_DOMAIN` | no | Shared parent domain for session cookies across subdomains; leave unset locally |
 | `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_PASSWORD` | seed only | Credentials of the super admin created by the seed script |
@@ -100,6 +100,10 @@ The migration history was restarted: `20261222130000_init` replaced the earlier 
 ## Auth rate limiting and client IPs
 
 Better Auth rate-limits sign-in, sign-up and password reset per client IP. It reads the IP from `x-forwarded-for` by default and, in production, ignores it when the header holds more than one address. If it can't resolve an IP, every request shares one bucket, so a few requests from anyone can throttle sign-in for everybody. Behind a reverse proxy, set `TRUSTED_PROXY_HEADERS` to a header your proxy overwrites (e.g. `cf-connecting-ip`, `x-real-ip`) and/or `TRUSTED_PROXIES` to your proxies' addresses. The API logs a warning at startup when `NODE_ENV=production` and neither is set. The API must not be reachable directly by clients when you trust a forwarded header, or they can spoof it.
+
+## Logs
+
+The API writes JSON lines to stdout: one `http.request` line per request (method, path without the query string, status, duration, request id), `http.error` with the stack for unhandled errors, one line per admin mutation (`user.banned`, `user.unbanned`, `user.roles_set`, `role.created|updated|deleted`, `book.status_changed`, `book.deleted`, `chapter.deleted`, each with `actorId` and `targetId`), and `import.started|succeeded|failed|cover_skipped` from the import worker. Every response carries an `X-Request-Id` header; a client may send its own.
 
 ## API docs
 

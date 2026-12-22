@@ -4,6 +4,7 @@ import { z } from "zod";
 import { requirePermission } from "#src/features/access-control/middleware";
 import { apiJson } from "#src/lib/apiHelper/api-response";
 import { apiZValidator as zValidator } from "#src/lib/apiHelper/api-validator";
+import { auditLog } from "#src/lib/log";
 import { UserServiceError, banUser, getUser, listUsers, setUserRoles, unbanUser } from "../service";
 
 const listQuery = paginationQuery.extend({ q: z.string().optional() });
@@ -24,21 +25,27 @@ const app = new Hono()
   })
   .put("/:id/roles", requirePermission("role:manage"), zValidator("json", setUserRolesBody), async (c) => {
     try {
-      return apiJson(c, { user: await setUserRoles(c.req.param("id"), c.req.valid("json").roleIds) });
+      const user = await setUserRoles(c.req.param("id"), c.req.valid("json").roleIds);
+      auditLog(c, "user.roles_set", { targetId: user.id, roleIds: user.roles.map((r) => r.id) });
+      return apiJson(c, { user });
     } catch (err) {
       return fail(c, err);
     }
   })
   .post("/:id/ban", requirePermission("user:ban"), async (c) => {
     try {
-      return apiJson(c, { user: await banUser(c.get("session").user.id, c.req.param("id")) });
+      const user = await banUser(c.get("session").user.id, c.req.param("id"));
+      auditLog(c, "user.banned", { targetId: user.id, bannedAt: user.bannedAt });
+      return apiJson(c, { user });
     } catch (err) {
       return fail(c, err);
     }
   })
   .post("/:id/unban", requirePermission("user:ban"), async (c) => {
     try {
-      return apiJson(c, { user: await unbanUser(c.req.param("id")) });
+      const user = await unbanUser(c.req.param("id"));
+      auditLog(c, "user.unbanned", { targetId: user.id });
+      return apiJson(c, { user });
     } catch (err) {
       return fail(c, err);
     }

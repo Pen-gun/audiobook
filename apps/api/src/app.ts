@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
-import { logger } from "hono/logger";
+import { requestId } from "hono/request-id";
 
 import adminRoles from "#src/features/admin-roles/server/route";
 import adminUsers from "#src/features/admin-users/server/route";
@@ -19,13 +19,16 @@ import reviews from "#src/features/reviews/server/route";
 import uploads from "#src/features/uploads/server/route";
 import { apiJson } from "#src/lib/apiHelper/api-response";
 import { trustedOrigins } from "#src/lib/authHelper/auth";
+import { errorFields, log, requestIdOf, requestLogger, userIdOf } from "#src/lib/log";
 import { prisma } from "#src/lib/prisma-helper";
 import { registerOpenApiDocs } from "#src/openapi";
 
 const app = new Hono().basePath("/api");
 
-// Request logging.
-app.use(logger());
+// Request id (X-Request-Id: echoed when the client sends a sane one, else a UUID)
+// and JSON access logs without query strings.
+app.use(requestId());
+app.use(requestLogger);
 
 // CORS — allow the trusted browser origins to send credentialed requests.
 // (React Native talks to the API directly and is unaffected by CORS.)
@@ -33,7 +36,8 @@ app.use(
   "*",
   cors({
     origin: trustedOrigins,
-    allowHeaders: ["Content-Type", "Authorization"],
+    allowHeaders: ["Content-Type", "Authorization", "X-Request-Id"],
+    exposeHeaders: ["X-Request-Id"],
     allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     credentials: true,
   })
@@ -42,7 +46,13 @@ app.use(
 // Catch unhandled errors (e.g. Prisma/DB failures) — log server-side, never
 // leak internals to the client.
 app.onError((err, c) => {
-  console.error(err);
+  log("error", "http.error", {
+    requestId: requestIdOf(c),
+    method: c.req.method,
+    path: c.req.path,
+    userId: userIdOf(c),
+    ...errorFields(err),
+  });
   return apiJson(c, { error: "Internal server error" }, 500);
 });
 
@@ -55,7 +65,7 @@ app.get("/ready", async (c) => {
     await prisma.$queryRaw`SELECT 1`;
     return apiJson(c, { status: "ready" });
   } catch (err) {
-    console.error("readiness check failed", err);
+    log("error", "ready.failed", { requestId: requestIdOf(c), ...errorFields(err) });
     return apiJson(c, { error: "unavailable", code: "UNAVAILABLE" }, 503);
   }
 });

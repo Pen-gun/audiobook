@@ -163,6 +163,16 @@ describe("admin chapters", () => {
     expect(patch.body.data.chapter.title).toBe("Renamed");
   });
 
+  it("the same audioKey posted twice -> 409 AUDIO_KEY_IN_USE", async () => {
+    const { book, add } = await setup();
+    const key = `audio/${book.id}/shared.mp3`;
+    expect((await add("c1", 100, key)).status).toBe(201);
+    const dup = await add("c2", 100, key);
+    expect(dup.status).toBe(409);
+    expect(dup.body.code).toBe("AUDIO_KEY_IN_USE");
+    expect(await prisma.chapter.count({ where: { bookId: book.id } })).toBe(1);
+  });
+
   it("reorder reverses chapters", async () => {
     const { book, add, author } = await setup();
     for (const t of ["c1", "c2", "c3"]) await add(t, 100);

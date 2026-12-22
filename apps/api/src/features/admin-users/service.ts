@@ -79,8 +79,9 @@ export async function banUser(actorId: string, userId: string): Promise<AdminUse
   if (!target) throw notFound();
   if (target.id === actorId || target.isSuperAdmin)
     throw new UserServiceError(403, "CANNOT_BAN", "This user cannot be banned");
+  // Only stamp an unbanned user: a re-ban keeps the original "when".
   await prisma.$transaction([
-    prisma.user.update({ where: { id: userId }, data: { bannedAt: new Date() } }),
+    prisma.user.updateMany({ where: { id: userId, bannedAt: null }, data: { bannedAt: new Date() } }),
     prisma.session.deleteMany({ where: { userId } }),
   ]);
   return (await getUser(userId)) as AdminUser;

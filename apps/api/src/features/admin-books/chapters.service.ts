@@ -1,5 +1,5 @@
 import type { CreateChapterBody } from "@audiobook/shared";
-import type { Prisma } from "#generated/prisma/client";
+import { Prisma } from "#generated/prisma/client";
 import { prisma } from "#src/lib/prisma-helper";
 import { deleteObjects, objectExists } from "#src/lib/storage";
 import { ServiceError, lockBook } from "./service";
@@ -11,12 +11,32 @@ async function recomputeDuration(tx: Tx, bookId: string): Promise<void> {
   await tx.book.update({ where: { id: bookId }, data: { totalDurationSec: agg._sum.durationSec ?? 0 } });
 }
 
+/** P2002 on Chapter.audioKey. Meta shape differs between engines/adapters, so match loosely. */
+function isAudioKeyConflict(err: unknown): boolean {
+  return (
+    err instanceof Prisma.PrismaClientKnownRequestError &&
+    err.code === "P2002" &&
+    JSON.stringify(err.meta ?? {}).includes("audioKey")
+  );
+}
+
 export async function addChapter(bookId: string, body: CreateChapterBody) {
   if (body.audioKey !== undefined) {
     if (!body.audioKey.startsWith(`audio/${bookId}/`) || !(await objectExists(body.audioKey))) {
       throw new ServiceError(400, "INVALID_KEY", "Audio key is invalid or the object was not uploaded");
     }
   }
+  try {
+    return await insertChapter(bookId, body);
+  } catch (err) {
+    if (isAudioKeyConflict(err)) {
+      throw new ServiceError(409, "AUDIO_KEY_IN_USE", "This audio object is already used by another chapter");
+    }
+    throw err;
+  }
+}
+
+function insertChapter(bookId: string, body: CreateChapterBody) {
   return prisma.$transaction(async (tx) => {
     await lockBook(tx, bookId);
     const max = await tx.chapter.aggregate({ where: { bookId }, _max: { order: true } });

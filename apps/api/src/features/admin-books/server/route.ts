@@ -15,6 +15,7 @@ import { accessMiddleware, requirePermission, requireSuperAdmin } from "#src/fea
 import { apiJson } from "#src/lib/apiHelper/api-response";
 import { apiZValidator as zValidator } from "#src/lib/apiHelper/api-validator";
 import { authMiddleware } from "#src/lib/authHelper/auth-middleware";
+import { auditLog } from "#src/lib/log";
 import { addChapter, deleteChapter, renameChapter, reorderChapters } from "../chapters.service";
 import {
   ServiceError,
@@ -93,7 +94,9 @@ const app = new Hono()
           : canOnResource(access, "book:update", owner.ownerId);
     if (!allowed) return forbidden(c);
     try {
-      return apiJson(c, { book: await setBookStatus(id, status) });
+      const book = await setBookStatus(id, status);
+      auditLog(c, "book.status_changed", { targetId: id, from: owner.status, to: status });
+      return apiJson(c, { book });
     } catch (err) {
       return fail(c, err);
     }
@@ -101,6 +104,7 @@ const app = new Hono()
   .delete("/:id", requireSuperAdmin, async (c) => {
     try {
       await deleteBookPermanently(c.req.param("id"));
+      auditLog(c, "book.deleted", { targetId: c.req.param("id") });
       return c.body(null, 204);
     } catch (err) {
       return fail(c, err);
@@ -147,6 +151,7 @@ const app = new Hono()
     if (!canOnResource(c.get("access"), "book:update", owner.ownerId)) return forbidden(c);
     try {
       await deleteChapter(id, c.req.param("chapterId"));
+      auditLog(c, "chapter.deleted", { targetId: c.req.param("chapterId"), bookId: id });
       return c.body(null, 204);
     } catch (err) {
       return fail(c, err);
