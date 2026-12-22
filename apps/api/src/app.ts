@@ -6,6 +6,7 @@ import adminRoles from "#src/features/admin-roles/server/route";
 import adminUsers from "#src/features/admin-users/server/route";
 import adminImports from "#src/features/imports/server/route";
 import adminBooks from "#src/features/admin-books/server/route";
+import adminChapters from "#src/features/admin-chapters/server/route";
 import me from "#src/features/access-control/server/route";
 import authentication from "#src/features/auth/server/route";
 import bookmarks from "#src/features/bookmarks/server/route";
@@ -78,6 +79,7 @@ const routes = app
   .route("/auth", authentication)
   .route("/me", me)
   .route("/admin/books", adminBooks)
+  .route("/admin/chapters", adminChapters)
   .route("/admin/uploads", uploads)
   .route("/admin/users", adminUsers)
   .route("/admin/imports", adminImports)

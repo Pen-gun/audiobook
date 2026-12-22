@@ -3,14 +3,17 @@ import {
   canOnResource,
   createBookBody,
   createChapterBody,
+  hasAnyPermission,
   hasPermission,
   paginationQuery,
+  type PermissionKey,
   reorderChaptersBody,
   setBookStatusBody,
   updateBookBody,
 } from "@audiobook/shared";
 import { Hono } from "hono";
 import { z } from "zod";
+import { canReadBook } from "#src/features/access-control/book-access";
 import { accessMiddleware, requirePermission, requireSuperAdmin } from "#src/features/access-control/middleware";
 import { apiJson } from "#src/lib/apiHelper/api-response";
 import { apiZValidator as zValidator } from "#src/lib/apiHelper/api-validator";
@@ -43,14 +46,17 @@ const fail = (c: Parameters<typeof apiJson>[0], err: unknown) => {
   throw err;
 };
 
+const READ_PERMISSIONS: PermissionKey[] = ["book:update:any", "book:update:own", "book:publish"];
+
 // Session + permission context, read once. Ownership is checked in each handler.
 const authed = [authMiddleware, accessMiddleware] as const;
 
 const app = new Hono()
-  .get("/", requirePermission("book:update:any", "book:update:own"), zValidator("query", listQuery), async (c) => {
+  // Read access: editors (own/any) and reviewers (book:publish, read-only, all books).
+  .get("/", requirePermission(...READ_PERMISSIONS), zValidator("query", listQuery), async (c) => {
     const { q, status, cursor, limit } = c.req.valid("query");
     const access = c.get("access");
-    const ownOnly = !access.isSuperAdmin && !access.permissions.has("book:update:any");
+    const ownOnly = !hasAnyPermission(access, ["book:update:any", "book:publish"]);
     return apiJson(c, await listAdminBooks({ ownerId: ownOnly ? access.userId : undefined, q, status, cursor, limit }));
   })
   .post("/", requirePermission("book:create"), zValidator("json", createBookBody), async (c) => {
@@ -64,7 +70,7 @@ const app = new Hono()
   .get("/:id", ...authed, async (c) => {
     const book = await getAdminBook(c.req.param("id"));
     if (!book) return notFound(c);
-    if (!canOnResource(c.get("access"), "book:update", book.ownerId)) return forbidden(c);
+    if (!canReadBook(c.get("access"), book.ownerId)) return forbidden(c);
     return apiJson(c, { book });
   })
   .patch("/:id", ...authed, zValidator("json", updateBookBody), async (c) => {

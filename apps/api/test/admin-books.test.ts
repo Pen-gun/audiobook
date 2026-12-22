@@ -371,3 +371,79 @@ describe("fix round 1", () => {
     expect(after.order).toBe(bc.order);
   });
 });
+
+describe("moderator book access", () => {
+  it("a moderator lists and reads a PENDING book, publishes it, but cannot PATCH", async () => {
+    const author = await createUser({ roles: ["author"] });
+    const moderator = await createUser({ roles: ["moderator"] });
+    const pending = await createBook({ ownerId: author.user.id, status: "PENDING" });
+
+    const list = await request("/api/admin/books?status=PENDING", { cookie: moderator.cookie });
+    expect(list.status).toBe(200);
+    expect(list.body.data.items.map((b: { id: string }) => b.id)).toEqual([pending.id]);
+
+    const detail = await request(`/api/admin/books/${pending.id}`, { cookie: moderator.cookie });
+    expect(detail.status).toBe(200);
+    expect(detail.body.data.book.chapters).toHaveLength(2);
+
+    const publish = await request(`/api/admin/books/${pending.id}/status`, {
+      method: "POST",
+      json: { status: "PUBLISHED" },
+      cookie: moderator.cookie,
+    });
+    expect(publish.status).toBe(200);
+    expect(publish.body.data.book.status).toBe("PUBLISHED");
+
+    const patch = await request(`/api/admin/books/${pending.id}`, {
+      method: "PATCH",
+      json: { title: "Nope" },
+      cookie: moderator.cookie,
+    });
+    expect(patch.status).toBe(403);
+  });
+
+  it("a listener still gets 403 on the admin list and detail", async () => {
+    const listener = await createUser();
+    const book = await createBook({ status: "PENDING" });
+    expect((await request("/api/admin/books", { cookie: listener.cookie })).status).toBe(403);
+    expect((await request(`/api/admin/books/${book.id}`, { cookie: listener.cookie })).status).toBe(403);
+  });
+});
+
+describe("admin draft preview stream", () => {
+  it("owner, moderator and super admin can preview any status; others cannot", async () => {
+    const author = await createUser({ roles: ["author"] });
+    const otherAuthor = await createUser({ roles: ["author"] });
+    const moderator = await createUser({ roles: ["moderator"] });
+    const listener = await createUser();
+    const draft = await createBook({ ownerId: author.user.id, status: "DRAFT", chapters: 1 });
+    const chapterId = draft.chapters[0]!.id;
+    const path = `/api/admin/chapters/${chapterId}/stream`;
+
+    const own = await request(path, { cookie: author.cookie });
+    expect(own.status).toBe(200);
+    expect(own.body.data.url).toContain(draft.chapters[0]!.audioKey);
+    expect(own.body.data.url).toContain("X-Amz-Expires=3600");
+    expect(own.body.data.expiresAt).toBeTruthy();
+
+    expect((await request(path, { cookie: otherAuthor.cookie })).status).toBe(403);
+    expect((await request(path, { cookie: moderator.cookie })).status).toBe(200);
+    expect((await request(path, { cookie: listener.cookie })).status).toBe(403);
+    expect((await request(path)).status).toBe(401);
+
+    const missing = await request("/api/admin/chapters/does-not-exist/stream", { cookie: moderator.cookie });
+    expect(missing.status).toBe(404);
+    expect(missing.body.code).toBe("CHAPTER_NOT_FOUND");
+  });
+
+  it("returns the external URL for linked chapters", async () => {
+    const admin = await createUser({ superAdmin: true });
+    const book = await createBook({ status: "ARCHIVED", chapters: 0 });
+    const ch = await prisma.chapter.create({
+      data: { bookId: book.id, title: "x", order: 1, durationSec: 10, externalAudioUrl: "https://example.test/a.mp3" },
+    });
+    const res = await request(`/api/admin/chapters/${ch.id}/stream`, { cookie: admin.cookie });
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual({ url: "https://example.test/a.mp3", expiresAt: null });
+  });
+});

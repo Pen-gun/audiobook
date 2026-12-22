@@ -171,8 +171,9 @@ const routes: RouteDoc[] = [
     path: "/admin/books",
     tag: "Admin Books",
     summary: "List books (own or all, by permission)",
+    description: "Holders of `book:update:any` or `book:publish` see every book; holders of only `book:update:own` see their own.",
     auth: "session",
-    permission: "book:update:any or book:update:own",
+    permission: "book:update:any, book:update:own or book:publish",
     query: listQuery,
   },
   { method: "post", path: "/admin/books", tag: "Admin Books", summary: "Create a book", auth: "session", permission: "book:create", body: createBookBody },
@@ -182,7 +183,7 @@ const routes: RouteDoc[] = [
     tag: "Admin Books",
     summary: "Get a book with chapters",
     auth: "session",
-    permission: "book:update:own (own books) or book:update:any",
+    permission: "book:update:own (own books), book:update:any or book:publish (read-only)",
   },
   {
     method: "patch",
@@ -259,6 +260,16 @@ const routes: RouteDoc[] = [
   },
 
   // Admin: users
+  {
+    method: "get",
+    path: "/admin/chapters/{id}/stream",
+    tag: "Admin Books",
+    summary: "Preview a chapter's audio in any book status",
+    description:
+      "Returns `{ url, expiresAt }` like the public stream (presigned GET, 3600 s, or the external URL with `expiresAt: null`), for DRAFT, PENDING, PUBLISHED or ARCHIVED books. 404 `CHAPTER_NOT_FOUND` for an unknown chapter.",
+    auth: "session",
+    permission: "book:publish, or book:update:own (own books) / book:update:any",
+  },
   { method: "get", path: "/admin/users", tag: "Admin Users", summary: "List users", auth: "session", permission: "user:read", query: usersQuery },
   { method: "get", path: "/admin/users/{id}", tag: "Admin Users", summary: "Get a user", auth: "session", permission: "user:read" },
   { method: "put", path: "/admin/users/{id}/roles", tag: "Admin Users", summary: "Replace a user's roles", auth: "session", permission: "role:manage", body: setUserRolesBody },

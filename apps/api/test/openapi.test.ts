@@ -13,6 +13,7 @@ describe("GET /api/openapi.json", () => {
       "/api/me/permissions",
       "/api/books/{slug}",
       "/api/admin/roles/{id}",
+      "/api/admin/chapters/{id}/stream",
     ]) {
       expect(paths[p], p).toBeDefined();
     }
