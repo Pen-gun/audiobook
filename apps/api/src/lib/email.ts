@@ -24,17 +24,23 @@ export async function sendEmail(msg: EmailMsg): Promise<void> {
     outbox.push(msg);
     return;
   }
-  const apiKey = process.env.RESEND_API_KEY?.trim();
-  if (!apiKey) {
-    console.log(`[email] (no RESEND_API_KEY) to=${msg.to} subject=${msg.subject}\n${msg.html}`);
-    return;
+  try {
+    const apiKey = process.env.RESEND_API_KEY?.trim();
+    if (!apiKey) {
+      console.log(`[email] (no RESEND_API_KEY) to=${msg.to} subject=${msg.subject}
+${msg.html}`);
+      return;
+    }
+    resend ??= new Resend(apiKey);
+    const { error } = await resend.emails.send({
+      from: process.env.EMAIL_FROM?.trim() || DEFAULT_FROM,
+      to: msg.to,
+      subject: msg.subject,
+      html: msg.html,
+    });
+    if (error) console.error("[email] Resend failed:", error);
+  } catch (err) {
+    // Callers are fire-and-forget; a rejection would be an unhandledRejection.
+    console.error(`[email] send failed to=${msg.to}`, err);
   }
-  resend ??= new Resend(apiKey);
-  const { error } = await resend.emails.send({
-    from: process.env.EMAIL_FROM?.trim() || DEFAULT_FROM,
-    to: msg.to,
-    subject: msg.subject,
-    html: msg.html,
-  });
-  if (error) console.error("[email] Resend failed:", error);
 }
