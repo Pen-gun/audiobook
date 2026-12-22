@@ -1,7 +1,7 @@
 import "dotenv/config";
-import { auth } from "#src/lib/authHelper/auth";
 import { prisma } from "#src/lib/prisma-helper";
 import { seedAccessControl } from "./seed/access-control";
+import { ensureSuperAdmin } from "./seed/super-admin";
 
 // Public-domain LibriVox recording hosted on archive.org (Sun Tzu, The Art of War).
 const SAMPLE_MP3 =
@@ -64,29 +64,18 @@ const slugify = (text: string) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 
-async function ensureSuperAdmin() {
-  const email = process.env.SUPER_ADMIN_EMAIL;
-  const password = process.env.SUPER_ADMIN_PASSWORD;
-  if (!email || !password) {
-    throw new Error("SUPER_ADMIN_EMAIL and SUPER_ADMIN_PASSWORD must be set to seed");
-  }
-  const existing = await prisma.user.findUnique({ where: { email } });
-  if (!existing) {
-    await auth.api.signUpEmail({ body: { email, password, name: "Super Admin" } });
-  }
-  return prisma.user.update({
-    where: { email },
-    data: { isSuperAdmin: true, emailVerified: true },
-  });
-}
-
 async function main() {
   console.log("Seeding database...");
 
   await seedAccessControl(prisma);
   console.log("  access control seeded");
 
-  const admin = await ensureSuperAdmin();
+  const email = process.env.SUPER_ADMIN_EMAIL;
+  const password = process.env.SUPER_ADMIN_PASSWORD;
+  if (!email || !password) {
+    throw new Error("SUPER_ADMIN_EMAIL and SUPER_ADMIN_PASSWORD must be set to seed");
+  }
+  const admin = await ensureSuperAdmin(prisma, email, password);
   console.log(`  super admin: ${admin.email}`);
 
   for (const name of GENRES) {

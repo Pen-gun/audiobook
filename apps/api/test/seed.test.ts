@@ -34,3 +34,22 @@ describe("access control seed", () => {
     expect(Number(rows[0]!.n)).toBeGreaterThan(0);
   });
 });
+
+describe("progress vs chapter delete", () => {
+  it("rejects deleting a chapter that a Progress row references", async () => {
+    const user = await prisma.user.create({ data: { id: "u1", name: "U", email: "u1@example.test" } });
+    const book = await prisma.book.create({
+      data: {
+        slug: "b", title: "B", authorName: "A", ownerId: user.id,
+        chapters: { create: [{ title: "c1", order: 1, durationSec: 10 }] },
+      },
+      include: { chapters: true },
+    });
+    const chapter = book.chapters[0]!;
+    await prisma.progress.create({
+      data: { userId: user.id, bookId: book.id, chapterId: chapter.id, positionSec: 5 },
+    });
+    await expect(prisma.chapter.delete({ where: { id: chapter.id } })).rejects.toThrow();
+    expect(await prisma.progress.count({ where: { userId: user.id } })).toBe(1);
+  });
+});
