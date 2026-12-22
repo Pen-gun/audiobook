@@ -5,7 +5,7 @@ import { apiZValidator as zValidator } from "#src/lib/apiHelper/api-validator";
 import { authMiddleware } from "#src/lib/authHelper/auth-middleware";
 import { prisma } from "#src/lib/prisma-helper";
 
-import { upsertProgressSchema } from "../schema";
+import { upsertProgressBody as upsertProgressSchema } from "@audiobook/shared";
 
 // Both routes require an authenticated Better Auth session.
 const app = new Hono()
