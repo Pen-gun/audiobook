@@ -1,5 +1,4 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
+// Prisma schema. See docs/superpowers/specs/2026-12-22-audiobook-platform-design.md §7-§8.
 
 generator client {
   provider = "prisma-client"
@@ -11,73 +10,37 @@ datasource db {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// Enums
+// ─────────────────────────────────────────────────────────────────────────────
+
+enum BookSource {
+  UPLOAD
+  LIBRIVOX
+}
+
+enum BookStatus {
+  DRAFT
+  PENDING
+  PUBLISHED
+  ARCHIVED
+}
+
+enum AccessLevel {
+  FREE
+  PREMIUM
+}
+
+enum ImportStatus {
+  QUEUED
+  RUNNING
+  DONE
+  FAILED
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // Better Auth models (User / Session / Account / Verification)
-//
-// These are generated/updated by the Better Auth CLI:
-//   npx @better-auth/cli generate
-// After they exist, wire the app-side relations (see the NOTEs on Progress /
-// Bookmark below) and add `progress Progress[]` / `bookmarks Bookmark[]`
-// back-relations on the generated User model.
+// Keep the Better Auth fields intact; app-specific fields are added on User.
 // ─────────────────────────────────────────────────────────────────────────────
-
-// ─────────────────────────────────────────────────────────────────────────────
-// App models
-// ─────────────────────────────────────────────────────────────────────────────
-
-model Book {
-  id            String   @id @default(uuid())
-  title         String
-  author        String
-  description   String?
-  coverImageUrl String?
-  createdAt     DateTime @default(now())
-
-  chapters  Chapter[]
-  progress  Progress[]
-  bookmarks Bookmark[]
-}
-
-model Chapter {
-  id          String @id @default(uuid())
-  bookId      String
-  book        Book   @relation(fields: [bookId], references: [id], onDelete: Cascade)
-  title       String
-  order       Int
-  audioUrl    String
-  durationSec Int
-
-  bookmarks Bookmark[]
-
-  @@index([bookId])
-}
-
-model Progress {
-  id          String   @id @default(uuid())
-  userId      String
-  bookId      String
-  book        Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
-  chapterId   String
-  positionSec Int      @default(0)
-  updatedAt   DateTime @updatedAt
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([userId, bookId])
-}
-
-model Bookmark {
-  id          String   @id @default(uuid())
-  userId      String
-  bookId      String
-  book        Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
-  chapterId   String
-  chapter     Chapter  @relation(fields: [chapterId], references: [id], onDelete: Cascade)
-  positionSec Int
-  note        String?
-  createdAt   DateTime @default(now())
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-}
 
 model User {
   id            String    @id
@@ -87,10 +50,18 @@ model User {
   image         String?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
-  sessions      Session[]
-  accounts      Account[]
-  progress      Progress[]
-  bookmarks     Bookmark[]
+  isSuperAdmin  Boolean   @default(false)
+  bannedAt      DateTime?
+
+  sessions    Session[]
+  accounts    Account[]
+  progress    Progress[]
+  bookmarks   Bookmark[]
+  library     LibraryItem[]
+  reviews     Review[]
+  roles       UserRole[]
+  ownedBooks  Book[]
+  importJobs  ImportJob[]
 
   @@unique([email])
   @@map("user")
@@ -142,4 +113,204 @@ model Verification {
 
   @@index([identifier])
   @@map("verification")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Catalogue
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Book {
+  id               String      @id @default(uuid())
+  slug             String      @unique
+  title            String
+  authorName       String
+  narrator         String?
+  description      String?
+  language         String      @default("en")
+  publishedYear    Int?
+  coverKey         String?
+  totalDurationSec Int         @default(0)
+  ownerId          String
+  owner            User        @relation(fields: [ownerId], references: [id])
+  source           BookSource  @default(UPLOAD)
+  sourceExternalId String?
+  status           BookStatus  @default(DRAFT)
+  accessLevel      AccessLevel @default(FREE)
+  ratingAvg        Float       @default(0)
+  ratingCount      Int         @default(0)
+  // Generated column (see migration SQL); never written by Prisma.
+  searchVector     Unsupported("tsvector")? @default(dbgenerated("((setweight(to_tsvector('simple'::regconfig, COALESCE(title, ''::text)), 'A'::\"char\") || setweight(to_tsvector('simple'::regconfig, ((COALESCE(\"authorName\", ''::text) || ' '::text) || COALESCE(narrator, ''::text))), 'B'::\"char\")) || setweight(to_tsvector('simple'::regconfig, COALESCE(description, ''::text)), 'C'::\"char\"))"))
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+
+  chapters  Chapter[]
+  genres    BookGenre[]
+  progress  Progress[]
+  bookmarks Bookmark[]
+  library   LibraryItem[]
+  reviews   Review[]
+
+  @@unique([source, sourceExternalId])
+  @@index([status, createdAt])
+  // GIN indexes are created in the migration SQL; declared here so Prisma
+  // does not treat them as drift and drop them.
+  @@index([searchVector], type: Gin, map: "Book_searchVector_idx")
+  @@index([title(ops: raw("gin_trgm_ops"))], type: Gin, map: "Book_title_trgm_idx")
+}
+
+model Chapter {
+  id               String  @id @default(uuid())
+  bookId           String
+  book             Book    @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  title            String
+  order            Int
+  audioKey         String?
+  externalAudioUrl String?
+  durationSec      Int
+
+  bookmarks Bookmark[]
+  progress  Progress[]
+
+  @@unique([bookId, order])
+  @@index([bookId])
+}
+
+model Genre {
+  id    String @id @default(uuid())
+  name  String @unique
+  slug  String @unique
+
+  books BookGenre[]
+}
+
+model BookGenre {
+  bookId  String
+  genreId String
+  book    Book   @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  genre   Genre  @relation(fields: [genreId], references: [id], onDelete: Cascade)
+
+  @@id([bookId, genreId])
+  @@index([genreId])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Listener data
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Progress {
+  id          String    @id @default(uuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bookId      String
+  book        Book      @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  chapterId   String
+  chapter     Chapter   @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  positionSec Int       @default(0)
+  completedAt DateTime?
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([userId, bookId])
+  @@index([userId, updatedAt])
+}
+
+model Bookmark {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bookId      String
+  book        Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  chapterId   String
+  chapter     Chapter  @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  positionSec Int
+  note        String?
+  createdAt   DateTime @default(now())
+
+  @@index([userId, bookId])
+}
+
+model LibraryItem {
+  id      String   @id @default(uuid())
+  userId  String
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bookId  String
+  book    Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  addedAt DateTime @default(now())
+
+  @@unique([userId, bookId])
+}
+
+model Review {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bookId    String
+  book      Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  rating    Int
+  body      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, bookId])
+  @@index([bookId, createdAt])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Access control
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Role {
+  id       String  @id @default(uuid())
+  key      String  @unique
+  name     String  @unique
+  isSystem Boolean @default(false)
+
+  permissions RolePermission[]
+  users       UserRole[]
+}
+
+model Permission {
+  id          String @id @default(uuid())
+  key         String @unique
+  description String
+
+  roles RolePermission[]
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+}
+
+model UserRole {
+  userId String
+  roleId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role   Role   @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+  @@index([roleId])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Imports
+// ─────────────────────────────────────────────────────────────────────────────
+
+model ImportJob {
+  id            String       @id @default(uuid())
+  source        BookSource
+  externalId    String
+  status        ImportStatus @default(QUEUED)
+  copyToStorage Boolean      @default(false)
+  error         String?
+  bookId        String?
+  createdById   String
+  createdBy     User         @relation(fields: [createdById], references: [id])
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  @@index([createdById])
 }
