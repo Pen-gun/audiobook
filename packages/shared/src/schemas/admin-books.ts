@@ -5,10 +5,11 @@ import { accessLevelSchema, bookStatusSchema } from "../enums.js";
 const bookFields = z.object({
   title: z.string().min(1).max(200),
   authorName: z.string().min(1).max(200),
-  narrator: z.string().optional(),
-  description: z.string().max(5000).optional(),
-  language: z.string(),
-  publishedYear: z.number().int().min(0).max(2100).optional(),
+  // nullable so PATCH can clear them.
+  narrator: z.string().max(200).nullable().optional(),
+  description: z.string().max(5000).nullable().optional(),
+  language: z.string().max(35),
+  publishedYear: z.number().int().min(0).max(2100).nullable().optional(),
   genreIds: z.array(z.string()).max(5),
   accessLevel: accessLevelSchema,
 });

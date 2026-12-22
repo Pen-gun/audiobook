@@ -40,7 +40,8 @@ const app = new Hono()
     const { user } = c.get("session");
     return apiJson(c, { review: await getMyReview(user.id, c.req.param("bookId")) });
   })
-  .delete("/id/:reviewId", requirePermission("review:delete:any"), writeLimit, async (c) => {
+  // Moderation: permission-gated, not subject to the listener write limiter.
+  .delete("/id/:reviewId", requirePermission("review:delete:any"), async (c) => {
     if (!(await deleteReviewById(c.req.param("reviewId")))) return apiJson(c, reviewNotFound, 404);
     return c.body(null, 204);
   })

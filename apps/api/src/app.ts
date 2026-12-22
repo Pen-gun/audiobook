@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
+import { HTTPException } from "hono/http-exception";
 import { requestId } from "hono/request-id";
 
 import adminRoles from "#src/features/admin-roles/server/route";
@@ -47,6 +48,10 @@ app.use(
 // Catch unhandled errors (e.g. Prisma/DB failures) — log server-side, never
 // leak internals to the client.
 app.onError((err, c) => {
+  // Client errors raised by Hono itself (e.g. 400 "Malformed JSON in request body").
+  if (err instanceof HTTPException && err.status < 500) {
+    return apiJson(c, { error: err.message || "Bad request" }, err.status);
+  }
   log("error", "http.error", {
     requestId: requestIdOf(c),
     method: c.req.method,

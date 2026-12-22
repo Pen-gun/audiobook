@@ -3,6 +3,7 @@ import { toBookCard } from "#src/features/books/mappers";
 import { prisma } from "#src/lib/prisma-helper";
 
 const COMPLETE_WITHIN_SEC = 30;
+const COMPLETE_WITHIN_FRACTION = 0.1;
 
 export type UpsertProgressResult =
   | { ok: true; progress: Awaited<ReturnType<typeof prisma.progress.upsert>> }
@@ -15,7 +16,7 @@ export async function upsertProgress(
 ): Promise<UpsertProgressResult> {
   const book = await prisma.book.findUnique({
     where: { id: bookId },
-    select: { status: true },
+    select: { status: true, totalDurationSec: true },
   });
   if (!book || book.status !== "PUBLISHED") return { ok: false, code: "BOOK_UNAVAILABLE" };
 
@@ -23,9 +24,17 @@ export async function upsertProgress(
   if (!chapter || chapter.bookId !== bookId) return { ok: false, code: "CHAPTER_NOT_IN_BOOK" };
 
   const last = await prisma.chapter.aggregate({ where: { bookId }, _max: { order: true } });
-  const positionSec = Math.min(Math.max(input.positionSec, 0), chapter.durationSec);
+  // Imports can store durationSec = 0 (unknown): clamp only to a known duration.
+  const known = chapter.durationSec > 0;
+  const positionSec = known ? Math.min(Math.max(input.positionSec, 0), chapter.durationSec) : Math.max(input.positionSec, 0);
+  // Finished needs a known book length and a last chapter of known length; the
+  // window shrinks for short chapters so a 20 s chapter isn't finished at 0 s.
+  const window = Math.min(COMPLETE_WITHIN_SEC, chapter.durationSec * COMPLETE_WITHIN_FRACTION);
   const completed =
-    chapter.order === last._max.order && positionSec >= chapter.durationSec - COMPLETE_WITHIN_SEC;
+    known &&
+    book.totalDurationSec > 0 &&
+    chapter.order === last._max.order &&
+    positionSec >= chapter.durationSec - window;
   const completedAt = completed ? new Date() : null;
 
   const progress = await prisma.progress.upsert({

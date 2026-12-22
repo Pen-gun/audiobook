@@ -14,6 +14,7 @@ export const bookListQuery = paginationQuery.extend({
   genre: z.string().optional(),
   language: z.string().optional(),
   length: z.enum(["short", "medium", "long"]).optional(),
-  sort: z.enum(["relevance", "newest", "top_rated"]).default("newest"),
+  // Omitted: "relevance" when q is present, else "newest" (resolved by the API).
+  sort: z.enum(["relevance", "newest", "top_rated"]).optional(),
 });
 export type BookListQuery = z.infer<typeof bookListQuery>;

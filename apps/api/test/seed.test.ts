@@ -53,3 +53,33 @@ describe("progress vs chapter delete", () => {
     expect(await prisma.progress.count({ where: { userId: user.id } })).toBe(1);
   });
 });
+
+describe("demo books seed", () => {
+  it("running it twice with progress on a demo book succeeds and keeps the progress", async () => {
+    const { seedDemoBooks, seedGenres } = await import("../prisma/seed/demo-books");
+    const owner = await prisma.user.create({ data: { id: "owner", name: "O", email: "owner@example.test" } });
+    const listener = await prisma.user.create({ data: { id: "l1", name: "L", email: "l1@example.test" } });
+    await seedGenres(prisma);
+    await seedDemoBooks(prisma, owner.id);
+
+    const book = await prisma.book.findUniqueOrThrow({ where: { slug: "harbor-lights" }, include: { chapters: true } });
+    await prisma.progress.create({
+      data: { userId: listener.id, bookId: book.id, chapterId: book.chapters[0]!.id, positionSec: 42 },
+    });
+
+    await seedGenres(prisma);
+    await seedDemoBooks(prisma, owner.id);
+    const progress = await prisma.progress.findMany({ where: { userId: listener.id } });
+    expect(progress).toHaveLength(1);
+    expect(progress[0]).toMatchObject({ bookId: book.id, positionSec: 42 });
+    expect(await prisma.book.count({ where: { slug: "harbor-lights" } })).toBe(1);
+  });
+
+  it("skips demo books in production unless SEED_DEMO=1", async () => {
+    const { shouldSeedDemo } = await import("../prisma/seed/demo-books");
+    expect(shouldSeedDemo({ NODE_ENV: "production" })).toBe(false);
+    expect(shouldSeedDemo({ NODE_ENV: "production", SEED_DEMO: "1" })).toBe(true);
+    expect(shouldSeedDemo({ NODE_ENV: "development" })).toBe(true);
+    expect(shouldSeedDemo({})).toBe(true);
+  });
+});

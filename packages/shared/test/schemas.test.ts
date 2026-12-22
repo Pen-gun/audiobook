@@ -35,7 +35,9 @@ describe("schemas", () => {
 
   it("bookListQuery defaults and coercion", () => {
     const r = bookListQuery.parse({});
-    expect(r.sort).toBe("newest");
+    // Omitted sort is resolved by the API: relevance with q, newest without.
+    expect(r.sort).toBeUndefined();
+    expect(bookListQuery.parse({ sort: "newest" }).sort).toBe("newest");
     expect(r.limit).toBe(24);
     expect(bookListQuery.parse({ limit: "10" }).limit).toBe(10);
     expect(bookListQuery.safeParse({ length: "huge" }).success).toBe(false);
