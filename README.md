@@ -51,7 +51,6 @@ Root scripts (`pnpm dev | build | typecheck | test`) run through Turborepo. Scri
 - `prisma:generate` - generate Prisma client code
 - `prisma:studio` - open Prisma Studio
 - `db:seed` - seed the database
-- `auth:generate` - generate Better Auth artifacts
 
 ## Environment Variables
 
