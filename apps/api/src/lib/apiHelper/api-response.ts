@@ -50,7 +50,10 @@ export function apiJson<TBody extends ApiBody>(
     if (isErrorBody(body, statusCode)) {
         const error = body.error;
         const errors = Array.isArray(body.errors) ? body.errors : error && typeof error !== "string" ? [error] : [];
-        return c.json(new ApiError(statusCode, extractErrorMessage(error), errors), statusCode as never);
+        const apiError = new ApiError(statusCode, extractErrorMessage(error), errors);
+        // Machine-readable code (e.g. "BANNED", "FORBIDDEN") for clients, when given.
+        const payload = typeof body.code === "string" ? Object.assign(apiError, { code: body.code }) : apiError;
+        return c.json(payload, statusCode as never);
     }
 
     return c.json(new ApiResponse(statusCode, extractSuccessData(body)), statusCode as never);

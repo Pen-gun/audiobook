@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
 
+import me from "#src/features/access-control/server/route";
 import authentication from "#src/features/auth/server/route";
 import books from "#src/features/books/server/route";
 import chapters from "#src/features/chapters/server/route";
@@ -43,6 +44,7 @@ registerOpenApiDocs(app);
 // App routes.
 const routes = app
   .route("/auth", authentication)
+  .route("/me", me)
   .route("/books", books)
   .route("/chapters", chapters)
   .route("/progress", progress);

@@ -28,6 +28,12 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
   },
+  user: {
+    additionalFields: {
+      isSuperAdmin: { type: "boolean", required: false, defaultValue: false, input: false },
+      bannedAt: { type: "date", required: false, input: false },
+    },
+  },
   trustedOrigins,
   advanced: {
     // Disable the CSRF / Origin check ONLY outside production so the API can be
