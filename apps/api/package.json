@@ -18,7 +18,8 @@
     "prisma:studio": "prisma studio",
     "prisma:generate": "prisma generate",
     "db:seed": "prisma db seed",
-    "test": "vitest run"
+    "test": "vitest run",
+    "postinstall": "prisma generate"
   },
   "license": "ISC",
   "dependencies": {

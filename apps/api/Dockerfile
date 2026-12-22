@@ -14,11 +14,12 @@ RUN turbo prune @audiobook/api --docker
 FROM base AS builder
 # Install dependencies first (cached unless manifests/lockfile change).
 COPY --from=pruner /app/out/json/ .
+# The api's postinstall runs `prisma generate`, which needs the schema and config
+# (no database).
+COPY --from=pruner /app/out/full/apps/api/prisma ./apps/api/prisma
+COPY --from=pruner /app/out/full/apps/api/prisma.config.ts ./apps/api/prisma.config.ts
 RUN pnpm install --frozen-lockfile
 COPY --from=pruner /app/out/full/ .
-
-# `prisma generate` only needs a syntactically valid URL, not a live database.
-RUN DATABASE_URL=postgresql://placeholder pnpm --filter @audiobook/api exec prisma generate
 RUN pnpm turbo build --filter=@audiobook/api
 
 FROM base AS runner

@@ -17,6 +17,9 @@ services:
       # Object storage inside the compose network (S3_PUBLIC_BASE_URL in
       # ./apps/api/.env stays browser-facing, i.e. localhost).
       S3_ENDPOINT: http://seaweedfs:8333
+      # Presigned audio/upload URLs are opened by the browser on the host, and
+      # SigV4 binds the host, so they are signed for localhost instead.
+      S3_PRESIGN_ENDPOINT: http://localhost:8333
     depends_on:
       database:
         condition: service_healthy

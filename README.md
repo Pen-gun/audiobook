@@ -20,14 +20,18 @@ An audiobook platform: a Hono REST API (Better Auth, Prisma 7, PostgreSQL, S3-co
 
 ## Getting started
 
+From a fresh clone, in this order:
+
 ```bash
-pnpm install
+pnpm install                                # also runs `prisma generate` for apps/api (no database needed)
 cp apps/api/.env.example apps/api/.env      # then edit the values
 docker compose up -d database seaweedfs seaweedfs-init
 pnpm --filter @audiobook/api exec prisma migrate deploy
-pnpm --filter @audiobook/api db:seed        # creates roles + the super admin
-pnpm dev                                    # API on http://localhost:3000
+pnpm --filter @audiobook/api db:seed        # creates roles, the super admin and demo books
+pnpm dev                                    # builds @audiobook/shared first; API on http://localhost:3000
 ```
+
+`pnpm typecheck`, `pnpm test` and `pnpm build` also build `@audiobook/shared` first (Turborepo `^build`). If you change `prisma/schema.prisma`, re-run `pnpm --filter @audiobook/api prisma:generate`.
 
 Root scripts (run through Turborepo):
 
@@ -63,7 +67,10 @@ All variables are in `apps/api/.env.example`. Copy it to `apps/api/.env`.
 | `S3_BUCKET` | yes | Bucket name (`audiobook`) |
 | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | yes | S3 credentials |
 | `S3_FORCE_PATH_STYLE` | no | `true` for SeaweedFS/MinIO-style path addressing |
+| `S3_PRESIGN_ENDPOINT` | no | Browser-facing S3 endpoint used only to sign presigned URLs (stream, upload). Defaults to `S3_ENDPOINT`. Compose sets `http://localhost:8333` because the API container reaches SeaweedFS as `seaweedfs:8333` |
 | `S3_PUBLIC_BASE_URL` | yes | Public base URL for `covers/` objects; audio is only served via presigned URLs |
+| `TRUSTED_PROXY_HEADERS` | no | Comma list of headers Better Auth reads the client IP from, in order (e.g. `cf-connecting-ip`, `x-forwarded-for`). List only headers your proxy sets. Default `x-forwarded-for`, trusted only when it holds a single address |
+| `TRUSTED_PROXIES` | no | Comma list of reverse-proxy IPs/CIDRs, so a multi-hop `x-forwarded-for` chain resolves to the first untrusted address |
 
 ## Local services
 
@@ -85,6 +92,14 @@ pnpm --filter @audiobook/api db:seed
 ```
 
 `migrate reset` drops all data. Prisma refuses to run it non-interactively when it detects an AI agent and asks for explicit confirmation; run it yourself in a terminal.
+
+### Migrations: no upgrade path from the old init
+
+The migration history was restarted: `20261222130000_init` replaced the earlier `20260707183008_init`. A database that already applied `20260707183008_init` can't be upgraded: `migrate deploy` fails (the tables already exist) and the API container restarts forever. Reset such a database (drop it, or `prisma migrate reset`, which deletes all data) and re-run migrations and the seed. There is no data-conversion migration.
+
+## Auth rate limiting and client IPs
+
+Better Auth rate-limits sign-in, sign-up and password reset per client IP. It reads the IP from `x-forwarded-for` by default and, in production, ignores it when the header holds more than one address. If it can't resolve an IP, every request shares one bucket, so a few requests from anyone can throttle sign-in for everybody. Behind a reverse proxy, set `TRUSTED_PROXY_HEADERS` to a header your proxy overwrites (e.g. `cf-connecting-ip`, `x-real-ip`) and/or `TRUSTED_PROXIES` to your proxies' addresses. The API logs a warning at startup when `NODE_ENV=production` and neither is set. The API must not be reachable directly by clients when you trust a forwarded header, or they can spoof it.
 
 ## API docs
 

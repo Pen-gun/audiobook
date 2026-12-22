@@ -47,9 +47,9 @@ app.onError((err, c) => {
 });
 
 // Health check — GET /api/health.
-app.get("/health", (c) => apiJson(c, { status: "ok", service: "audiobook-backend" }));
+app.get("/health", (c) => apiJson(c, { status: "ok", service: "audiobook-api" }));
 
-// Readiness probe � GET /api/ready. 200 only when the database answers.
+// Readiness probe — GET /api/ready. 200 only when the database answers.
 app.get("/ready", async (c) => {
   try {
     await prisma.$queryRaw`SELECT 1`;

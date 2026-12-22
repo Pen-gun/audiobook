@@ -19,6 +19,14 @@ export function enqueueImport(jobId: string): void {
   draining ??= drain();
 }
 
+/**
+ * Shutdown: drop queued jobs (they stay QUEUED in the DB and resume on next boot).
+ * A job already running is not awaited; it is left RUNNING and resumed on boot.
+ */
+export function stopImports(): void {
+  pending.length = 0;
+}
+
 async function drain(): Promise<void> {
   try {
     for (let id = pending.shift(); id; id = pending.shift()) {

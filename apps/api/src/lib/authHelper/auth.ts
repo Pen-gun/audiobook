@@ -2,6 +2,7 @@ import "dotenv/config";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 
+import { buildIpAddressOptions } from "#src/lib/authHelper/ip-address";
 import { sendEmail } from "#src/lib/email";
 import { prisma } from "#src/lib/prisma-helper";
 
@@ -24,6 +25,8 @@ const webUrl = (process.env.WEB_URL ?? "http://localhost:3001").replace(/\/+$/, 
 const googleId = process.env.GOOGLE_CLIENT_ID?.trim();
 const googleSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
 const cookieDomain = process.env.COOKIE_DOMAIN?.trim() || undefined;
+// Client IP resolution for Better Auth's rate limiter (TRUSTED_PROXY_HEADERS / TRUSTED_PROXIES).
+const ipAddress = buildIpAddressOptions(process.env);
 
 const escapeHtml = (s: string) =>
   s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -101,6 +104,7 @@ export const auth = betterAuth({
     disableCSRFCheck: !isProd,
     crossSubDomainCookies: { enabled: !!cookieDomain, domain: cookieDomain },
     defaultCookieAttributes: { sameSite: "lax", secure: isProd },
+    ...(ipAddress ? { ipAddress } : {}),
   },
 });
 

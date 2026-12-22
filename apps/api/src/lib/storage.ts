@@ -38,12 +38,12 @@ const PUT_EXPIRES_SEC = 900;
 const GET_EXPIRES_SEC = 3600;
 
 let client: S3Client | undefined;
+let presignClient: S3Client | undefined;
 
-// Lazy so importing this module never needs env or network.
-function s3(): S3Client {
-  client ??= new S3Client({
+function buildClient(endpoint: string | undefined): S3Client {
+  return new S3Client({
     region: process.env.S3_REGION,
-    ...(process.env.S3_ENDPOINT ? { endpoint: process.env.S3_ENDPOINT } : {}),
+    ...(endpoint ? { endpoint } : {}),
     forcePathStyle: process.env.S3_FORCE_PATH_STYLE === "true",
     // Newer SDKs add a CRC32 of an empty body to presigned PUTs; break uploads.
     requestChecksumCalculation: "WHEN_REQUIRED",
@@ -53,7 +53,27 @@ function s3(): S3Client {
       secretAccessKey: process.env.S3_SECRET_ACCESS_KEY!,
     },
   });
+}
+
+// Lazy so importing this module never needs env or network.
+/** Server-side operations (head/delete/upload): S3_ENDPOINT, e.g. the compose service name. */
+function s3(): S3Client {
+  client ??= buildClient(process.env.S3_ENDPOINT || undefined);
   return client;
+}
+
+/**
+ * Only for getSignedUrl. SigV4 binds the host, so URLs handed to browsers must be
+ * signed for the browser-facing endpoint (S3_PRESIGN_ENDPOINT, else S3_ENDPOINT).
+ */
+function presigner(): S3Client {
+  presignClient ??= buildClient(process.env.S3_PRESIGN_ENDPOINT || process.env.S3_ENDPOINT || undefined);
+  return presignClient;
+}
+
+/** Test-only: the two lazily built clients. */
+export function s3ClientsForTest(): { server: S3Client; presign: S3Client } {
+  return { server: s3(), presign: presigner() };
 }
 
 const bucket = () => process.env.S3_BUCKET!;
@@ -72,7 +92,7 @@ export async function presignPut(
   sizeBytes: number,
 ): Promise<{ url: string; expiresAt: string }> {
   const url = await getSignedUrl(
-    s3(),
+    presigner(),
     new PutObjectCommand({
       Bucket: bucket(),
       Key: key,
@@ -85,7 +105,7 @@ export async function presignPut(
 }
 
 export async function presignGet(key: string): Promise<{ url: string; expiresAt: string }> {
-  const url = await getSignedUrl(s3(), new GetObjectCommand({ Bucket: bucket(), Key: key }), {
+  const url = await getSignedUrl(presigner(), new GetObjectCommand({ Bucket: bucket(), Key: key }), {
     expiresIn: GET_EXPIRES_SEC,
   });
   return { url, expiresAt: new Date(Date.now() + GET_EXPIRES_SEC * 1000).toISOString() };
