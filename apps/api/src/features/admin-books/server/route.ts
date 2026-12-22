@@ -86,7 +86,9 @@ const app = new Hono()
     const allowed =
       status === "PUBLISHED"
         ? hasPermission(access, "book:publish")
-        : status === "ARCHIVED"
+        : owner.status === "PUBLISHED" && (status === "DRAFT" || status === "PENDING")
+          ? hasPermission(access, "book:publish") || canOnResource(access, "book:update", owner.ownerId)
+          : status === "ARCHIVED"
           ? canOnResource(access, "book:delete", owner.ownerId)
           : canOnResource(access, "book:update", owner.ownerId);
     if (!allowed) return forbidden(c);

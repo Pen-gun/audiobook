@@ -231,7 +231,7 @@ describe("admin chapters", () => {
   it("deleting the only chapter removes progress", async () => {
     const author = await createUser({ roles: ["author"] });
     const listener = await createUser();
-    const book = await createBook({ ownerId: author.user.id, status: "PUBLISHED", chapters: 1 });
+    const book = await createBook({ ownerId: author.user.id, status: "DRAFT", chapters: 1 });
     await prisma.progress.create({
       data: { userId: listener.user.id, bookId: book.id, chapterId: book.chapters[0]!.id },
     });
@@ -298,5 +298,66 @@ describe("uploads presign", () => {
     expect(foreign.status).toBe(403);
     const missing = await post({ kind: "audio", bookId: "nope", contentType: "audio/mpeg", sizeBytes: MB });
     expect(missing.status).toBe(404);
+  });
+});
+
+describe("fix round 1", () => {
+  it("refuses to delete the last chapter of a published book, allows it for a draft", async () => {
+    const author = await createUser({ roles: ["author"] });
+    const pub = await createBook({ ownerId: author.user.id, status: "PUBLISHED", chapters: 1 });
+    const res = await request(`/api/admin/books/${pub.id}/chapters/${pub.chapters[0]!.id}`, {
+      method: "DELETE",
+      cookie: author.cookie,
+    });
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe("LAST_CHAPTER");
+    expect(await prisma.chapter.count({ where: { bookId: pub.id } })).toBe(1);
+
+    const draft = await createBook({ ownerId: author.user.id, status: "DRAFT", chapters: 1 });
+    const ok = await request(`/api/admin/books/${draft.id}/chapters/${draft.chapters[0]!.id}`, {
+      method: "DELETE",
+      cookie: author.cookie,
+    });
+    expect(ok.status).toBe(204);
+  });
+
+  it("lets a moderator unpublish but not move a draft to pending", async () => {
+    const author = await createUser({ roles: ["author"] });
+    const moderator = await createUser({ roles: ["moderator"] });
+    const pub = await createBook({ ownerId: author.user.id, status: "PUBLISHED" });
+    const draft = await createBook({ ownerId: author.user.id, status: "DRAFT" });
+    const un = await request(`/api/admin/books/${pub.id}/status`, {
+      method: "POST",
+      json: { status: "DRAFT" },
+      cookie: moderator.cookie,
+    });
+    expect(un.status).toBe(200);
+    expect(un.body.data.book.status).toBe("DRAFT");
+    const pend = await request(`/api/admin/books/${draft.id}/status`, {
+      method: "POST",
+      json: { status: "PENDING" },
+      cookie: moderator.cookie,
+    });
+    expect(pend.status).toBe(403);
+  });
+
+  it("cannot touch another book's chapter through your own book id", async () => {
+    const author = await createUser({ roles: ["author"] });
+    const a = await createBook({ ownerId: author.user.id, status: "DRAFT" });
+    const b = await createBook({ status: "DRAFT", chapters: 1 });
+    const bc = b.chapters[0]!;
+    const patch = await request(`/api/admin/books/${a.id}/chapters/${bc.id}`, {
+      method: "PATCH",
+      json: { title: "hijack" },
+      cookie: author.cookie,
+    });
+    const del = await request(`/api/admin/books/${a.id}/chapters/${bc.id}`, {
+      method: "DELETE",
+      cookie: author.cookie,
+    });
+    expect([patch.status, del.status]).toEqual([404, 404]);
+    const after = await prisma.chapter.findUniqueOrThrow({ where: { id: bc.id } });
+    expect(after.title).toBe(bc.title);
+    expect(after.order).toBe(bc.order);
   });
 });

@@ -2,15 +2,9 @@ import type { CreateChapterBody } from "@audiobook/shared";
 import type { Prisma } from "#generated/prisma/client";
 import { prisma } from "#src/lib/prisma-helper";
 import { deleteObjects, objectExists } from "#src/lib/storage";
-import { ServiceError } from "./service";
+import { ServiceError, lockBook } from "./service";
 
 type Tx = Prisma.TransactionClient;
-
-/** Serialises chapter writes per book: take this first in every chapter transaction. */
-async function lockBook(tx: Tx, bookId: string): Promise<void> {
-  const rows = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "Book" WHERE id = ${bookId} FOR UPDATE`;
-  if (rows.length === 0) throw new ServiceError(404, "BOOK_NOT_FOUND", "Book not found");
-}
 
 async function recomputeDuration(tx: Tx, bookId: string): Promise<void> {
   const agg = await tx.chapter.aggregate({ where: { bookId }, _sum: { durationSec: true } });
@@ -74,6 +68,12 @@ export async function deleteChapter(bookId: string, chapterId: string): Promise<
     const idx = chapters.findIndex((c) => c.id === chapterId);
     if (idx === -1) throw new ServiceError(404, "CHAPTER_NOT_FOUND", "Chapter not found");
     const target = chapters[idx]!;
+    if (chapters.length === 1) {
+      const book = await tx.book.findUniqueOrThrow({ where: { id: bookId }, select: { status: true } });
+      if (book.status === "PUBLISHED") {
+        throw new ServiceError(409, "LAST_CHAPTER", "A published book must keep at least one chapter");
+      }
+    }
     // Progress.chapterId is RESTRICT: relocate to the next (else previous) chapter first.
     const fallback = chapters[idx + 1] ?? chapters[idx - 1];
     if (fallback) {

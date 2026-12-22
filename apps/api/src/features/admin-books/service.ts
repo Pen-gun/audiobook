@@ -146,12 +146,20 @@ export async function updateAdminBook(id: string, body: UpdateBookBody): Promise
   return (await getAdminBook(id))!;
 }
 
+/** Serialises chapter/status writes per book: take this first in every such transaction. */
+export async function lockBook(tx: Prisma.TransactionClient, bookId: string): Promise<void> {
+  const rows = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "Book" WHERE id = ${bookId} FOR UPDATE`;
+  if (rows.length === 0) throw new ServiceError(404, "BOOK_NOT_FOUND", "Book not found");
+}
+
 export async function setBookStatus(id: string, status: BookStatus): Promise<AdminBook> {
-  if (status === "PUBLISHED") {
-    const chapters = await prisma.chapter.count({ where: { bookId: id } });
-    if (chapters === 0) throw new ServiceError(400, "NO_CHAPTERS", "A book needs at least one chapter to be published");
-  }
-  await prisma.book.update({ where: { id }, data: { status } });
+  await prisma.$transaction(async (tx) => {
+    await lockBook(tx, id);
+    if (status === "PUBLISHED" && (await tx.chapter.count({ where: { bookId: id } })) === 0) {
+      throw new ServiceError(400, "NO_CHAPTERS", "A book needs at least one chapter to be published");
+    }
+    await tx.book.update({ where: { id }, data: { status } });
+  });
   return (await getAdminBook(id))!;
 }
 
