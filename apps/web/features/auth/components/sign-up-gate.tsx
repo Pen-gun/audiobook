@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -60,10 +61,10 @@ export function SignUpGate() {
     actions = (
       <>
         <Button asChild size="lg" className="w-full">
-          <Link href={`/sign-up?returnTo=${returnTo}`}>Sign up free</Link>
+          <Link href={`/sign-up?returnTo=${returnTo}`} onClick={close}>Sign up free</Link>
         </Button>
         <Button asChild size="lg" variant="secondary" className="w-full">
-          <Link href={`/sign-in?returnTo=${returnTo}`}>Sign in</Link>
+          <Link href={`/sign-in?returnTo=${returnTo}`} onClick={close}>Sign in</Link>
         </Button>
       </>
     );
@@ -80,6 +81,23 @@ export function SignUpGate() {
     );
   }
 
+  // Close when the route changes (for example after following the sign-up link and coming back).
+  const pathname = usePathname();
+  const lastPath = useRef(pathname);
+  useEffect(() => {
+    if (lastPath.current !== pathname) {
+      lastPath.current = pathname;
+      close();
+    }
+  }, [pathname, close]);
+
+  // Land focus on the title (not the first button) so a screen reader announces the dialog first.
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const focusTitle = (event: Event) => {
+    event.preventDefault();
+    titleRef.current?.focus();
+  };
+
   const onOpenChange = (open: boolean) => {
     if (!open) close();
   };
@@ -87,9 +105,9 @@ export function SignUpGate() {
   if (isDesktop) {
     return (
       <Dialog open={state.open} onOpenChange={onOpenChange}>
-        <DialogContent>
+        <DialogContent onOpenAutoFocus={focusTitle}>
           <DialogHeader>
-            <DialogTitle>{title}</DialogTitle>
+            <DialogTitle ref={titleRef} tabIndex={-1} className="outline-none">{title}</DialogTitle>
             <DialogDescription>{body}</DialogDescription>
           </DialogHeader>
           <DialogFooter className="flex-col sm:flex-col">{actions}</DialogFooter>
@@ -99,9 +117,9 @@ export function SignUpGate() {
   }
   return (
     <Sheet open={state.open} onOpenChange={onOpenChange}>
-      <SheetContent side="bottom">
+      <SheetContent side="bottom" onOpenAutoFocus={focusTitle}>
         <SheetHeader>
-          <SheetTitle>{title}</SheetTitle>
+          <SheetTitle ref={titleRef} tabIndex={-1} className="outline-none">{title}</SheetTitle>
           <SheetDescription>{body}</SheetDescription>
         </SheetHeader>
         <SheetFooter>{actions}</SheetFooter>

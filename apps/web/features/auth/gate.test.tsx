@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, renderHook, screen, within } from "@testing-library/react";
+import { act, fireEvent, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { toast } from "sonner";
 import { delay, http } from "msw";
 import type { ReactNode } from "react";
@@ -12,6 +12,8 @@ import { useGate, useRequireListener } from "./hooks/use-gate";
 const media = vi.hoisted(() => ({ desktop: true }));
 vi.mock("@/lib/use-media-query", () => ({ useMediaQuery: () => media.desktop }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
+const nav = vi.hoisted(() => ({ pathname: "/books/x" }));
+vi.mock("next/navigation", () => ({ usePathname: () => nav.pathname }));
 
 const user = (emailVerified: boolean) => ({
   user: {
@@ -37,9 +39,46 @@ function setup() {
 
 beforeEach(() => {
   media.desktop = true;
+  nav.pathname = "/books/x";
   window.history.pushState({}, "", "/books/x");
   vi.mocked(toast.error).mockClear();
   useGate.setState({ state: { open: false } });
+});
+
+describe("SignUpGate navigation and focus", () => {
+  const openSignup = () => act(() => useGate.getState().openSignup("play", "/books/x"));
+
+  it("closes the gate when a link is clicked", async () => {
+    setup();
+    openSignup();
+    const link = await screen.findByRole("link", { name: "Sign up free" });
+    link.addEventListener("click", (e) => e.preventDefault());
+    fireEvent.click(link);
+    expect(useGate.getState().state.open).toBe(false);
+
+    openSignup();
+    const signIn = await screen.findByRole("link", { name: "Sign in" });
+    signIn.addEventListener("click", (e) => e.preventDefault());
+    fireEvent.click(signIn);
+    expect(useGate.getState().state.open).toBe(false);
+  });
+
+  it("closes the gate when the pathname changes", async () => {
+    const { rerender } = setup();
+    openSignup();
+    await screen.findByRole("dialog");
+    expect(useGate.getState().state.open).toBe(true);
+    nav.pathname = "/sign-up";
+    rerender();
+    await waitFor(() => expect(useGate.getState().state.open).toBe(false));
+  });
+
+  it("moves focus to the dialog title on open", async () => {
+    setup();
+    openSignup();
+    const title = await screen.findByRole("heading", { name: "Sign up to start listening" });
+    await waitFor(() => expect(title).toHaveFocus());
+  });
 });
 
 describe("useRequireListener", () => {
