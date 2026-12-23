@@ -77,6 +77,8 @@ export type PresignResult = { key: string; uploadUrl: string; expiresAt: string 
 
 `BookCard`, `BookDetail`, `ProgressItem`, `Paginated`, `PermissionKey`, `BookStatus`, `AccessLevel`, `BookSource` and `ImportStatus` come from `@audiobook/shared`. Import only **types and zod schemas** from it in client code. `encodeCursor` and `decodeCursor` use Node's `Buffer` and must not be called in the browser.
 
+`GET /api/library` returns a union, so consumers narrow it per shelf: `shelf=saved` returns `Paginated<LibraryItemDto>`, while `shelf=in_progress` and `shelf=finished` return `Paginated<ProgressItem>`.
+
 **Query keys (`qk`).** Feature docs must use these, so invalidation works across pieces:
 
 | Key | Shape |
