@@ -15,6 +15,8 @@ describe("format helpers", () => {
     expect(formatDuration(3600)).toBe("1 h");
     expect(formatDuration(75720)).toBe("21 h 2 min");
     expect(formatDuration(360000)).toBe("100 h");
+    expect(formatDuration(3599)).toBe("1 h");
+    expect(formatDuration(3541)).toBe("1 h");
     expect(formatDuration(-5)).toBe("—");
     expect(formatDuration(Number.NaN)).toBe("—");
   });
@@ -28,6 +30,7 @@ describe("format helpers", () => {
     expect(formatCount(1204)).toBe("1,204");
     expect(formatRating(4.666)).toBe("4.7");
     expect(formatRating(4)).toBe("4.0");
+    expect(formatRating(Number.NaN)).toBe("—");
   });
   it("durationValueText", () => {
     expect(durationValueText(724, 2700)).toBe("12 minutes 4 seconds of 45 minutes");

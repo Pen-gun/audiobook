@@ -7,7 +7,10 @@ function valid(sec: number): boolean {
 /** "45 min", "1 h", "21 h 2 min". Under 1 h rounds up to whole minutes; otherwise floors. */
 export function formatDuration(sec: number): string {
   if (!valid(sec)) return DASH;
-  if (sec < 3600) return `${Math.ceil(sec / 60)} min`;
+  if (sec < 3600) {
+    const rounded = Math.ceil(sec / 60);
+    return rounded < 60 ? `${rounded} min` : "1 h";
+  }
   const h = Math.floor(sec / 3600);
   const m = Math.floor((sec % 3600) / 60);
   return m === 0 ? `${h} h` : `${h} h ${m} min`;
@@ -30,7 +33,7 @@ export function formatCount(n: number): string {
 }
 
 export function formatRating(avg: number): string {
-  return avg.toFixed(1);
+  return Number.isFinite(avg) ? avg.toFixed(1) : DASH;
 }
 
 function unit(n: number, name: string): string {
