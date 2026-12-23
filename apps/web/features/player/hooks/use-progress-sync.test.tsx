@@ -1,6 +1,7 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, render } from "@testing-library/react";
 import { http } from "msw";
+import { StrictMode } from "react";
 import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BookDetail } from "@/lib/api-types";
@@ -162,6 +163,48 @@ describe("useProgressSync", () => {
     expect(s().book).toBeNull();
     expect(puts).toHaveLength(1);
     expect(puts[0]!.body).toEqual({ chapterId: "c1", positionSec: 42 });
+  });
+
+  it("saves once and goes idle when the host unmounts mid-playback", async () => {
+    const { unmount } = mount();
+    startPlaying(42.9);
+    unmount();
+    await advance(10);
+    expect(puts).toHaveLength(1);
+    expect(puts[0]!.body).toEqual({ chapterId: "c1", positionSec: 42 });
+    expect(s().status).toBe("idle");
+    expect(s().book).toBeNull();
+  });
+
+  it("an effect re-run (StrictMode double mount) does not close a loaded player", async () => {
+    const qc = makeQueryClient({ onBanned: () => {} });
+    render(
+      <StrictMode>
+        <QueryClientProvider client={qc}>
+          <Host />
+        </QueryClientProvider>
+      </StrictMode>,
+    );
+    startPlaying(42.9);
+    await advance(10);
+    expect(s().status).toBe("playing");
+    expect(puts).toHaveLength(0);
+  });
+
+  it("a remount right after cleanup keeps the player loaded", async () => {
+    const qc = makeQueryClient({ onBanned: () => {} });
+    const tree = (
+      <QueryClientProvider client={qc}>
+        <Host />
+      </QueryClientProvider>
+    );
+    const { unmount } = render(tree);
+    startPlaying(42.9);
+    unmount();
+    render(tree);
+    await advance(10);
+    expect(s().status).toBe("playing");
+    expect(puts).toHaveLength(0);
   });
 
   it("does not put while idle", async () => {

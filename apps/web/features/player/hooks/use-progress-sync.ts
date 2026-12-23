@@ -40,6 +40,8 @@ export function resetProgressSync() {
   queryClient = null;
   unavailable.clear();
   cancelPendingSeek();
+  clearTimeout(unmountClose);
+  unmountClose = undefined;
 }
 
 /** Saves the current position now. Safe to call anywhere; a no-op when nothing is loaded. */
@@ -89,11 +91,18 @@ export function closePlayer(): void {
   usePlayer.getState().close();
 }
 
+/** Pending close after PlayerHost unmounts. Cancelled if the host re-mounts first. */
+let unmountClose: ReturnType<typeof setTimeout> | undefined;
+
 /** Mount once (in PlayerHost). Syncs listening progress to the API. */
 export function useProgressSync(): void {
   const qc = useQueryClient();
 
   useEffect(() => {
+    // An effect re-run (StrictMode, Fast Refresh) cleans up and sets up in the same tick:
+    // cancel the close that cleanup scheduled so a loaded player survives it.
+    clearTimeout(unmountClose);
+    unmountClose = undefined;
     queryClient = qc;
     let interval: ReturnType<typeof setInterval> | undefined;
 
@@ -139,6 +148,18 @@ export function useProgressSync(): void {
       window.removeEventListener("pagehide", onPageHide);
       cancelPendingSeek();
       stopInterval();
+      // The host is leaving (e.g. navigating from (main) to (admin)) and takes the audio engine with
+      // it: save and reset instead of leaving a "playing" store with no engine. Deferred one tick so a
+      // re-run of this effect can cancel it; `closePlayer` is the only save, so there is no double save.
+      if (usePlayer.getState().status !== "idle") {
+        unmountClose = setTimeout(() => {
+          unmountClose = undefined;
+          const previous = queryClient;
+          queryClient = qc; // saveProgressNow needs the client the cleanup just released
+          closePlayer();
+          queryClient = previous;
+        }, 0);
+      }
       if (queryClient === qc) queryClient = null;
     };
   }, [qc]);

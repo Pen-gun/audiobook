@@ -2,6 +2,8 @@ import { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
 import { config, proxy } from "./proxy";
 
+// These assertions read Next-internal response headers (x-middleware-*), which may change between
+// releases. The e2e signed-out `returnTo` test (e2e/admin-shell.spec.ts) is the real guard.
 describe("proxy", () => {
   it("sets x-pathname with search on the forwarded request headers", () => {
     const res = proxy(new NextRequest("http://localhost:3001/admin/books?status=DRAFT"));
