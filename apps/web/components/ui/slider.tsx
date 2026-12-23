@@ -4,6 +4,8 @@ import * as React from "react"
 import { cn } from "@/lib/utils"
 import { Slider as SliderPrimitive } from "radix-ui"
 
+// LOCAL PATCH: `thumbProps` (aria-label / aria-valuetext on the thumb) is not in the shadcn
+// template. Re-adding slider via the shadcn CLI overwrites it; re-apply the patch afterwards.
 function Slider({
   className,
   defaultValue,

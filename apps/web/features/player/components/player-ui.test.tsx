@@ -80,7 +80,7 @@ describe("player UI", () => {
 
   it("controls have names", () => {
     render(<PlayerHost />);
-    open({ chapterIndex: 0 });
+    open({ chapterIndex: 0, position: 0 });
     expect(screen.getByRole("button", { name: "Back 15 seconds" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Forward 30 seconds" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Previous chapter" })).toBeDisabled();
@@ -107,6 +107,40 @@ describe("player UI", () => {
     expect(s().chapterIndex).toBe(2);
   });
 
+  it("chapters sheet closes when a row is picked", () => {
+    render(<PlayerHost />);
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Chapters" }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Chapters" })).getByRole("button", { name: /The Plot/ }));
+    expect(screen.queryByRole("dialog", { name: "Chapters" })).not.toBeInTheDocument();
+  });
+
+  it("previous chapter on chapter 1 restarts it and is disabled only at the very start", () => {
+    render(<PlayerHost />);
+    open({ chapterIndex: 0, position: 30 });
+    const prev = screen.getByRole("button", { name: "Previous chapter" });
+    expect(prev).toBeEnabled();
+    fireEvent.click(prev);
+    expect(s().position).toBe(0);
+    expect(s().chapterIndex).toBe(0);
+    expect(screen.getByRole("button", { name: "Previous chapter" })).toBeDisabled();
+  });
+
+  it("seek drag value resets when the chapter changes", () => {
+    render(<PlayerHost />);
+    open();
+    const thumb = screen.getByRole("slider", { name: "Seek" });
+    const root = thumb.closest("[data-slot=slider]") as HTMLElement;
+    root.getBoundingClientRect = () => ({ left: 0, right: 100, width: 100, top: 0, bottom: 10, height: 10, x: 0, y: 0, toJSON: () => ({}) });
+    root.setPointerCapture = () => {};
+    root.hasPointerCapture = () => true;
+    fireEvent.pointerDown(root, { clientX: 10, clientY: 5, pointerId: 1, button: 0 });
+    expect(thumb).toHaveAttribute("aria-valuenow", "270");
+    act(() => s().goToChapter(2, 50));
+    act(() => s().setDuration(1100));
+    expect(screen.getByRole("slider", { name: "Seek" })).toHaveAttribute("aria-valuenow", "50");
+  });
+
   it("announces chapter change once, not on load", () => {
     render(<PlayerHost />);
     open();
@@ -124,7 +158,7 @@ describe("player UI", () => {
     open();
     expect(document.body.style.getPropertyValue("--player-h")).toBe("64px");
     expect(screen.queryByRole("button", { name: "Back 15 seconds" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByText("The Count of Monte Cristo", { selector: "p" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open player" }));
     const dialog = screen.getByRole("dialog", { name: "Player" });
     expect(within(dialog).getByText("−32:56")).toBeInTheDocument();
   });

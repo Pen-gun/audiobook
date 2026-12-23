@@ -1,5 +1,6 @@
 "use client";
 
+import type { ChapterPublic } from "@audiobook/shared";
 import { Play } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -9,11 +10,12 @@ import { cn } from "@/lib/utils";
 import { usePlayer } from "../store";
 
 const UNKNOWN = "--:--";
+const EMPTY: ChapterPublic[] = [];
 
 /** Chapter list: a right Sheet on desktop, a bottom Sheet on phone. */
 export function ChaptersSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const isDesktop = useMediaQuery("(min-width: 768px)");
-  const chapters = usePlayer((s) => s.book?.chapters ?? []);
+  const chapters = usePlayer((s) => s.book?.chapters ?? EMPTY);
   const current = usePlayer((s) => s.chapterIndex);
   const goToChapter = usePlayer((s) => s.goToChapter);
 
@@ -36,7 +38,10 @@ export function ChaptersSheet({ open, onOpenChange }: { open: boolean; onOpenCha
                   <button
                     type="button"
                     aria-current={isCurrent ? "true" : undefined}
-                    onClick={() => goToChapter(i)}
+                    onClick={() => {
+                      goToChapter(i);
+                      onOpenChange(false);
+                    }}
                     className={cn(
                       "flex min-h-11 w-full items-center gap-3 border-l-2 border-transparent px-4 py-2 text-left text-small hover:bg-muted",
                       isCurrent && "border-primary bg-accent",

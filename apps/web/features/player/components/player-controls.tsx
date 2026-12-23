@@ -30,7 +30,15 @@ export function PlayerCover({ className }: { className?: string }) {
 }
 
 /** "Ch. {n} · {author}", or the retry line in the error state. */
-export function ChapterLine({ className, retry = true }: { className?: string; retry?: boolean }) {
+export function ChapterLine({
+  className,
+  retry = true,
+  as: Tag = "p",
+}: {
+  className?: string;
+  retry?: boolean;
+  as?: "p" | "span";
+}) {
   const book = usePlayer((s) => s.book);
   const index = usePlayer((s) => s.chapterIndex);
   const status = usePlayer((s) => s.status);
@@ -38,10 +46,10 @@ export function ChapterLine({ className, retry = true }: { className?: string; r
   if (!book) return null;
   if (status === "error" && !retry) {
     return (
-      <p className={cn("flex items-center gap-1 text-caption text-destructive", className)}>
+      <Tag className={cn("flex items-center gap-1 text-caption text-destructive", className)}>
         <CircleAlert className="size-3.5 shrink-0" aria-hidden />
         <span className="truncate">Couldn&apos;t play · Try again</span>
-      </p>
+      </Tag>
     );
   }
   if (status === "error") {
@@ -57,21 +65,21 @@ export function ChapterLine({ className, retry = true }: { className?: string; r
     );
   }
   return (
-    <p className={cn("truncate text-caption text-muted-foreground", className)}>
+    <Tag className={cn("block truncate text-caption text-muted-foreground", className)}>
       Ch. {index + 1} · {book.authorName}
-    </p>
+    </Tag>
   );
 }
 
 /** Title (1 line) with the "Finished" caption once the book ended. */
-export function BookTitle({ className }: { className?: string }) {
+export function BookTitle({ className, as: Tag = "p" }: { className?: string; as?: "p" | "span" }) {
   const title = usePlayer((s) => s.book?.title);
   const ended = usePlayer((s) => s.status === "ended");
   return (
-    <p className={cn("truncate text-small font-medium", className)}>
+    <Tag className={cn("block truncate text-small font-medium", className)}>
       {title}
       {ended ? <span className="ml-2 text-caption font-normal text-muted-foreground">Finished</span> : null}
-    </p>
+    </Tag>
   );
 }
 
@@ -84,9 +92,16 @@ export function SeekSlider({ className }: { className?: string }) {
   const status = usePlayer((s) => s.status);
   const duration = usePlayer((s) => effectiveDuration(s));
   const seek = usePlayer((s) => s.seek);
-  const [dragging, setDragging] = useState<number | null>(null);
-
+  const index = usePlayer((s) => s.chapterIndex);
   const known = duration > 0;
+  const disabled = !known || status === "loading";
+  const [drag, setDrag] = useState<{ value: number | null; key: string }>({ value: null, key: "" });
+  // A drag belongs to one chapter and one enabled stretch; drop it when either changes.
+  const dragKey = `${index}:${disabled}`;
+  if (drag.key !== dragKey) setDrag({ value: null, key: dragKey });
+  const dragging = drag.key === dragKey ? drag.value : null;
+  const setDragging = (value: number | null) => setDrag({ value, key: dragKey });
+
   const value = Math.min(dragging ?? position, known ? duration : 0);
   return (
     <Slider
@@ -94,7 +109,7 @@ export function SeekSlider({ className }: { className?: string }) {
       min={0}
       max={known ? duration : 1}
       step={1}
-      disabled={!known || status === "loading"}
+      disabled={disabled}
       onValueChange={([v]) => setDragging(v ?? 0)}
       onValueCommit={([v = 0]) => {
         seek(v);
@@ -136,6 +151,7 @@ export function TransportControls({ large = false }: { large?: boolean }) {
   const status = usePlayer((s) => s.status);
   const autoplay = usePlayer((s) => s.autoplay);
   const index = usePlayer((s) => s.chapterIndex);
+  const position = usePlayer((s) => s.position);
   const count = usePlayer((s) => s.book?.chapters.length ?? 0);
   const chapter = usePlayer(currentChapter);
   const { skip, prevChapter, nextChapter, toggle } = usePlayer.getState();
@@ -148,7 +164,7 @@ export function TransportControls({ large = false }: { large?: boolean }) {
         <RotateCcw aria-hidden />
         <span aria-hidden className="text-caption leading-none tabular-nums">15</span>
       </Button>
-      <Button type="button" variant="ghost" size={size} aria-label="Previous chapter" disabled={index === 0} onClick={prevChapter}>
+      <Button type="button" variant="ghost" size={size} aria-label="Previous chapter" disabled={index === 0 && position < 1} onClick={prevChapter}>
         <SkipBack aria-hidden />
       </Button>
       <PlayButton

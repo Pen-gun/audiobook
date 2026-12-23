@@ -31,10 +31,10 @@ export function MiniPlayer() {
         className="flex min-h-11 min-w-0 flex-1 items-center gap-3 self-stretch pl-3 text-left"
       >
         <PlayerCover className="size-12" />
-        <div className="min-w-0">
-          <BookTitle />
-          <ChapterLine retry={false} />
-        </div>
+        <span className="block min-w-0">
+          <BookTitle as="span" />
+          <ChapterLine as="span" retry={false} />
+        </span>
       </button>
       <PlayButton
         size="md"

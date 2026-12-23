@@ -72,7 +72,7 @@ Chapters                                   ×
 | Play/pause | `PlayButton` | **Play** / **Pause** |
 | Skip back | icon `RotateCcw` + "15" | **Back 15 seconds** |
 | Skip forward | icon `RotateCw` + "30" | **Forward 30 seconds** |
-| Previous / next chapter | `SkipBack` / `SkipForward` | **Previous chapter** / **Next chapter**. Disabled at the first and last chapter. |
+| Previous / next chapter | `SkipBack` / `SkipForward` | **Previous chapter** / **Next chapter**. Next is disabled at the last chapter; Previous only on chapter 1 within the first second (otherwise it restarts the chapter). |
 | Seek | `Slider` | `aria-label="Seek"`, `aria-valuetext` from `durationValueText` |
 | Speed | ghost button showing **1.0×** | Opens a menu: **0.75×, 1.0×, 1.25×, 1.5×, 1.75×, 2.0×** (`role="menuitemradio"`). Name: **Playback speed, 1.0×** |
 | Sleep | `Moon` icon. When active, shows the remaining time **14:59** or **End of chapter** | Menu: **Off, 15 minutes, 30 minutes, 45 minutes, 60 minutes, End of chapter**. Name: **Sleep timer** |

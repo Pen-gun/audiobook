@@ -1,3 +1,5 @@
+// WARNING: re-adding a component overwrites local patches. components/ui/slider.tsx carries a
+// local `thumbProps` patch (thumb aria-label / aria-valuetext); re-apply it after adding slider.
 // Wrapper around `shadcn add`. The shadcn registry currently ships components that
 // `import { cn } from "cn"` and declares the unrelated npm package "cn" as a dependency.
 // This runs the CLI, then rewrites those imports to our own `@/lib/utils` and removes
