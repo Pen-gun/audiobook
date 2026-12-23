@@ -6,8 +6,9 @@ import { useTheme } from "next-themes";
 
 import {
   DropdownMenu,
-  DropdownMenuCheckedItem,
   DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
@@ -22,13 +23,14 @@ function useMounted() {
 }
 
 const buttonClass =
-  "inline-flex size-10 items-center justify-center rounded-md text-foreground transition-colors duration-(--duration-fast) ease-standard hover:bg-accent hover:text-accent-foreground pointer-coarse:size-11";
+  "inline-flex size-10 items-center justify-center rounded-md text-foreground transition-colors duration-fast ease-standard hover:bg-accent hover:text-accent-foreground pointer-coarse:size-11";
 
 export function ThemeToggle() {
-  const { theme, setTheme } = useTheme();
+  const { theme = "light", setTheme } = useTheme();
   const mounted = useMounted();
 
   if (!mounted) {
+    // Same-size placeholder with no menu semantics and no theme-dependent icon.
     return (
       <button type="button" aria-label="Theme" className={buttonClass}>
         <span className="size-5" aria-hidden />
@@ -41,20 +43,16 @@ export function ThemeToggle() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button type="button" aria-label="Theme" className={buttonClass}>
+        <button type="button" aria-label="Theme" aria-haspopup="menu" className={buttonClass}>
           <Icon className="size-5" strokeWidth={1.75} aria-hidden />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuCheckedItem checked={theme === "light"} onSelect={() => setTheme("light")}>
-          Light
-        </DropdownMenuCheckedItem>
-        <DropdownMenuCheckedItem checked={theme === "dark"} onSelect={() => setTheme("dark")}>
-          Dark
-        </DropdownMenuCheckedItem>
-        <DropdownMenuCheckedItem checked={theme === "system"} onSelect={() => setTheme("system")}>
-          System
-        </DropdownMenuCheckedItem>
+        <DropdownMenuRadioGroup value={theme} onValueChange={setTheme}>
+          <DropdownMenuRadioItem value="light">Light</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="dark">Dark</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="system">System</DropdownMenuRadioItem>
+        </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>
   );

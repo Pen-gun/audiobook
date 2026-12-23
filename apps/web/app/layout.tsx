@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Newsreader } from "next/font/google";
-import { Toaster } from "sonner";
+import { Toaster } from "@/components/toaster";
 
 import { ThemeProvider } from "@/components/theme-provider";
 import "./globals.css";
@@ -8,13 +8,13 @@ import "./globals.css";
 const serif = Newsreader({
   subsets: ["latin"],
   display: "swap",
-  variable: "--font-serif",
+  variable: "--font-newsreader",
 });
 
 const sans = Geist({
   subsets: ["latin"],
   display: "swap",
-  variable: "--font-sans",
+  variable: "--font-geist",
 });
 
 export const metadata: Metadata = {
