@@ -2,7 +2,8 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Bookmark as BookmarkIcon } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { useRequireListener } from "@/features/auth/hooks/use-gate";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
@@ -23,6 +24,8 @@ export function BookmarkButton() {
   const hasChapter = usePlayer((s) => currentChapter(s) !== null);
   const [added, setAdded] = useState<Added | null>(null);
   const [note, setNote] = useState("");
+  const requireListener = useRequireListener();
+  const buttonRef = useRef<HTMLButtonElement>(null);
 
   const add = useMutation({
     mutationFn: async (): Promise<Added> => {
@@ -60,12 +63,22 @@ export function BookmarkButton() {
           size="icon-md"
           aria-label="Add bookmark"
           disabled={!hasChapter || add.isPending}
-          onClick={() => add.mutate()}
+          ref={buttonRef}
+          onClick={async () => {
+            if (await requireListener("bookmark")) add.mutate();
+          }}
         >
           <BookmarkIcon aria-hidden />
         </Button>
       </PopoverAnchor>
-      <PopoverContent align="end" className="w-72">
+      <PopoverContent
+        align="end"
+        className="w-72"
+        onCloseAutoFocus={(e) => {
+          e.preventDefault();
+          buttonRef.current?.focus();
+        }}
+      >
         {added && (
           <div className="flex flex-col gap-3">
             <p className="text-small font-medium">Bookmark added at {formatClock(added.positionSec)}</p>
@@ -77,9 +90,10 @@ export function BookmarkButton() {
                 id="bookmark-note"
                 value={note}
                 maxLength={NOTE_MAX}
+                aria-describedby="bookmark-note-count"
                 onChange={(e) => setNote(e.target.value.slice(0, NOTE_MAX))}
               />
-              <p className="text-right text-caption tabular-nums text-muted-foreground">
+              <p id="bookmark-note-count" className="text-right text-caption tabular-nums text-muted-foreground">
                 {note.length}/{NOTE_MAX}
               </p>
             </div>
@@ -87,7 +101,7 @@ export function BookmarkButton() {
               <Button type="button" variant="ghost" onClick={() => setAdded(null)}>
                 Done
               </Button>
-              <Button type="button" disabled={saveNote.isPending} onClick={() => saveNote.mutate(added)}>
+              <Button type="button" disabled={saveNote.isPending || note.trim() === ""} onClick={() => saveNote.mutate(added)}>
                 Save note
               </Button>
             </div>

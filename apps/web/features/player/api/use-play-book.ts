@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useRequireListener } from "@/features/auth/hooks/use-gate";
 import { ApiError } from "@/lib/api-error";
@@ -34,9 +34,12 @@ export function usePlayBook(): {
   const queryClient = useQueryClient();
   const requireListener = useRequireListener();
   const [pending, setPending] = useState(false);
+  const inFlight = useRef(false);
 
   const playBook = useCallback(
     async (target: BookDetail | { slug: string }, start?: Start): Promise<void> => {
+      if (inFlight.current) return;
+      inFlight.current = true;
       setPending(true);
       try {
         if (!(await requireListener("play"))) return;
@@ -65,19 +68,21 @@ export function usePlayBook(): {
           }
 
           if (!start) {
-            const { progress } = await queryClient.fetchQuery<{ progress: ProgressRow | null }>({
-              queryKey: qk.progress.book(book.id),
-              queryFn: () =>
-                unwrap<{ progress: ProgressRow | null }>(
-                  client.api.progress[":bookId"].$get({ param: { bookId: book.id } }),
-                ),
-              staleTime: 0,
-            });
+            // A failed progress fetch must not block playback: start from the beginning.
+            const progress = await queryClient
+              .fetchQuery<{ progress: ProgressRow | null }>({
+                queryKey: qk.progress.book(book.id),
+                queryFn: () =>
+                  unwrap<{ progress: ProgressRow | null }>(
+                    client.api.progress[":bookId"].$get({ param: { bookId: book.id } }),
+                  ),
+                staleTime: 0,
+                retry: false,
+              })
+              .then((res) => res.progress)
+              .catch(() => null);
             // Completed or empty progress starts the book from the beginning.
-            resume =
-              progress && !progress.completedAt
-                ? { chapterId: progress.chapterId, positionSec: progress.positionSec }
-                : {};
+            resume = progress && !progress.completedAt ? progress : {};
           }
         } catch (error) {
           reportError(error);
@@ -90,9 +95,12 @@ export function usePlayBook(): {
           saveProgressNow("chapter");
           cancelPendingSeek();
         }
+        // A chapter that is no longer in the book means a stale position: start from the beginning.
+        if (resume.chapterId && !book.chapters.some((c) => c.id === resume.chapterId)) resume = {};
         usePlayer.getState().load(book, resume);
         usePlayer.getState().play();
       } finally {
+        inFlight.current = false;
         setPending(false);
       }
     },

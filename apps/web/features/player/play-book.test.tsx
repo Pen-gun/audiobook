@@ -32,6 +32,13 @@ const verified = {
   user: { id: "u1", name: "A", email: "a@x.com", image: null, emailVerified: true, isSuperAdmin: false },
 };
 const s = () => usePlayer.getState();
+const realLoad = usePlayer.getState().load;
+/** Replaces the store's `load` with a counting stub (restored in beforeEach). */
+function stubLoad() {
+  const fn = vi.fn();
+  usePlayer.setState({ load: fn });
+  return fn;
+}
 
 let qc: ReturnType<typeof makeQueryClient>;
 let progressCalls: string[];
@@ -61,7 +68,7 @@ beforeEach(() => {
   putStatus = "ok";
   progress = null;
   resetProgressSync();
-  usePlayer.setState({ ...initialState });
+  usePlayer.setState({ ...initialState, load: realLoad });
   useGate.setState({ state: { open: false } });
   vi.mocked(toast.error).mockClear();
   server.use(
@@ -76,7 +83,10 @@ beforeEach(() => {
   );
 });
 
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 describe("usePlayBook", () => {
   it("signed out play opens gate", async () => {
@@ -114,11 +124,55 @@ describe("usePlayBook", () => {
     expect(s().position).toBe(5);
   });
 
+  it("unknown progress chapter starts from the beginning", async () => {
+    progress = { chapterId: "gone", positionSec: 300, completedAt: null };
+    const { result } = setup();
+    await act(() => result.current.playBook(b1));
+    expect(s().chapterIndex).toBe(0);
+    expect(s().position).toBe(0);
+  });
+
+  it("unknown explicit start chapter starts from the beginning", async () => {
+    const { result } = setup();
+    await act(() => result.current.playBook(b1, { chapterId: "gone", positionSec: 77 }));
+    expect(s().chapterIndex).toBe(0);
+    expect(s().position).toBe(0);
+  });
+
+  it("progress fetch failure still plays from the beginning, silently", async () => {
+    server.use(http.get(`${API}/progress/:bookId`, () => fail(500, "boom", "INTERNAL")));
+    const { result } = setup();
+    await act(() => result.current.playBook(b1));
+    expect(s().book?.id).toBe("b1");
+    expect(s().chapterIndex).toBe(0);
+    expect(s().position).toBe(0);
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("ignores a second call while one is in flight", async () => {
+    let fetches = 0;
+    server.use(
+      http.get(`${API}/books/:slug`, async () => {
+        fetches += 1;
+        await new Promise((r) => setTimeout(r, 30));
+        return ok(b1);
+      }),
+    );
+    const { result } = setup();
+    const load = stubLoad();
+    await act(async () => {
+      await Promise.all([result.current.playBook({ slug: "x" }), result.current.playBook({ slug: "x" })]);
+    });
+    expect(fetches).toBe(1);
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(result.current.pending).toBe(false);
+  });
+
   it("same book seeks instead of reloading", async () => {
     const { result } = setup();
     usePlayer.getState().load(b1, { chapterId: "c1", positionSec: 10 });
     usePlayer.getState().setStatus("paused");
-    const load = vi.spyOn(usePlayer.getState(), "load");
+    const load = stubLoad();
     await act(() => result.current.playBook(b1, { chapterId: "c2", positionSec: 40 }));
     expect(load).not.toHaveBeenCalled();
     expect(s().chapterIndex).toBe(1);
@@ -245,8 +299,44 @@ describe("BookmarkButton", () => {
         return ok({ bookmark: { id: "bm1", note: "x" } });
       }),
     );
+    qc.setQueryData(qk.me, verified);
     usePlayer.getState().load(b1, { chapterId: "c2", positionSec: 724.6 });
     usePlayer.getState().setStatus("paused");
+  });
+
+  it("signed out bookmark opens the gate and does not POST", async () => {
+    const user = userEvent.setup();
+    qc.setQueryData(qk.me, null);
+    render(<BookmarkButton />, { wrapper });
+    await user.click(screen.getByRole("button", { name: "Add bookmark" }));
+    await waitFor(() =>
+      expect(useGate.getState().state).toMatchObject({ open: true, kind: "signup", reason: "bookmark" }),
+    );
+    expect(posts).toEqual([]);
+  });
+
+  it("returns focus to the button when closed", async () => {
+    const user = userEvent.setup();
+    render(<BookmarkButton />, { wrapper });
+    const button = screen.getByRole("button", { name: "Add bookmark" });
+    await user.click(button);
+    await screen.findByText("Bookmark added at 12:04");
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(button).toHaveFocus());
+  });
+
+  it("ties the counter to the textarea and disables Save note while empty", async () => {
+    const user = userEvent.setup();
+    render(<BookmarkButton />, { wrapper });
+    await user.click(screen.getByRole("button", { name: "Add bookmark" }));
+    const box = await screen.findByLabelText("Note (optional)");
+    const counter = screen.getByText("0/500");
+    expect(box.getAttribute("aria-describedby")).toBe(counter.id);
+    expect(screen.getByRole("button", { name: "Save note" })).toBeDisabled();
+    await user.type(box, "   ");
+    expect(screen.getByRole("button", { name: "Save note" })).toBeDisabled();
+    await user.type(box, "x");
+    expect(screen.getByRole("button", { name: "Save note" })).toBeEnabled();
   });
 
   it("is disabled with nothing loaded", () => {
