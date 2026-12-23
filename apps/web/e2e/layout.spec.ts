@@ -1,11 +1,34 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-test("404 page", async ({ page }) => {
-  const response = await page.goto("/nope");
-  expect(response?.status()).toBe(404);
-  await expect(page.getByRole("heading", { level: 1, name: "Page not found" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Go to home" })).toHaveAttribute("href", "/");
+for (const url of ["/nope", "/nope/deeper/still", "/e2e-fixtures/not-found"]) {
+  test(`404 page keeps the frame for ${url}`, async ({ page }) => {
+    const response = await page.goto(url);
+    expect(response?.status()).toBe(404);
+    await expect(page.getByRole("heading", { level: 1, name: "Page not found" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Go to home" })).toHaveAttribute("href", "/");
+    // The (main) layout supplies the navbar and a single #main landmark around the 404 body.
+    await expect(page.locator("header").getByRole("link", { name: "Earmark" })).toBeVisible();
+    await expect(page.locator("#main")).toHaveCount(1);
+    await expect(page.locator("#main").getByRole("heading", { name: "Page not found" })).toBeVisible();
+    await expect(page.locator("main")).toHaveCount(1);
+  });
+}
+
+test("404 page has no axe violations", async ({ page }) => {
+  await page.goto("/nope");
+  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+  // Drop the dev-only Next overlay: its shadow DOM holds a link before the skip link, which makes
+  // axe misjudge the skip link. It does not exist in production builds.
+  await page.evaluate(() => document.querySelectorAll("nextjs-portal").forEach((n) => n.remove()));
+  const results = await new AxeBuilder({ page }).analyze();
+  expect(results.violations).toEqual([]);
+});
+
+test("real routes are not shadowed by the catch-all", async ({ page }) => {
+  const response = await page.goto("/dev/design");
+  expect(response?.status()).toBe(200);
+  await expect(page.getByRole("heading", { name: "Page not found" })).toHaveCount(0);
 });
 
 test("error boundary shows fallback and Try again recovers", async ({ page, context }) => {
