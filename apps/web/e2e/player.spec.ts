@@ -24,25 +24,29 @@ test.describe("listener", () => {
     test.skip(testInfo.project.name !== "chromium", "desktop player flows run in the chromium project");
   });
 
-  test("listener plays and resumes", async ({ page }) => {
+  // The listener describe is chromium only: the mobile project signs in as the same listener, and two
+  // projects writing one user's progress at once would race the reset and the position check.
+  test("listener plays and resumes", async ({ page, baseURL }) => {
     test.setTimeout(60_000);
     await skipUnlessApi(page);
     const book = await (await page.request.get(`${API_URL}/api/books/the-silent-signal`)).json();
     const bookId: string = book.data.book.id;
+    const firstChapterId: string = book.data.book.chapters[0].id;
+    // Reset the saved position (the API has no delete route) so a re-run cannot pass on old progress.
+    const reset = await page.request.put(`${API_URL}/api/progress/${bookId}`, {
+      headers: { Origin: new URL(baseURL!).origin },
+      data: { chapterId: firstChapterId, positionSec: 0 },
+    });
+    expect(reset.ok()).toBe(true);
     const savedPosition = async () => {
       const res = await page.request.get(`${API_URL}/api/progress/${bookId}`);
       return (await res.json()).data?.progress?.positionSec ?? 0;
     };
-    // Earlier runs leave progress behind; the interval PUT must move it past where it started.
-    const before = await savedPosition();
+    expect(await savedPosition()).toBe(0);
     await startPlaying(page);
 
     // The interval PUT fires every 15 s while playing.
-    await expect.poll(savedPosition, { timeout: 25_000, intervals: [1_000] }).toBeGreaterThan(before);
-
-    await page.reload();
-    const res = await page.request.get(`${API_URL}/api/progress/${bookId}`);
-    expect((await res.json()).data.progress.positionSec).toBeGreaterThan(0);
+    await expect.poll(savedPosition, { timeout: 25_000, intervals: [1_000] }).toBeGreaterThan(0);
   });
 
   test("space toggles", async ({ page }) => {
@@ -63,7 +67,6 @@ test.describe("unverified", () => {
   test("unverified sees verify dialog", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "chromium", "desktop project only");
     await skipUnlessApi(page);
-    await mockChapterAudio(page);
     await page.goto(FIXTURE);
     await page.getByRole("button", { name: "Play book" }).click();
     await expect(page.getByRole("heading", { name: "Verify your email to listen" })).toBeVisible();
