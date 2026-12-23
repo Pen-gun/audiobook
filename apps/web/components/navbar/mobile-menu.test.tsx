@@ -14,7 +14,7 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("next-themes", () => ({ useTheme: () => ({ theme: "light", setTheme: vi.fn() }) }));
 const signOut = vi.hoisted(() => vi.fn());
-vi.mock("./use-sign-out", () => ({ useSignOut: () => signOut }));
+vi.mock("@/features/auth/hooks/use-sign-out", () => ({ useSignOut: () => ({ signOut, pending: false }) }));
 
 const me = {
   user: { id: "u1", name: "Ann Lee", email: "ann@example.com", image: null, emailVerified: true, isSuperAdmin: false },

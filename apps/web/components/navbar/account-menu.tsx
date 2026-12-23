@@ -15,13 +15,13 @@ import { ADMIN_PERMISSIONS } from "@/features/access-control/admin-permissions";
 import { usePermissions } from "@/features/access-control/api/use-permissions";
 import type { Me } from "@/lib/api-types";
 import { initials } from "./initials";
-import { useSignOut } from "./use-sign-out";
+import { useSignOut } from "@/features/auth/hooks/use-sign-out";
 
 export function AccountMenu({ user }: { user: NonNullable<Me>["user"] }) {
   const perms = usePermissions();
   const showAdmin = !perms.isLoading && (perms.isSuperAdmin || perms.canAny(...ADMIN_PERMISSIONS));
 
-  const signOut = useSignOut();
+  const { signOut } = useSignOut();
 
   return (
     <DropdownMenu>

@@ -21,7 +21,7 @@ import { ADMIN_PERMISSIONS } from "@/features/access-control/admin-permissions";
 import { useMe } from "@/features/access-control/api/use-me";
 import { usePermissions } from "@/features/access-control/api/use-permissions";
 import { isActive } from "./is-active";
-import { useSignOut } from "./use-sign-out";
+import { useSignOut } from "@/features/auth/hooks/use-sign-out";
 
 const THEMES = [
   { value: "light", label: "Light" },
@@ -88,7 +88,7 @@ export function MobileMenu() {
   const pathname = usePathname();
   const me = useMe();
   const perms = usePermissions();
-  const signOut = useSignOut();
+  const { signOut } = useSignOut();
   const signedIn = !!me.data;
   const showAdmin = signedIn && !perms.isLoading && (perms.isSuperAdmin || perms.canAny(...ADMIN_PERMISSIONS));
 
