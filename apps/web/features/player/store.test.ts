@@ -1,0 +1,181 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import type { BookDetail } from "@/lib/api-types";
+import { currentChapter, effectiveDuration, initialState, usePlayer } from "./store";
+
+function makeBook(durations = [100, 200, 300]): BookDetail {
+  return {
+    id: "b1",
+    slug: "b1",
+    title: "Book",
+    authorName: "Author",
+    coverUrl: null,
+    totalDurationSec: 600,
+    ratingAvg: 0,
+    ratingCount: 0,
+    accessLevel: "free",
+    description: null,
+    language: "en",
+    publishedYear: null,
+    genres: [],
+    chapters: durations.map((d, i) => ({ id: `c${i + 1}`, title: `Ch ${i + 1}`, order: i + 1, durationSec: d })),
+  } as unknown as BookDetail;
+}
+
+const s = () => usePlayer.getState();
+
+beforeEach(() => usePlayer.setState(initialState));
+
+describe("player store", () => {
+  it("load picks chapter by id", () => {
+    s().load(makeBook(), { chapterId: "c2", positionSec: 30 });
+    expect(s().chapterIndex).toBe(1);
+    expect(s().position).toBe(30);
+    expect(s().status).toBe("loading");
+    expect(currentChapter(s())?.id).toBe("c2");
+  });
+
+  it("load unknown chapter falls back to first", () => {
+    s().load(makeBook(), { chapterId: "nope", positionSec: 5 });
+    expect(s().chapterIndex).toBe(0);
+    expect(s().position).toBe(5);
+  });
+
+  it("skip clamps", () => {
+    s().load(makeBook(), { positionSec: 10 });
+    s().skip(-15);
+    expect(s().position).toBe(0);
+    s().setPosition(90);
+    s().skip(30);
+    expect(s().position).toBe(100);
+  });
+
+  it("skip forward with unknown duration does not rewind", () => {
+    s().load(makeBook([0, 0, 0]), { positionSec: 50 });
+    expect(effectiveDuration(s())).toBe(0);
+    s().skip(30);
+    expect(s().position).toBe(80);
+    s().skip(-100);
+    expect(s().position).toBe(0);
+  });
+
+  it("next and prev bounds", () => {
+    s().load(makeBook(), { positionSec: 2 });
+    s().prevChapter();
+    expect(s().chapterIndex).toBe(0);
+    expect(s().position).toBe(0);
+    s().goToChapter(2);
+    s().nextChapter();
+    expect(s().chapterIndex).toBe(2);
+  });
+
+  it("prevChapter goes back a chapter when within 3s", () => {
+    s().load(makeBook(), { chapterId: "c2", positionSec: 2 });
+    s().prevChapter();
+    expect(s().chapterIndex).toBe(0);
+    expect(s().position).toBe(0);
+  });
+
+  it("prevChapter restarts current if past 3s", () => {
+    s().load(makeBook(), { chapterId: "c2", positionSec: 12 });
+    s().prevChapter();
+    expect(s().chapterIndex).toBe(1);
+    expect(s().position).toBe(0);
+  });
+
+  it("onChapterEnded advances", () => {
+    s().load(makeBook(), { positionSec: 99 });
+    s().onChapterEnded();
+    expect(s().chapterIndex).toBe(1);
+    expect(s().position).toBe(0);
+    expect(s().status).toBe("loading");
+  });
+
+  it("onChapterEnded on last sets ended", () => {
+    s().load(makeBook(), { chapterId: "c3" });
+    s().onChapterEnded();
+    expect(s().chapterIndex).toBe(2);
+    expect(s().status).toBe("ended");
+  });
+
+  it("onChapterEnded with chapterEnd sleep pauses and resets sleep", () => {
+    s().load(makeBook(), {});
+    s().setSleep("chapterEnd");
+    expect(s().sleep).toEqual({ kind: "chapterEnd" });
+    s().onChapterEnded();
+    expect(s().chapterIndex).toBe(0);
+    expect(s().status).toBe("paused");
+    expect(s().sleep).toEqual({ kind: "off" });
+  });
+
+  it("setSleep timer sets endsAt", () => {
+    const before = Date.now();
+    s().setSleep(15);
+    const sl = s().sleep;
+    expect(sl.kind).toBe("timer");
+    if (sl.kind === "timer") expect(sl.endsAt).toBeGreaterThanOrEqual(before + 15 * 60_000);
+    s().setSleep("off");
+    expect(s().sleep).toEqual({ kind: "off" });
+  });
+
+  it("stepRate", () => {
+    s().setRate(1);
+    s().stepRate(1);
+    expect(s().rate).toBe(1.25);
+    s().setRate(2);
+    s().stepRate(1);
+    expect(s().rate).toBe(2);
+    s().setRate(0.75);
+    s().stepRate(-1);
+    expect(s().rate).toBe(0.75);
+  });
+
+  it("duration falls back to media metadata", () => {
+    s().load(makeBook([0, 0, 0]), {});
+    expect(effectiveDuration(s())).toBe(0);
+    s().setDuration(1234);
+    expect(effectiveDuration(s())).toBe(1234);
+  });
+
+  it("effectiveDuration falls back to chapter durationSec", () => {
+    s().load(makeBook(), {});
+    expect(effectiveDuration(s())).toBe(100);
+  });
+
+  it("play, pause, toggle", () => {
+    s().load(makeBook(), {});
+    s().play();
+    expect(s().status).toBe("playing");
+    s().toggle();
+    expect(s().status).toBe("paused");
+    s().toggle();
+    expect(s().status).toBe("playing");
+  });
+
+  it("play after ended restarts the book", () => {
+    s().load(makeBook(), { chapterId: "c3" });
+    s().onChapterEnded();
+    s().play();
+    expect(s().chapterIndex).toBe(0);
+    expect(s().position).toBe(0);
+    expect(s().status).toBe("playing");
+  });
+
+  it("volume clamps and mute toggles", () => {
+    s().setVolume(2);
+    expect(s().volume).toBe(1);
+    s().setVolume(-1);
+    expect(s().volume).toBe(0);
+    s().toggleMute();
+    expect(s().muted).toBe(true);
+  });
+
+  it("close resets", () => {
+    s().load(makeBook(), { chapterId: "c2", positionSec: 5 });
+    s().setExpanded(true);
+    s().close();
+    expect(s().book).toBeNull();
+    expect(s().status).toBe("idle");
+    expect(s().expanded).toBe(false);
+    expect(s().chapterIndex).toBe(0);
+  });
+});

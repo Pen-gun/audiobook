@@ -1,0 +1,176 @@
+import { create } from "zustand";
+import type { BookDetail, ChapterPublic } from "@audiobook/shared";
+import { RATES } from "./constants";
+
+export type PlayerStatus = "idle" | "loading" | "playing" | "paused" | "ended" | "error";
+export type Rate = (typeof RATES)[number];
+export type SleepOption = "off" | 15 | 30 | 45 | 60 | "chapterEnd";
+export type SleepState =
+  | { kind: "off" }
+  | { kind: "timer"; endsAt: number }
+  | { kind: "chapterEnd" };
+
+/** Past this many seconds, "previous chapter" restarts the current chapter instead. */
+const PREV_RESTART_THRESHOLD_SEC = 3;
+
+export type PlayerState = {
+  book: BookDetail | null;
+  chapterIndex: number;
+  position: number;
+  duration: number;
+  status: PlayerStatus;
+  rate: Rate;
+  volume: number;
+  muted: boolean;
+  sleep: SleepState;
+  expanded: boolean;
+};
+
+export type PlayerActions = {
+  load(book: BookDetail, start: { chapterId?: string; positionSec?: number }): void;
+  setStatus(s: PlayerStatus): void;
+  setPosition(sec: number): void;
+  setDuration(sec: number): void;
+  play(): void;
+  pause(): void;
+  toggle(): void;
+  seek(sec: number): void;
+  skip(deltaSec: number): void;
+  nextChapter(): void;
+  prevChapter(): void;
+  goToChapter(index: number, positionSec?: number): void;
+  onChapterEnded(): void;
+  setRate(r: Rate): void;
+  stepRate(dir: 1 | -1): void;
+  setVolume(v: number): void;
+  toggleMute(): void;
+  setSleep(opt: SleepOption): void;
+  setExpanded(b: boolean): void;
+  close(): void;
+};
+
+export const initialState: PlayerState = {
+  book: null,
+  chapterIndex: 0,
+  position: 0,
+  duration: 0,
+  status: "idle",
+  rate: 1,
+  volume: 1,
+  muted: false,
+  sleep: { kind: "off" },
+  expanded: false,
+};
+
+export function currentChapter(state: Pick<PlayerState, "book" | "chapterIndex">): ChapterPublic | null {
+  return state.book?.chapters[state.chapterIndex] ?? null;
+}
+
+/** Media duration if known, else the chapter's stored duration, else 0 (unknown). */
+export function effectiveDuration(state: Pick<PlayerState, "book" | "chapterIndex" | "duration">): number {
+  if (state.duration > 0) return state.duration;
+  return currentChapter(state)?.durationSec ?? 0;
+}
+
+/** Clamp to [0, duration]; when duration is unknown (0) only the lower bound applies. */
+function clampPosition(state: PlayerState, sec: number): number {
+  const lower = Math.max(0, sec);
+  const dur = effectiveDuration(state);
+  return dur > 0 ? Math.min(lower, dur) : lower;
+}
+
+export const usePlayer = create<PlayerState & PlayerActions>()((set, get) => ({
+  ...initialState,
+
+  load: (book, start) => {
+    const found = start.chapterId ? book.chapters.findIndex((c) => c.id === start.chapterId) : -1;
+    set({
+      book,
+      chapterIndex: Math.max(0, found),
+      position: Math.max(0, start.positionSec ?? 0),
+      duration: 0,
+      status: "loading",
+    });
+  },
+
+  setStatus: (status) => set({ status }),
+  setPosition: (position) => set({ position }),
+  setDuration: (duration) => set({ duration }),
+
+  play: () => {
+    const s = get();
+    if (!s.book) return;
+    // Play after the book finished restarts it from chapter 1.
+    if (s.status === "ended") {
+      set({ chapterIndex: 0, position: 0, duration: 0, status: "playing" });
+      return;
+    }
+    set({ status: "playing" });
+  },
+  pause: () => {
+    if (get().book) set({ status: "paused" });
+  },
+  toggle: () => {
+    const { status, play, pause } = get();
+    if (status === "playing") pause();
+    else play();
+  },
+
+  seek: (sec) => set((s) => ({ position: clampPosition(s, sec) })),
+  skip: (delta) => set((s) => ({ position: clampPosition(s, s.position + delta) })),
+
+  goToChapter: (index, positionSec = 0) => {
+    const { book } = get();
+    if (!book || index < 0 || index >= book.chapters.length) return;
+    set({ chapterIndex: index, position: Math.max(0, positionSec), duration: 0, status: "loading" });
+  },
+  nextChapter: () => {
+    const { book, chapterIndex, goToChapter } = get();
+    if (!book || chapterIndex >= book.chapters.length - 1) return;
+    goToChapter(chapterIndex + 1);
+  },
+  // Convention: more than 3s into a chapter (or on chapter 1) restarts the
+  // current chapter at 0:00; otherwise go to the previous chapter.
+  prevChapter: () => {
+    const { chapterIndex, position, goToChapter } = get();
+    if (chapterIndex === 0 || position > PREV_RESTART_THRESHOLD_SEC) {
+      set({ position: 0 });
+      return;
+    }
+    goToChapter(chapterIndex - 1);
+  },
+  onChapterEnded: () => {
+    const { book, chapterIndex, sleep, goToChapter } = get();
+    if (!book) return;
+    if (sleep.kind === "chapterEnd") {
+      set({ status: "paused", sleep: { kind: "off" } });
+      return;
+    }
+    if (chapterIndex >= book.chapters.length - 1) {
+      set({ status: "ended" });
+      return;
+    }
+    goToChapter(chapterIndex + 1);
+  },
+
+  setRate: (rate) => set({ rate }),
+  stepRate: (dir) => {
+    const i = RATES.indexOf(get().rate);
+    const next = Math.min(RATES.length - 1, Math.max(0, i + dir));
+    set({ rate: RATES[next] });
+  },
+  setVolume: (v) => set({ volume: Math.min(1, Math.max(0, v)) }),
+  toggleMute: () => set((s) => ({ muted: !s.muted })),
+  setSleep: (opt) =>
+    set({
+      sleep:
+        opt === "off"
+          ? { kind: "off" }
+          : opt === "chapterEnd"
+            ? { kind: "chapterEnd" }
+            : { kind: "timer", endsAt: Date.now() + opt * 60_000 },
+    }),
+  setExpanded: (expanded) => set({ expanded }),
+  // Keeps listener preferences (rate, volume, muted); resets everything else.
+  close: () => set((s) => ({ ...initialState, rate: s.rate, volume: s.volume, muted: s.muted })),
+}));
