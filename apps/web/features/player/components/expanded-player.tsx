@@ -30,6 +30,7 @@ export function ExpandedPlayer({ onOpenChapters }: { onOpenChapters: () => void 
       <SheetContent
         side={isDesktop ? "right" : "bottom"}
         showCloseButton={false}
+        data-player-surface=""
         className={cn("gap-0 overflow-y-auto", isDesktop ? "w-[420px] sm:max-w-[420px]" : "h-dvh")}
       >
         <SheetTitle className="sr-only">Player</SheetTitle>

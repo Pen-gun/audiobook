@@ -21,13 +21,7 @@ export function SleepMenu() {
   const setSleep = usePlayer((s) => s.setSleep);
   const remainingMs = useSleepRemaining();
 
-  // The store keeps only the end time, so show the smallest preset that covers what is left.
-  const selected: SleepOption =
-    sleep.kind === "off"
-      ? "off"
-      : sleep.kind === "chapterEnd"
-        ? "chapterEnd"
-        : (SLEEP_OPTIONS.find((o): o is 15 | 30 | 45 | 60 => typeof o === "number" && o * 60_000 >= (remainingMs ?? 0)) ?? 60);
+  const selected: SleepOption = sleep.kind === "timer" ? sleep.minutes : sleep.kind;
 
   return (
     <DropdownMenu>

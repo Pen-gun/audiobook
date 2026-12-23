@@ -8,6 +8,9 @@ import { usePlayerShortcuts } from "./hooks/use-player-shortcuts";
 import { useSleepTimer } from "./hooks/use-sleep-timer";
 import { SleepMenu } from "./components/sleep-menu";
 import { SpeedMenu } from "./components/speed-menu";
+import { ChaptersSheet } from "./components/chapters-sheet";
+import { ExpandedPlayer } from "./components/expanded-player";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
 const me = vi.hoisted(() => ({ id: "u1" as string | null }));
 vi.mock("@/features/access-control/api/use-me", () => ({
@@ -27,6 +30,19 @@ const book = {
     { id: "c3", title: "The Plot", order: 3, durationSec: 1100 },
   ],
 } as unknown as BookDetail;
+
+function setDesktop() {
+  window.matchMedia = ((query: string) => ({
+    matches: query === "(min-width: 768px)",
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+    onchange: null,
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia;
+}
 
 const s = () => usePlayer.getState();
 function open(extra: Partial<ReturnType<typeof s>> = {}) {
@@ -75,6 +91,15 @@ describe("preferences", () => {
     me.id = "u2";
     render(<Harness />);
     expect(s().rate).toBe(1);
+  });
+
+  it("resets the rate to 1 on sign-out", () => {
+    const r = render(<Harness />);
+    act(() => s().setRate(1.5));
+    me.id = null;
+    r.rerender(<Harness />);
+    expect(s().rate).toBe(1);
+    expect(localStorage.getItem("earmark.player.rate.u1")).toBe("1.5");
   });
 
   it("does not persist the rate when signed out", () => {
@@ -131,6 +156,16 @@ describe("sleep timer", () => {
     act(() => vi.advanceTimersByTime(20 * 60_000));
     expect(s().status).toBe("playing");
     expect(toast).not.toHaveBeenCalled();
+  });
+
+  it("menu keeps showing the chosen preset as time passes", async () => {
+    vi.useFakeTimers();
+    render(<Harness />);
+    open();
+    act(() => s().setSleep(30));
+    act(() => vi.advanceTimersByTime(16 * 60_000));
+    fireEvent.keyDown(screen.getByRole("button", { name: "Sleep timer" }), { key: "Enter" });
+    expect(screen.getByRole("menuitemradio", { name: "30 minutes" })).toHaveAttribute("aria-checked", "true");
   });
 
   it("menu shows the countdown", () => {
@@ -205,16 +240,50 @@ describe("shortcuts", () => {
     expect(s().status).toBe("playing");
   });
 
-  it("ignores keys with a modal dialog open", () => {
-    render(<Harness />);
+  it("ignores keys with a real Dialog open", () => {
+    render(
+      <>
+        <Harness />
+        <Dialog open>
+          <DialogContent>
+            <DialogTitle>Gate</DialogTitle>
+            <DialogDescription>Sign up</DialogDescription>
+          </DialogContent>
+        </Dialog>
+      </>,
+    );
     open();
-    const d = document.createElement("div");
-    d.setAttribute("role", "dialog");
-    d.setAttribute("aria-modal", "true");
-    document.body.appendChild(d);
+    key("ArrowRight");
     key(" ");
+    expect(s().position).toBe(100);
     expect(s().status).toBe("playing");
-    d.remove();
+  });
+
+  it("keeps working with the expanded player open", () => {
+    setDesktop();
+    render(
+      <>
+        <Harness />
+        <ExpandedPlayer onOpenChapters={() => {}} />
+      </>,
+    );
+    open({ expanded: true });
+    expect(screen.getByRole("dialog", { name: "Player" })).toBeInTheDocument();
+    key(" ");
+    expect(s().status).toBe("paused");
+  });
+
+  it("ignores keys with the chapters sheet open", () => {
+    setDesktop();
+    render(
+      <>
+        <Harness />
+        <ChaptersSheet open onOpenChange={() => {}} />
+      </>,
+    );
+    open();
+    key("ArrowRight");
+    expect(s().position).toBe(100);
   });
 
   it("ignores ctrl/meta/alt combos", () => {

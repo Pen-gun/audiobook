@@ -9,6 +9,15 @@ const TEXT_FIELD = 'input, textarea, select, [contenteditable]:not([contentedita
 const OWN_KEYS = '[role="slider"], [role="menu"], [role="menuitemradio"], [role="listbox"]';
 const ACTIVATES_ON_SPACE = 'button, a[href], [role="button"]';
 
+/**
+ * Radix dialogs and sheets do not render aria-modal, so look for an open one. The player's own
+ * expanded view is marked `data-player-surface` and does not block shortcuts.
+ */
+function modalOpen(): boolean {
+  const open = document.querySelectorAll('[role="dialog"][data-state="open"], [role="dialog"][aria-modal="true"]');
+  return Array.from(open).some((el) => !el.hasAttribute("data-player-surface"));
+}
+
 /** Global keyboard shortcuts: Space, arrows, Shift+arrows, `[` and `]`. */
 export function usePlayerShortcuts(): void {
   useEventListener("keydown", (e) => {
@@ -17,7 +26,7 @@ export function usePlayerShortcuts(): void {
     if (!player.book || player.status === "idle") return;
     const target = e.target instanceof Element ? e.target : null;
     if (target?.closest(TEXT_FIELD) || target?.closest(OWN_KEYS)) return;
-    if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+    if (modalOpen()) return;
 
     switch (e.key) {
       case " ":

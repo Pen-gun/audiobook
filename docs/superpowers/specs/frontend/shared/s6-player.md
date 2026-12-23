@@ -121,7 +121,7 @@ Chapters                                   ×
 | `rate` | `0.75 \| 1 \| 1.25 \| 1.5 \| 1.75 \| 2` |
 | `volume` | `0..1` |
 | `muted` | boolean |
-| `sleep` | `{ kind: "off" } \| { kind: "timer"; endsAt: number } \| { kind: "chapterEnd" }` |
+| `sleep` | `{ kind: "off" } \| { kind: "timer"; endsAt: number; minutes: 15 \| 30 \| 45 \| 60 } \| { kind: "chapterEnd" }` |
 | `expanded` | boolean |
 | `autoplay` | boolean. Intent to start playback once the stream is ready; set by `play()` while `loading`, cleared by `pause()` and `load()`. |
 

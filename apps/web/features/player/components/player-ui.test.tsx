@@ -142,6 +142,21 @@ describe("player UI", () => {
     expect(screen.getByRole("slider", { name: "Seek" })).toHaveAttribute("aria-valuenow", "50");
   });
 
+  it("seek drag value resets when the slider becomes disabled", () => {
+    render(<PlayerHost />);
+    open();
+    const thumb = screen.getByRole("slider", { name: "Seek" });
+    const root = thumb.closest("[data-slot=slider]") as HTMLElement;
+    root.getBoundingClientRect = () => ({ left: 0, right: 100, width: 100, top: 0, bottom: 10, height: 10, x: 0, y: 0, toJSON: () => ({}) });
+    root.setPointerCapture = () => {};
+    root.hasPointerCapture = () => true;
+    fireEvent.pointerDown(root, { clientX: 10, clientY: 5, pointerId: 1, button: 0 });
+    expect(thumb).toHaveAttribute("aria-valuenow", "270");
+    act(() => s().setStatus("loading"));
+    act(() => s().setStatus("paused"));
+    expect(screen.getByRole("slider", { name: "Seek" })).toHaveAttribute("aria-valuenow", "724");
+  });
+
   it("announces chapter change once, not on load", () => {
     render(<PlayerHost />);
     open();

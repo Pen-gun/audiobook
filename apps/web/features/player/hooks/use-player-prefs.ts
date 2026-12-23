@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useMe } from "@/features/access-control/api/use-me";
 import { RATES } from "../constants";
 import { usePlayer, type Rate } from "../store";
@@ -46,8 +46,16 @@ export function usePlayerPrefs(): void {
     });
   }, []);
 
+  const hadUser = useRef(false);
+
   useEffect(() => {
-    if (!userId) return;
+    if (!userId) {
+      // Signing out drops the previous user's speed; the stored value stays for their next visit.
+      if (hadUser.current) usePlayer.getState().setRate(1);
+      hadUser.current = false;
+      return;
+    }
+    hadUser.current = true;
     usePlayer.getState().setRate(parseRate(readStorage(rateKey(userId))) ?? 1);
     return usePlayer.subscribe((state, prev) => {
       if (state.rate !== prev.rate) writeStorage(rateKey(userId), String(state.rate));

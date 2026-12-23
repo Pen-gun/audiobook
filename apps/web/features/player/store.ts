@@ -7,7 +7,7 @@ export type Rate = (typeof RATES)[number];
 export type SleepOption = "off" | 15 | 30 | 45 | 60 | "chapterEnd";
 export type SleepState =
   | { kind: "off" }
-  | { kind: "timer"; endsAt: number }
+  | { kind: "timer"; endsAt: number; minutes: 15 | 30 | 45 | 60 }
   | { kind: "chapterEnd" };
 
 /** Past this many seconds, "previous chapter" restarts the current chapter instead. */
@@ -213,7 +213,7 @@ export const usePlayer = create<PlayerState & PlayerActions>()((set, get) => ({
           ? { kind: "off" }
           : opt === "chapterEnd"
             ? { kind: "chapterEnd" }
-            : { kind: "timer", endsAt: Date.now() + opt * 60_000 },
+            : { kind: "timer", endsAt: Date.now() + opt * 60_000, minutes: opt },
     }),
   setExpanded: (expanded) => set({ expanded }),
   // Keeps listener preferences (rate, volume, muted); resets everything else.
