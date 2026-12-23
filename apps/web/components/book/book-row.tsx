@@ -1,0 +1,77 @@
+"use client";
+
+import { Children, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
+import Link from "next/link";
+
+import { Button } from "@/components/ui/button";
+
+type BookRowProps = {
+  title: string;
+  href?: string;
+  /** Each child becomes one list item in the scroller. */
+  children: ReactNode;
+  headingId: string;
+};
+
+// Design system §8.4. Prev/next show only under pointer: fine, once the row overflows.
+export function BookRow({ title, href, children, headingId }: BookRowProps) {
+  const listRef = useRef<HTMLUListElement>(null);
+  const [overflowing, setOverflowing] = useState(false);
+  const count = Children.count(children);
+
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const measure = () => setOverflowing(list.scrollWidth > list.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(list);
+    for (const item of Array.from(list.children)) observer.observe(item);
+    return () => observer.disconnect();
+  }, [count]);
+
+  const scrollByPage = useCallback((direction: 1 | -1) => {
+    const list = listRef.current;
+    if (!list) return;
+    list.scrollBy({ left: direction * list.clientWidth * 0.8 });
+  }, []);
+
+  return (
+    <section aria-labelledby={headingId}>
+      <div className="mb-3 flex items-center justify-between gap-4">
+        <h2 id={headingId} className="text-h2">
+          {title}
+        </h2>
+        <div className="flex items-center gap-2">
+          {overflowing ? (
+            <div className="hidden items-center gap-1 pointer-fine:flex">
+              <Button variant="ghost" size="icon-sm" aria-label="Scroll left" onClick={() => scrollByPage(-1)}>
+                <ChevronLeft aria-hidden />
+              </Button>
+              <Button variant="ghost" size="icon-sm" aria-label="Scroll right" onClick={() => scrollByPage(1)}>
+                <ChevronRight aria-hidden />
+              </Button>
+            </div>
+          ) : null}
+          {href ? (
+            <Button asChild variant="link" size="sm">
+              <Link href={href}>
+                Show all
+                <ArrowRight aria-hidden />
+              </Link>
+            </Button>
+          ) : null}
+        </div>
+      </div>
+      <ul
+        ref={listRef}
+        className="flex snap-x snap-proximity gap-4 overflow-x-auto pb-2 motion-safe:scroll-smooth [scrollbar-width:none] pointer-fine:[scrollbar-width:thin]"
+      >
+        {Children.map(children, (child) => (
+          <li className="shrink-0 snap-start">{child}</li>
+        ))}
+      </ul>
+    </section>
+  );
+}

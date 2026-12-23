@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 import { Monitor, Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 
+import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -22,9 +23,6 @@ function useMounted() {
   );
 }
 
-const buttonClass =
-  "inline-flex size-10 items-center justify-center rounded-md text-foreground transition-colors duration-fast ease-standard hover:bg-accent hover:text-accent-foreground pointer-coarse:size-11";
-
 export function ThemeToggle() {
   const { theme = "light", setTheme } = useTheme();
   const mounted = useMounted();
@@ -32,9 +30,9 @@ export function ThemeToggle() {
   if (!mounted) {
     // Same-size placeholder with no menu semantics and no theme-dependent icon.
     return (
-      <button type="button" aria-label="Theme" className={buttonClass}>
+      <Button variant="ghost" size="icon-md" aria-label="Theme">
         <span className="size-5" aria-hidden />
-      </button>
+      </Button>
     );
   }
 
@@ -43,9 +41,9 @@ export function ThemeToggle() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button type="button" aria-label="Theme" aria-haspopup="menu" className={buttonClass}>
+        <Button variant="ghost" size="icon-md" aria-label="Theme" aria-haspopup="menu">
           <Icon className="size-5" strokeWidth={1.75} aria-hidden />
-        </button>
+        </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuRadioGroup value={theme} onValueChange={setTheme}>
