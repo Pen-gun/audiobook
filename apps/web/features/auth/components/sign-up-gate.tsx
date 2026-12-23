@@ -1,8 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { toast } from "sonner";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -20,8 +19,8 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { authClient } from "@/lib/auth-client";
 import { useMediaQuery } from "@/lib/use-media-query";
+import { useResendVerification } from "../hooks/use-resend-verification";
 import { type GateReason, type GateState, useGate } from "../hooks/use-gate";
 
 const TITLES: Record<GateReason, string> = {
@@ -33,34 +32,11 @@ const TITLES: Record<GateReason, string> = {
 const SIGNUP_BODY =
   "Earmark is free. Create an account to play books, pick up where you left off and keep a library.";
 type OpenState = Extract<GateState, { open: true }>;
-const RESEND_COOLDOWN_MS = 60_000;
-
 function ResendButton({ email }: { email: string }) {
-  const [sent, setSent] = useState(false);
-  const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    if (!sent) return;
-    const t = setTimeout(() => setSent(false), RESEND_COOLDOWN_MS);
-    return () => clearTimeout(t);
-  }, [sent]);
-
-  async function resend() {
-    setLoading(true);
-    try {
-      const { error } = await authClient.sendVerificationEmail({ email });
-      if (error) toast.error(error.message ?? "Could not send the email. Try again.");
-      else setSent(true);
-    } catch {
-      toast.error("Could not send the email. Try again.");
-    } finally {
-      setLoading(false);
-    }
-  }
-
+  const { send, state } = useResendVerification(email);
   return (
-    <Button onClick={resend} loading={loading} disabled={sent}>
-      {sent ? "Email sent" : "Resend email"}
+    <Button onClick={send} loading={state === "sending"} disabled={state === "sent"}>
+      {state === "sent" ? "Email sent" : "Resend email"}
     </Button>
   );
 }

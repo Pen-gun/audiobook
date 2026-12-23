@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 test("404 page", async ({ page }) => {
@@ -23,4 +24,35 @@ test("focus moves to main on navigation", async ({ page }) => {
   await page.getByRole("link", { name: "Design system" }).click();
   await expect(page).toHaveURL(/\/dev\/design/);
   await expect(page.locator("#main")).toBeFocused();
+});
+
+test.describe("sign-up gate", () => {
+  for (const [name, size] of [
+    ["desktop", { width: 1280, height: 800 }],
+    ["mobile sheet", { width: 390, height: 844 }],
+  ] as const) {
+    test(`axe is clean with the gate open (${name})`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await page.route("**/api/me", (route) =>
+        route.fulfill({
+          status: 401,
+          contentType: "application/json",
+          body: JSON.stringify({
+            statusCode: 401,
+            data: null,
+            success: false,
+            message: "Unauthorized",
+            errors: [],
+          }),
+        }),
+      );
+      await page.goto("/e2e-fixtures/gate");
+      await page.getByRole("button", { name: "Open gate" }).click();
+      await expect(page.getByRole("heading", { name: "Sign up to start listening" })).toBeVisible();
+      // Let the open animation settle so contrast is measured on final colours.
+      await page.waitForTimeout(500);
+      const results = await new AxeBuilder({ page }).analyze();
+      expect(results.violations).toEqual([]);
+    });
+  }
 });
