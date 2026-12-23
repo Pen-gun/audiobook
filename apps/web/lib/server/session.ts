@@ -1,5 +1,5 @@
 import "server-only";
-import type { Me } from "../api-types";
+import type { Me, Permissions } from "../api-types";
 import { serverFetchApi } from "./fetch-api";
 
 /**
@@ -10,6 +10,15 @@ import { serverFetchApi } from "./fetch-api";
 export async function getServerMe(): Promise<Me | null> {
   try {
     return await serverFetchApi<Me>("/api/me");
+  } catch {
+    return null;
+  }
+}
+
+/** The caller's permissions, or null. Never throws. */
+export async function getServerPermissions(): Promise<Permissions | null> {
+  try {
+    return await serverFetchApi<Permissions>("/api/me/permissions");
   } catch {
     return null;
   }
