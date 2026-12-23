@@ -21,3 +21,6 @@ apps/api/.env
 
 # Misc local artifacts
 *.log
+
+# local git worktrees
+.worktrees/
