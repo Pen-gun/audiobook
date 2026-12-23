@@ -49,6 +49,36 @@ test("focus moves to main on navigation", async ({ page }) => {
   await expect(page.locator("#main")).toBeFocused();
 });
 
+test.describe("overlay motion", () => {
+  async function openGate(page: import("@playwright/test").Page) {
+    await page.route("**/api/me", (route) =>
+      route.fulfill({
+        status: 401,
+        contentType: "application/json",
+        body: JSON.stringify({ statusCode: 401, data: null, success: false, message: "Unauthorized", errors: [] }),
+      }),
+    );
+    await page.goto("/e2e-fixtures/gate");
+    await page.getByRole("button", { name: "Open gate" }).click();
+    const dialog = page.locator("[role=dialog]");
+    await expect(dialog).toBeVisible();
+    return dialog;
+  }
+  const animationDuration = (dialog: import("@playwright/test").Locator) =>
+    dialog.evaluate((el) => getComputedStyle(el).animationDuration);
+
+  test("overlay animation follows the duration-slow token", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    expect(await animationDuration(await openGate(page))).toBe("0.32s");
+  });
+
+  test("overlay animation is near zero with reduced motion", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const duration = parseFloat(await animationDuration(await openGate(page)));
+    expect(duration).toBeLessThanOrEqual(0.01);
+  });
+});
+
 test.describe("sign-up gate", () => {
   for (const [name, size] of [
     ["desktop", { width: 1280, height: 800 }],

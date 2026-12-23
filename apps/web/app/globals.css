@@ -106,15 +106,33 @@
   --ease-out-slow: cubic-bezier(0.4, 0, 1, 1);
 }
 
-/* Tailwind v4 has no duration theme namespace, so expose the motion tokens as utilities. */
+/*
+ * Tailwind v4 has no duration theme namespace, so expose the motion tokens as utilities.
+ * --tw-duration is what tw-animate-css reads for animate-in/out, so overlays follow the tokens too.
+ */
 @utility duration-fast {
+  --tw-duration: var(--duration-fast);
   transition-duration: var(--duration-fast);
 }
 @utility duration-base {
+  --tw-duration: var(--duration-base);
   transition-duration: var(--duration-base);
 }
 @utility duration-slow {
+  --tw-duration: var(--duration-slow);
   transition-duration: var(--duration-slow);
+}
+
+/* Reduced motion: collapse every animation and transition, including third-party and Radix ones. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* Type scale: design system §3. Phone sizes apply below md (768px). */
