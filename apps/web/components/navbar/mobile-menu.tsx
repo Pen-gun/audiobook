@@ -116,7 +116,7 @@ export function MobileMenu() {
               Library
             </MenuLink>
           ) : null}
-          {showAdmin ? <MenuLink href="/admin/books">Admin</MenuLink> : null}
+          {showAdmin ? <MenuLink href="/admin">Admin</MenuLink> : null}
         </nav>
         <Separator />
         <ThemeSegmented />

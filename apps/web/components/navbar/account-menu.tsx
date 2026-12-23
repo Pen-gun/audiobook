@@ -50,7 +50,7 @@ export function AccountMenu({ user }: { user: NonNullable<Me>["user"] }) {
         </DropdownMenuItem>
         {showAdmin ? (
           <DropdownMenuItem asChild>
-            <Link href="/admin/books">
+            <Link href="/admin">
               <ShieldCheck aria-hidden />
               Admin
             </Link>

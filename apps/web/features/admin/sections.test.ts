@@ -24,6 +24,18 @@ describe("admin sections", () => {
   });
   it("union of anyOf equals ADMIN_PERMISSIONS", () => {
     const union = new Set(ADMIN_SECTIONS.flatMap((s) => s.anyOf));
-    expect(union).toEqual(new Set(ADMIN_PERMISSIONS));
+    // Literal on purpose: a typo in ADMIN_SECTIONS can't make both sides agree.
+    const expected = [
+      "book:create",
+      "book:update:own",
+      "book:update:any",
+      "book:publish",
+      "book:import",
+      "genre:manage",
+      "user:read",
+      "role:manage",
+    ];
+    expect(union).toEqual(new Set(expected));
+    expect(new Set(ADMIN_PERMISSIONS)).toEqual(new Set(expected));
   });
 });

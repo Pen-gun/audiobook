@@ -162,14 +162,14 @@ describe("Account menu", () => {
     signedInAs({ permissions: ["book:publish"] });
     renderNavbar();
     await openMenu();
-    expect(await screen.findByRole("menuitem", { name: "Admin" })).toHaveAttribute("href", "/admin/books");
+    expect(await screen.findByRole("menuitem", { name: "Admin" })).toHaveAttribute("href", "/admin");
   });
 
   it("shows Admin for a super admin without explicit permissions", async () => {
     signedInAs({ isSuperAdmin: true });
     renderNavbar();
     await openMenu();
-    expect(await screen.findByRole("menuitem", { name: "Admin" })).toHaveAttribute("href", "/admin/books");
+    expect(await screen.findByRole("menuitem", { name: "Admin" })).toHaveAttribute("href", "/admin");
   });
 
   it("hides Admin while permissions are loading", async () => {

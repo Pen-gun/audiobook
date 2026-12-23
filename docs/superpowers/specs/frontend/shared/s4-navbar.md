@@ -68,7 +68,7 @@ The navbar is the one header across the listener app. It gets people to Home, Br
 | Theme | `<ThemeToggle/>` from S1 (≥ md). On phone it is a segmented control inside the menu sheet. |
 | Signed out | **Sign in** (ghost, sm) → `/sign-in?returnTo={current}`. **Sign up** (primary, sm) → `/sign-up?returnTo={current}`. On phone only **Sign in** shows in the bar, and **Sign up free** is in the sheet. |
 | Account button | Avatar 32px: `user.image` or initials (up to 2 letters of `user.name`) on `--muted`. `aria-label="Account menu"`. |
-| Menu items | **Your library** → `/library`. **Admin** → `/admin/books`, shown when `canAny(...ADMIN_PERMISSIONS)`. **Sign out** → `authClient.signOut()` → `refreshAuthState(qc)` → `router.push("/")`. |
+| Menu items | **Your library** → `/library`. **Admin** → `/admin` (redirects to the first allowed section), shown when `canAny(...ADMIN_PERMISSIONS)`. **Sign out** → `authClient.signOut()` → `refreshAuthState(qc)` → `router.push("/")`. |
 | Phone menu button | `aria-label="Menu"`, `Menu` icon. |
 
 `ADMIN_PERMISSIONS = ["book:create","book:update:own","book:update:any","book:publish","book:import","genre:manage","user:read","role:manage"]` lives in `features/access-control/admin-permissions.ts`. S7 uses the same constant for its guard.

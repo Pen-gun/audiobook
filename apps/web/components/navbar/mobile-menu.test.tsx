@@ -79,7 +79,7 @@ describe("MobileMenu", () => {
   it("shows Admin only with an admin permission", async () => {
     signedIn(["book:publish"]);
     await openSheet();
-    expect(await screen.findByRole("link", { name: "Admin" })).toHaveAttribute("href", "/admin/books");
+    expect(await screen.findByRole("link", { name: "Admin" })).toHaveAttribute("href", "/admin");
   });
 
   it("Sign out calls the shared sign-out and closes the sheet", async () => {

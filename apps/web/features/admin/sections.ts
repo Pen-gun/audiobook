@@ -1,3 +1,4 @@
+// Client-safe: imported by client components (sidebar, navbar). Must not import server-only code.
 import type { PermissionKey, Permissions } from "@audiobook/shared";
 import { BookOpen, Download, ShieldCheck, Tags, Users, type LucideIcon } from "lucide-react";
 
