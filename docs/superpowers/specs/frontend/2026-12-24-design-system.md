@@ -88,10 +88,10 @@ Every colour is a CSS variable in `apps/web/app/globals.css`. Components use onl
 
 | Role | Family | Source |
 |---|---|---|
-| Serif (book titles, page and section headings) | **Newsreader** (variable, optical sizes) | `next/font/google`, `variable: '--font-serif'` |
-| Sans (UI, body, labels, numbers) | **Geist** | `next/font/google`, `variable: '--font-sans'` |
+| Serif (book titles, page and section headings) | **Newsreader** (variable, optical sizes) | `next/font/google`, `variable: '--font-newsreader'` |
+| Sans (UI, body, labels, numbers) | **Geist** | `next/font/google`, `variable: '--font-geist'` |
 
-Both load in `app/layout.tsx` with `display: 'swap'` and `subsets: ['latin']`. In `globals.css`: `@theme inline { --font-sans: var(--font-sans); --font-serif: var(--font-serif); }`. Times and durations use `font-variant-numeric: tabular-nums` (Tailwind `tabular-nums`) so they don't jitter as they count.
+Both load in `app/layout.tsx` with `display: 'swap'` and `subsets: ['latin']`. In `globals.css`: `@theme inline { --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif; --font-serif: var(--font-newsreader), ui-serif, Georgia, serif; }`. The next/font variable names must differ from the Tailwind theme names, because `--font-sans: var(--font-sans)` is circular. Times and durations use `font-variant-numeric: tabular-nums` (Tailwind `tabular-nums`) so they don't jitter as they count.
 
 ### Scale
 
