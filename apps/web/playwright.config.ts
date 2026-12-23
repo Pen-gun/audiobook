@@ -14,6 +14,7 @@ export default defineConfig({
   webServer: {
     command: "pnpm dev",
     port: 3001,
+    env: { NEXT_PUBLIC_E2E: "1" },
     reuseExistingServer: true,
     timeout: 120_000,
   },

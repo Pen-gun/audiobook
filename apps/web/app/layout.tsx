@@ -3,6 +3,7 @@ import { Geist, Newsreader } from "next/font/google";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { Toaster } from "@/components/ui/sonner";
 
+import { FocusMainOnRouteChange } from "@/components/focus-main-on-route-change";
 import { ThemeProvider } from "@/components/theme-provider";
 import { QueryProvider } from "@/lib/query-client";
 import "./globals.css";
@@ -38,6 +39,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <NuqsAdapter>
             <QueryProvider>{children}</QueryProvider>
           </NuqsAdapter>
+          <FocusMainOnRouteChange />
           <Toaster position="bottom-center" />
         </ThemeProvider>
       </body>

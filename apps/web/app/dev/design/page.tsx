@@ -42,7 +42,7 @@ export default function DesignPage() {
   if (process.env.NODE_ENV === "production") notFound();
 
   return (
-    <main id="main" className="mx-auto flex max-w-5xl flex-col gap-10 px-4 py-8 md:px-8">
+    <main id="main" tabIndex={-1} className="mx-auto flex outline-none max-w-5xl flex-col gap-10 px-4 py-8 md:px-8">
       <header className="flex items-center justify-between gap-4">
         <h1 className="text-h1 font-serif">Earmark · design reference</h1>
         <ThemeToggle />
