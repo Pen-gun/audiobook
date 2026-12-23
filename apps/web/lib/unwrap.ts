@@ -2,7 +2,9 @@ import { ApiError } from "./api-error";
 
 /** The `data` of the `success: true` member of a response's JSON body (hono ClientResponse). */
 type SuccessData<R> = R extends { json(): Promise<infer B> }
-  ? Extract<B, { success: true; data: unknown }>["data"]
+  ? 0 extends 1 & B
+    ? unknown // `any` body (a plain Response): don't pretend to know the shape
+    : Extract<B, { success: true; data: unknown }>["data"]
   : never;
 
 const GENERIC = "Something went wrong";

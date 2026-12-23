@@ -14,3 +14,10 @@ export async function inferredUnwrap() {
   expectTypeOf(data.book.slug).toEqualTypeOf<string>();
   return data.book.slug;
 }
+
+// Compile-only: an untyped plain Response infers `unknown`, not `any`.
+export async function plainResponseIsUnknown() {
+  const data = await unwrap(new Response());
+  expectTypeOf(data).toEqualTypeOf<unknown>();
+  return data;
+}
