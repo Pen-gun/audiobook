@@ -11,7 +11,9 @@ const run = (cmd, args) => {
   if (r.status !== 0) process.exit(r.status ?? 1);
 };
 
-run("pnpm", ["dlx", "shadcn@latest", "add", ...process.argv.slice(2), "--yes"]);
+// Pinned so component output does not change under us; bump deliberately.
+const SHADCN_VERSION = "4.24.1";
+run("pnpm", ["dlx", `shadcn@${SHADCN_VERSION}`, "add", ...process.argv.slice(2), "--yes"]);
 
 const dir = join(process.cwd(), "components", "ui");
 for (const file of readdirSync(dir).filter((f) => f.endsWith(".tsx"))) {

@@ -14,6 +14,7 @@ type Props = {
 /**
  * Renders children only when allowed; `fallback` (default nothing) while loading or denied.
  * With neither `perm` nor `anyOf`, children render when the user is signed in.
+ * When both are given they are ANDed: the user needs `perm` and at least one of `anyOf`.
  */
 export function Can({ perm, anyOf, fallback = null, children }: Props) {
   const { isLoading, isSignedIn, can, canAny } = usePermissions();

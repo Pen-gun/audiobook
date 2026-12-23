@@ -68,6 +68,7 @@ describe("BookRow", () => {
     expect(screen.getByRole("region", { name: "Continue listening" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Show all" })).toHaveAttribute("href", "/library");
     expect(screen.getByRole("list")).toBeInTheDocument();
+    expect(screen.getByRole("list")).toHaveAttribute("role", "list");
   });
 
   it("omits Show all without href", () => {

@@ -9,7 +9,10 @@ import { Button } from "@/components/ui/button";
 type BookRowProps = {
   title: string;
   href?: string;
-  /** Each child becomes one list item in the scroller. */
+  /**
+   * Each child becomes one list item in the scroller. Pass direct elements, not Fragments:
+   * `Children.map` treats a Fragment as a single child.
+   */
   children: ReactNode;
   headingId: string;
 };
@@ -64,7 +67,9 @@ export function BookRow({ title, href, children, headingId }: BookRowProps) {
           ) : null}
         </div>
       </div>
+      {/* role="list" keeps list semantics in Safari/VoiceOver, which drops them for list-style: none. */}
       <ul
+        role="list"
         ref={listRef}
         className="flex snap-x snap-proximity gap-4 overflow-x-auto pb-2 motion-safe:scroll-smooth [scrollbar-width:none] pointer-fine:[scrollbar-width:thin]"
       >

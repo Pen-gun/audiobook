@@ -25,7 +25,7 @@ Audience: everyone.
 | `app/(main)/layout.tsx` | `<Navbar/>`, `<VerifyEmailBanner/>`, `<main id="main" tabIndex={-1}>{children}</main>`, `<Footer/>`, `<PlayerHost/>`, `<SignUpGate/>`. Main gets `pb-[var(--player-h,0px)]`. |
 | `app/(auth)/layout.tsx` | Centred column (max width 400px, 16px side gutters). The "Earmark" wordmark (links to `/`) sits 48px above the content. No navbar or footer. |
 | `app/not-found.tsx` | Page-level error pattern: serif h1 **Page not found**, line **The page you're looking for doesn't exist or has moved.**, link **Go to home**. |
-| `app/(main)/error.tsx` | Client error boundary. h1 **Something went wrong**, line **Try again, or come back in a minute.**, buttons **Try again** (`reset()`) and **Go to home** (link). |
+| `app/(main)/error.tsx` | Client error boundary. h1 **Something went wrong**, line **Try again, or come back in a minute.**, buttons **Try again** (`retry()`; Next 16.5 passes `retry`, which re-fetches and re-renders, where `reset` only clears state) and **Go to home** (link). |
 | `app/global-error.tsx` | The same copy with its own `<html>`/`<body>` and no fonts (rare). |
 | `components/navbar/navbar.tsx` | **Stub**: `<header>` with the wordmark. S4 replaces it. |
 | `components/footer/footer.tsx` | **Stub**: empty `<footer>`. S5 replaces it. |

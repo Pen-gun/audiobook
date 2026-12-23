@@ -49,6 +49,7 @@ function Button({
     loading?: boolean
   }) {
   const Comp = asChild ? Slot.Root : "button"
+  const isIcon = size?.startsWith("icon") ?? false
 
   return (
     <Comp
@@ -62,6 +63,16 @@ function Button({
     >
       {asChild ? (
         children
+      ) : loading && !isIcon ? (
+        <>
+          {/* Keep the label (and any icon) in the layout so the button does not change width. */}
+          <span className="invisible contents">{children}</span>
+          <Loader2
+            aria-hidden
+            data-slot="spinner"
+            className="absolute inset-0 m-auto motion-safe:animate-spin"
+          />
+        </>
       ) : (
         <>
           {loading ? (

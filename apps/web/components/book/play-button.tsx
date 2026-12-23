@@ -8,6 +8,7 @@ type PlayButtonProps = {
   playing: boolean;
   loading?: boolean;
   label: string;
+  /** A function prop: render this from a client component, never pass `onClick` from a server one. */
   onClick: () => void;
 };
 

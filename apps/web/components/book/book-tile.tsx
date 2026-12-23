@@ -9,6 +9,10 @@ type BookTileProps = {
   book: BookCard;
   /** 0..1 listened fraction; shows a progress bar when present. */
   progress?: number;
+  /**
+   * Shows the play button. A function cannot cross the server/client boundary, so pass `onPlay`
+   * only from a client component (a server parent must omit it).
+   */
   onPlay?: () => void;
   size?: "row" | "grid";
 };
