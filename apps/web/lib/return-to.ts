@@ -1,5 +1,4 @@
 const BASE = "http://local.invalid";
-// eslint-disable-next-line no-control-regex
 const CONTROL_CHARS = /[\u0000-\u001F\u007F]/;
 
 /**

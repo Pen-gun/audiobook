@@ -2,14 +2,13 @@ import { MutationObserver } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
 import { ApiError } from "./api-error";
-import { makeQueryClient, resetBannedHandled } from "./query-client";
+import { makeQueryClient } from "./query-client";
 
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }));
 
 const opts = (onBanned = vi.fn()) => ({ onBanned, retryDelay: 0 });
 
 beforeEach(() => {
-  resetBannedHandled();
   vi.clearAllMocks();
 });
 
@@ -35,13 +34,29 @@ describe("makeQueryClient", () => {
     expect(fail0).toHaveBeenCalledTimes(3);
   });
 
-  it("banned handled once", async () => {
-    const onBanned = vi.fn();
+  it("banned handled once per burst, and again after the handler finishes", async () => {
+    let finish!: () => void;
+    const onBanned = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
     const qc = makeQueryClient(opts(onBanned));
     const banned = () => Promise.reject(new ApiError("Account banned", 403, "BANNED"));
     await qc.fetchQuery({ queryKey: ["a"], queryFn: banned }).catch(() => {});
     await qc.fetchQuery({ queryKey: ["b"], queryFn: banned }).catch(() => {});
     expect(onBanned).toHaveBeenCalledTimes(1);
+
+    finish();
+    await new Promise((r) => setTimeout(r, 0));
+    await qc.fetchQuery({ queryKey: ["c"], queryFn: banned }).catch(() => {});
+    expect(onBanned).toHaveBeenCalledTimes(2);
+  });
+
+  it("a failing handler still resets the flag", async () => {
+    const onBanned = vi.fn().mockRejectedValue(new Error("signOut failed"));
+    const qc = makeQueryClient(opts(onBanned));
+    const banned = () => Promise.reject(new ApiError("Account banned", 403, "BANNED"));
+    await qc.fetchQuery({ queryKey: ["a"], queryFn: banned }).catch(() => {});
+    await new Promise((r) => setTimeout(r, 0));
+    await qc.fetchQuery({ queryKey: ["b"], queryFn: banned }).catch(() => {});
+    expect(onBanned).toHaveBeenCalledTimes(2);
   });
 
   it("queries do not toast", async () => {

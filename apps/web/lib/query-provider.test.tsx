@@ -4,15 +4,14 @@ import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "./api-error";
 import { authClient } from "./auth-client";
-import { QueryProvider, resetBannedHandled } from "./query-client";
+import { QueryProvider } from "./query-client";
 
 const replace = vi.hoisted(() => vi.fn());
-vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }), usePathname: () => "/books/x" }));
 vi.mock("./auth-client", () => ({ authClient: { signOut: vi.fn().mockResolvedValue(undefined) } }));
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }));
 
 beforeEach(() => {
-  resetBannedHandled();
   vi.clearAllMocks();
 });
 
