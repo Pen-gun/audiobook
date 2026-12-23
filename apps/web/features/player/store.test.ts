@@ -143,6 +143,7 @@ describe("player store", () => {
 
   it("play, pause, toggle", () => {
     s().load(makeBook(), {});
+    s().setStatus("paused");
     s().play();
     expect(s().status).toBe("playing");
     s().toggle();
@@ -157,7 +158,8 @@ describe("player store", () => {
     s().play();
     expect(s().chapterIndex).toBe(0);
     expect(s().position).toBe(0);
-    expect(s().status).toBe("playing");
+    expect(s().status).toBe("loading");
+    expect(s().autoplay).toBe(true);
   });
 
   it("volume clamps and mute toggles", () => {
@@ -177,5 +179,107 @@ describe("player store", () => {
     expect(s().status).toBe("idle");
     expect(s().expanded).toBe(false);
     expect(s().chapterIndex).toBe(0);
+  });
+
+  it("close keeps rate, volume and muted", () => {
+    s().setRate(1.5);
+    s().setVolume(0.4);
+    s().toggleMute();
+    s().load(makeBook(), {});
+    s().close();
+    expect(s().rate).toBe(1.5);
+    expect(s().volume).toBe(0.4);
+    expect(s().muted).toBe(true);
+  });
+
+  it("goToChapter out of range is a no-op", () => {
+    s().load(makeBook(), { positionSec: 7 });
+    s().setStatus("paused");
+    s().goToChapter(3);
+    s().goToChapter(-1);
+    expect(s().chapterIndex).toBe(0);
+    expect(s().position).toBe(7);
+    expect(s().status).toBe("paused");
+  });
+
+  it("goToChapter and load reset duration", () => {
+    s().load(makeBook(), {});
+    s().setDuration(99);
+    s().goToChapter(1);
+    expect(s().duration).toBe(0);
+    s().setDuration(88);
+    s().load(makeBook(), {});
+    expect(s().duration).toBe(0);
+  });
+
+  it("setters ignore NaN, Infinity and negatives", () => {
+    s().load(makeBook(), { positionSec: 10 });
+    s().setDuration(50);
+    s().setPosition(Number.NaN);
+    s().setPosition(Number.POSITIVE_INFINITY);
+    s().setPosition(-3);
+    expect(s().position).toBe(10);
+    s().setDuration(Number.NaN);
+    s().setDuration(Number.POSITIVE_INFINITY);
+    s().setDuration(-1);
+    expect(s().duration).toBe(50);
+    s().setVolume(0.5);
+    s().setVolume(Number.NaN);
+    s().setVolume(Number.POSITIVE_INFINITY);
+    expect(s().volume).toBe(0.5);
+  });
+
+  it("load guards a non-finite start position", () => {
+    s().load(makeBook(), { positionSec: Number.NaN });
+    expect(s().position).toBe(0);
+    s().load(makeBook(), { positionSec: Number.POSITIVE_INFINITY });
+    expect(s().position).toBe(0);
+  });
+
+  it("play and toggle while loading record intent without overwriting loading", () => {
+    s().load(makeBook(), {});
+    expect(s().autoplay).toBe(false);
+    s().play();
+    expect(s().status).toBe("loading");
+    expect(s().autoplay).toBe(true);
+    s().toggle();
+    expect(s().autoplay).toBe(false);
+    s().toggle();
+    expect(s().status).toBe("loading");
+    expect(s().autoplay).toBe(true);
+  });
+
+  it("play from error retries by loading", () => {
+    s().load(makeBook(), { positionSec: 20 });
+    s().setStatus("error");
+    s().play();
+    expect(s().status).toBe("loading");
+    expect(s().autoplay).toBe(true);
+    expect(s().position).toBe(20);
+  });
+
+  it("chapter change while playing keeps autoplay", () => {
+    s().load(makeBook(), {});
+    s().setStatus("playing");
+    s().nextChapter();
+    expect(s().status).toBe("loading");
+    expect(s().autoplay).toBe(true);
+  });
+
+  it("last chapter end puts position at duration", () => {
+    s().load(makeBook(), { chapterId: "c3" });
+    s().setPosition(250);
+    s().onChapterEnded();
+    expect(s().status).toBe("ended");
+    expect(s().position).toBe(300);
+  });
+
+  it("chapterEnd sleep on the last chapter ends the book", () => {
+    s().load(makeBook(), { chapterId: "c3" });
+    s().setSleep("chapterEnd");
+    s().onChapterEnded();
+    expect(s().status).toBe("ended");
+    expect(s().position).toBe(300);
+    expect(s().sleep).toEqual({ kind: "off" });
   });
 });

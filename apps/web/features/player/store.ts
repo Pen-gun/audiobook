@@ -24,6 +24,8 @@ export type PlayerState = {
   muted: boolean;
   sleep: SleepState;
   expanded: boolean;
+  /** Intent to start playing once the stream is ready (set by play() while loading). */
+  autoplay: boolean;
 };
 
 export type PlayerActions = {
@@ -60,7 +62,10 @@ export const initialState: PlayerState = {
   muted: false,
   sleep: { kind: "off" },
   expanded: false,
+  autoplay: false,
 };
+
+const isNonNegative = (n: number) => Number.isFinite(n) && n >= 0;
 
 export function currentChapter(state: Pick<PlayerState, "book" | "chapterIndex">): ChapterPublic | null {
   return state.book?.chapters[state.chapterIndex] ?? null;
@@ -87,32 +92,49 @@ export const usePlayer = create<PlayerState & PlayerActions>()((set, get) => ({
     set({
       book,
       chapterIndex: Math.max(0, found),
-      position: Math.max(0, start.positionSec ?? 0),
+      position: isNonNegative(start.positionSec ?? 0) ? (start.positionSec ?? 0) : 0,
       duration: 0,
       status: "loading",
+      autoplay: false,
     });
   },
 
   setStatus: (status) => set({ status }),
-  setPosition: (position) => set({ position }),
-  setDuration: (duration) => set({ duration }),
+  setPosition: (position) => {
+    if (isNonNegative(position)) set({ position });
+  },
+  setDuration: (duration) => {
+    if (isNonNegative(duration)) set({ duration });
+  },
 
   play: () => {
     const s = get();
     if (!s.book) return;
     // Play after the book finished restarts it from chapter 1.
     if (s.status === "ended") {
-      set({ chapterIndex: 0, position: 0, duration: 0, status: "playing" });
+      set({ chapterIndex: 0, position: 0, duration: 0, status: "loading", autoplay: true });
+      return;
+    }
+    // While loading (or retrying after an error) the engine starts playback when ready.
+    if (s.status === "loading") {
+      set({ autoplay: true });
+      return;
+    }
+    if (s.status === "error") {
+      set({ status: "loading", autoplay: true });
       return;
     }
     set({ status: "playing" });
   },
   pause: () => {
-    if (get().book) set({ status: "paused" });
+    const { book, status } = get();
+    if (!book) return;
+    // While loading, only drop the intent; the engine settles on "paused" when ready.
+    set(status === "loading" ? { autoplay: false } : { status: "paused", autoplay: false });
   },
   toggle: () => {
-    const { status, play, pause } = get();
-    if (status === "playing") pause();
+    const { status, autoplay, play, pause } = get();
+    if (status === "playing" || (status === "loading" && autoplay)) pause();
     else play();
   },
 
@@ -122,7 +144,13 @@ export const usePlayer = create<PlayerState & PlayerActions>()((set, get) => ({
   goToChapter: (index, positionSec = 0) => {
     const { book } = get();
     if (!book || index < 0 || index >= book.chapters.length) return;
-    set({ chapterIndex: index, position: Math.max(0, positionSec), duration: 0, status: "loading" });
+    set((s) => ({
+      chapterIndex: index,
+      position: isNonNegative(positionSec) ? positionSec : 0,
+      duration: 0,
+      status: "loading",
+      autoplay: s.status === "playing" || (s.status === "loading" && s.autoplay),
+    }));
   },
   nextChapter: () => {
     const { book, chapterIndex, goToChapter } = get();
@@ -140,17 +168,24 @@ export const usePlayer = create<PlayerState & PlayerActions>()((set, get) => ({
     goToChapter(chapterIndex - 1);
   },
   onChapterEnded: () => {
-    const { book, chapterIndex, sleep, goToChapter } = get();
+    const { book, chapterIndex, sleep } = get();
     if (!book) return;
+    const isLast = chapterIndex >= book.chapters.length - 1;
+    if (isLast) {
+      set((s) => ({
+        status: "ended",
+        autoplay: false,
+        position: effectiveDuration(s),
+        sleep: sleep.kind === "chapterEnd" ? { kind: "off" } : s.sleep,
+      }));
+      return;
+    }
     if (sleep.kind === "chapterEnd") {
-      set({ status: "paused", sleep: { kind: "off" } });
+      set({ status: "paused", autoplay: false, sleep: { kind: "off" } });
       return;
     }
-    if (chapterIndex >= book.chapters.length - 1) {
-      set({ status: "ended" });
-      return;
-    }
-    goToChapter(chapterIndex + 1);
+    // The chapter ended on its own, so playback continues into the next one.
+    set({ chapterIndex: chapterIndex + 1, position: 0, duration: 0, status: "loading", autoplay: true });
   },
 
   setRate: (rate) => set({ rate }),
@@ -159,7 +194,9 @@ export const usePlayer = create<PlayerState & PlayerActions>()((set, get) => ({
     const next = Math.min(RATES.length - 1, Math.max(0, i + dir));
     set({ rate: RATES[next] });
   },
-  setVolume: (v) => set({ volume: Math.min(1, Math.max(0, v)) }),
+  setVolume: (v) => {
+    if (Number.isFinite(v)) set({ volume: Math.min(1, Math.max(0, v)) });
+  },
   toggleMute: () => set((s) => ({ muted: !s.muted })),
   setSleep: (opt) =>
     set({
