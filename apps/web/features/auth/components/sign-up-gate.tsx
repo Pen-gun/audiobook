@@ -69,36 +69,50 @@ export function SignUpGate() {
   const close = useGate((s) => s.close);
   const isDesktop = useMediaQuery("(min-width: 768px)");
 
-  let title = "";
-  let body = "";
-  let actions: React.ReactNode = null;
+  const [content, setContent] = useState<{ title: string; body: string; actions: React.ReactNode }>({
+    title: "",
+    body: "",
+    actions: null,
+  });
 
-  if (state.open && state.kind === "signup") {
-    const returnTo = encodeURIComponent(state.returnTo);
-    title = TITLES[state.reason];
-    body = SIGNUP_BODY;
-    actions = (
-      <>
-        <Button asChild size="lg" className="w-full">
-          <Link href={`/sign-up?returnTo=${returnTo}`}>Sign up free</Link>
-        </Button>
-        <Button asChild size="lg" variant="secondary" className="w-full">
-          <Link href={`/sign-in?returnTo=${returnTo}`}>Sign in</Link>
-        </Button>
-      </>
-    );
-  } else if (state.open) {
-    title = "Verify your email to listen";
-    body = `We sent a link to ${state.email}. Open it, then come back and press play.`;
-    actions = (
-      <>
-        <ResendButton email={state.email} />
-        <Button variant="ghost" onClick={close}>
-          Close
-        </Button>
-      </>
-    );
+  // Keep the last open content so the dialog does not empty while it animates out.
+  if (state.open) {
+    let next: typeof content;
+    if (state.kind === "signup") {
+      const returnTo = encodeURIComponent(state.returnTo);
+      next = {
+        title: TITLES[state.reason],
+        body: SIGNUP_BODY,
+        actions: (
+          <>
+            <Button asChild size="lg" className="w-full">
+              <Link href={`/sign-up?returnTo=${returnTo}`}>Sign up free</Link>
+            </Button>
+            <Button asChild size="lg" variant="secondary" className="w-full">
+              <Link href={`/sign-in?returnTo=${returnTo}`}>Sign in</Link>
+            </Button>
+          </>
+        ),
+      };
+    } else {
+      next = {
+        title: "Verify your email to listen",
+        body: `We sent a link to ${state.email}. Open it, then come back and press play.`,
+        actions: (
+          <>
+            <ResendButton email={state.email} />
+            <Button variant="ghost" onClick={close}>
+              Close
+            </Button>
+          </>
+        ),
+      };
+    }
+    if (next.title !== content.title || next.body !== content.body) {
+      setContent(next);
+    }
   }
+  const { title, body, actions } = content;
 
   const onOpenChange = (open: boolean) => {
     if (!open) close();

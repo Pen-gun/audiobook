@@ -1,8 +1,8 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { usePathname, useSearchParams } from "next/navigation";
 import { useCallback } from "react";
+import { toast } from "sonner";
 import { create } from "zustand";
 import { meQueryFn } from "@/features/access-control/api/use-me";
 import type { Me } from "@/lib/api-types";
@@ -36,16 +36,19 @@ export const useGate = create<GateStore>((set) => ({
  */
 export function useRequireListener(): (reason: GateReason) => Promise<boolean> {
   const queryClient = useQueryClient();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
 
   return useCallback(
     async (reason) => {
-      const me = await queryClient.fetchQuery<Me | null>({ queryKey: qk.me, queryFn: meQueryFn });
+      let me: Me | null;
+      try {
+        me = await queryClient.fetchQuery<Me | null>({ queryKey: qk.me, queryFn: meQueryFn });
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Something went wrong. Try again.");
+        return false;
+      }
       const { openSignup, openVerify } = useGate.getState();
       if (!me) {
-        const search = searchParams.toString();
-        openSignup(reason, pathname + (search ? `?${search}` : ""));
+        openSignup(reason, window.location.pathname + window.location.search);
         return false;
       }
       if (reason === "play" && !me.user.emailVerified) {
@@ -54,6 +57,6 @@ export function useRequireListener(): (reason: GateReason) => Promise<boolean> {
       }
       return true;
     },
-    [queryClient, pathname, searchParams],
+    [queryClient],
   );
 }

@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, renderHook, screen } from "@testing-library/react";
+import { act, renderHook, screen, within } from "@testing-library/react";
+import { toast } from "sonner";
 import { delay, http } from "msw";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -8,12 +9,9 @@ import { server } from "@/test/msw/server";
 import { SignUpGate } from "./components/sign-up-gate";
 import { useGate, useRequireListener } from "./hooks/use-gate";
 
-const loc = vi.hoisted(() => ({ pathname: "/books/x", search: "" }));
-vi.mock("next/navigation", () => ({
-  usePathname: () => loc.pathname,
-  useSearchParams: () => new URLSearchParams(loc.search),
-}));
-vi.mock("@/lib/use-media-query", () => ({ useMediaQuery: () => true }));
+const media = vi.hoisted(() => ({ desktop: true }));
+vi.mock("@/lib/use-media-query", () => ({ useMediaQuery: () => media.desktop }));
+vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
 
 const user = (emailVerified: boolean) => ({
   user: {
@@ -38,8 +36,9 @@ function setup() {
 }
 
 beforeEach(() => {
-  loc.pathname = "/books/x";
-  loc.search = "";
+  media.desktop = true;
+  window.history.pushState({}, "", "/books/x");
+  vi.mocked(toast.error).mockClear();
   useGate.setState({ state: { open: false } });
 });
 
@@ -64,8 +63,7 @@ describe("useRequireListener", () => {
   });
 
   it("returnTo keeps search", async () => {
-    loc.pathname = "/browse";
-    loc.search = "genre=poetry&sort=newest";
+    window.history.pushState({}, "", "/browse?genre=poetry&sort=newest");
     server.use(http.get(`${API}/me`, () => fail(401, "Unauthorized")));
     const { result } = setup();
     await act(async () => {
@@ -134,5 +132,28 @@ describe("useRequireListener", () => {
         "Earmark is free. Create an account to play books, pick up where you left off and keep a library.",
       ),
     ).toBeInTheDocument();
+  });
+
+  it("renders the same content as a bottom sheet below md", async () => {
+    media.desktop = false;
+    server.use(http.get(`${API}/me`, () => fail(401, "Unauthorized")));
+    const { result } = setup();
+    await act(async () => {
+      await result.current("play");
+    });
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("heading", { name: "Sign up to start listening" })).toBeInTheDocument();
+  });
+
+  it("toasts and resolves false when /me fails with a server error", async () => {
+    server.use(http.get(`${API}/me`, () => fail(500, "Server exploded")));
+    const { result } = setup();
+    let allowed = true;
+    await act(async () => {
+      allowed = await result.current("play");
+    });
+    expect(allowed).toBe(false);
+    expect(toast.error).toHaveBeenCalledWith("Server exploded");
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
