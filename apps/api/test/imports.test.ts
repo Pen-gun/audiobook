@@ -119,6 +119,36 @@ describe("imports API", () => {
     expect(list.body.data.items).toHaveLength(1);
   });
 
+  it("title is null before fetch, set while RUNNING and when DONE", async () => {
+    const admin = await createUser({ superAdmin: true });
+    const res = await start(admin.cookie);
+    const id = res.body.data.job.id;
+    expect(res.body.data.job.title).toBeNull();
+    expect((await request(`/api/admin/imports/${id}`, { cookie: admin.cookie })).body.data.job.title).toBeNull();
+
+    let runningTitle: unknown = "unset";
+    stubFetch(async (url) => {
+      if (url.includes("librivox.org/api/feed")) return Response.json(bookFixture);
+      const row = await prisma.importJob.findUniqueOrThrow({ where: { id } });
+      if (row.status === "RUNNING") runningTitle = row.title;
+      return new Response("audio-bytes", { headers: { "content-type": "audio/mpeg" } });
+    });
+    await prisma.importJob.update({ where: { id }, data: { copyToStorage: true } });
+    await runImport(id);
+    expect(runningTitle).toBe(raw.title);
+    const get = await request(`/api/admin/imports/${id}`, { cookie: admin.cookie });
+    expect(get.body.data.job).toMatchObject({ status: "DONE", title: raw.title });
+  });
+
+  it("fetch failure keeps title null", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new Error("network down"))));
+    const admin = await createUser({ superAdmin: true });
+    const res = await start(admin.cookie);
+    await runImport(res.body.data.job.id);
+    const get = await request(`/api/admin/imports/${res.body.data.job.id}`, { cookie: admin.cookie });
+    expect(get.body.data.job).toMatchObject({ status: "FAILED", title: null });
+  });
+
   it("re-import -> 409 ALREADY_IMPORTED; search flags alreadyImported", async () => {
     stubFetch();
     const admin = await createUser({ superAdmin: true });

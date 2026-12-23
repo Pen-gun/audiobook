@@ -166,8 +166,8 @@ export type ImportJob = {
   id: string;
   source: BookSource;
   externalId: string;
-  /** Becomes required (`string | null`) once the DB column lands (S0 Task 3). */
-  title?: string | null;
+  /** Set by the worker once the book is fetched from LibriVox. */
+  title: string | null;
   status: ImportStatus;
   copyToStorage: boolean;
   error: string | null;

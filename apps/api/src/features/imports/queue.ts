@@ -115,6 +115,7 @@ export async function runImport(jobId: string): Promise<void> {
   log("info", "import.started", { jobId, externalId: job.externalId, copyToStorage: job.copyToStorage });
   try {
     const mapped: ImportedBook = mapLibrivoxBook(await librivoxFetchBook(job.externalId));
+    await prisma.importJob.update({ where: { id: jobId }, data: { title: mapped.title } });
     const bookId = randomUUID();
 
     let coverKey: string | null = null;

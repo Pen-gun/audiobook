@@ -309,6 +309,7 @@ model ImportJob {
   externalId    String
   status        ImportStatus @default(QUEUED)
   copyToStorage Boolean      @default(false)
+  title         String?
   error         String?
   bookId        String?
   createdById   String

@@ -9,6 +9,7 @@ export function toImportJob(j: ImportJobRow): ImportJob {
     id: j.id,
     source: j.source,
     externalId: j.externalId,
+    title: j.title,
     status: j.status,
     copyToStorage: j.copyToStorage,
     error: j.error,
