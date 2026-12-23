@@ -1,4 +1,4 @@
-import type { Context } from "hono";
+import type { Context, TypedResponse } from "hono";
 import ApiError from "#src/lib/apiHelper/api-error";
 
 type ApiBody = Record<string, unknown>;
@@ -21,9 +21,15 @@ class ApiResponse<TData = unknown> {
     }
 }
 
-function extractSuccessData(body: ApiBody) {
+type SuccessData<T> = keyof Omit<T, "success"> extends never ? null : Omit<T, "success">;
+
+type ApiJsonResult<TBody extends ApiBody> = TBody extends { error: unknown }
+    ? Response & TypedResponse<ApiError, never, "json">
+    : Response & TypedResponse<ApiResponse<SuccessData<TBody>>, never, "json">;
+
+function extractSuccessData<TBody extends ApiBody>(body: TBody) {
     const { success: _success, ...data } = body;
-    return Object.keys(data).length > 0 ? data : null;
+    return (Object.keys(data).length > 0 ? data : null) as SuccessData<TBody>;
 }
 
 function extractErrorMessage(error: unknown) {
@@ -46,17 +52,20 @@ export function apiJson<TBody extends ApiBody>(
     c: Context,
     body: TBody,
     statusCode = 200,
-) {
+): ApiJsonResult<TBody> {
     if (isErrorBody(body, statusCode)) {
         const error = body.error;
         const errors = Array.isArray(body.errors) ? body.errors : error && typeof error !== "string" ? [error] : [];
         const apiError = new ApiError(statusCode, extractErrorMessage(error), errors);
         // Machine-readable code (e.g. "BANNED", "FORBIDDEN") for clients, when given.
         const payload = typeof body.code === "string" ? Object.assign(apiError, { code: body.code }) : apiError;
-        return c.json(payload, statusCode as never);
+        return c.json(payload, statusCode as never) as unknown as ApiJsonResult<TBody>;
     }
 
-    return c.json(new ApiResponse(statusCode, extractSuccessData(body)), statusCode as never);
+    return c.json(
+        new ApiResponse(statusCode, extractSuccessData(body)),
+        statusCode as never,
+    ) as unknown as ApiJsonResult<TBody>;
 }
 
 export default ApiResponse;
