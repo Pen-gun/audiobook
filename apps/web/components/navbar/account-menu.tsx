@@ -1,10 +1,7 @@
 "use client";
 
-import { useQueryClient } from "@tanstack/react-query";
 import { Library, LogOut, ShieldCheck } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { toast } from "sonner";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -15,43 +12,26 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ADMIN_PERMISSIONS } from "@/features/access-control/admin-permissions";
-import { refreshAuthState } from "@/features/access-control/api/refresh-auth-state";
 import { usePermissions } from "@/features/access-control/api/use-permissions";
 import type { Me } from "@/lib/api-types";
-import { authClient } from "@/lib/auth-client";
-import { qk } from "@/lib/query-keys";
 import { initials } from "./initials";
+import { useSignOut } from "./use-sign-out";
 
 export function AccountMenu({ user }: { user: NonNullable<Me>["user"] }) {
-  const qc = useQueryClient();
-  const router = useRouter();
   const perms = usePermissions();
   const showAdmin = !perms.isLoading && (perms.isSuperAdmin || perms.canAny(...ADMIN_PERMISSIONS));
 
-  async function signOut() {
-    try {
-      const result = await authClient.signOut();
-      if (result?.error) throw new Error(result.error.message || "Couldn't sign out");
-    } catch (error) {
-      toast.error(error instanceof Error && error.message ? error.message : "Couldn't sign out");
-      return;
-    }
-    // Drop the cached user first so the navbar doesn't flash the old avatar during the refetch.
-    qc.setQueryData(qk.me, null);
-    qc.removeQueries({ queryKey: qk.permissions });
-    await refreshAuthState(qc);
-    router.push("/");
-  }
+  const signOut = useSignOut();
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        aria-label="Account menu"
         className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
       >
         <Avatar>
+          <span className="sr-only">Account menu</span>
           {user.image ? <AvatarImage src={user.image} alt="" /> : null}
-          <AvatarFallback className="text-xs font-medium">{initials(user.name, user.email)}</AvatarFallback>
+          <AvatarFallback aria-hidden className="text-xs font-medium">{initials(user.name, user.email)}</AvatarFallback>
         </Avatar>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-60">

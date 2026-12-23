@@ -2,14 +2,16 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense } from "react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMe } from "@/features/access-control/api/use-me";
 import { AccountMenu } from "./account-menu";
 import { NavLinks } from "./nav-links";
+import { MobileMenu } from "./mobile-menu";
 import { NavSearch } from "./nav-search";
+import { useScrolled } from "./use-scrolled";
 
 /** Signed-out actions. Split out so the `useSearchParams` Suspense boundary stays small. */
 function SignedOutActions() {
@@ -42,13 +44,7 @@ function AccountSlot() {
 }
 
 export function Navbar() {
-  const [scrolled, setScrolled] = useState(false);
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 8);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+  const scrolled = useScrolled();
 
   return (
     <header
@@ -56,11 +52,12 @@ export function Navbar() {
       className="sticky top-0 z-40 border-b border-transparent bg-background transition-colors duration-fast ease-standard data-[scrolled=true]:border-border"
     >
       <nav aria-label="Main" className="mx-auto flex h-16 w-full max-w-[1280px] items-center gap-4 px-4 md:px-6 lg:px-8">
+        <MobileMenu />
         <Link href="/" aria-label="Earmark home" className="text-wordmark">
           Earmark
         </Link>
         <NavLinks className="ml-2 hidden md:flex" />
-        <div className="ml-auto flex items-center gap-2">
+        <div data-slot="nav-actions" className="ml-auto flex items-center gap-2">
           <NavSearch />
           <div className="hidden md:block">
             <ThemeToggle />
