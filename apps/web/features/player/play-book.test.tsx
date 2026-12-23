@@ -1,0 +1,289 @@
+import { QueryClientProvider } from "@tanstack/react-query";
+import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { http } from "msw";
+import type { ReactNode } from "react";
+import { toast } from "sonner";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useGate } from "@/features/auth/hooks/use-gate";
+import type { BookDetail } from "@/lib/api-types";
+import { makeQueryClient } from "@/lib/query-client";
+import { qk } from "@/lib/query-keys";
+import { API, fail, ok } from "@/test/msw/envelope";
+import { server } from "@/test/msw/server";
+import { usePlayBook } from "./api/use-play-book";
+import { BookmarkButton } from "./components/bookmark-button";
+import { resetProgressSync, saveProgressNow, useProgressSync } from "./hooks/use-progress-sync";
+import { initialState, usePlayer } from "./store";
+
+vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
+
+const mkBook = (id: string, chapterIds: string[]) =>
+  ({
+    id,
+    slug: `slug-${id}`,
+    title: id,
+    chapters: chapterIds.map((cid, i) => ({ id: cid, title: `Ch ${i + 1}`, order: i + 1, durationSec: 1000 })),
+  }) as unknown as BookDetail;
+const b1 = mkBook("b1", ["c1", "c2", "c3"]);
+const b2 = mkBook("b2", ["b2c1", "b2c2"]);
+
+const verified = {
+  user: { id: "u1", name: "A", email: "a@x.com", image: null, emailVerified: true, isSuperAdmin: false },
+};
+const s = () => usePlayer.getState();
+
+let qc: ReturnType<typeof makeQueryClient>;
+let progressCalls: string[];
+let puts: Array<{ bookId: string; body: { chapterId: string; positionSec: number } }>;
+let putStatus: "ok" | "unavailable";
+let progress: unknown;
+
+function wrapper({ children }: { children: ReactNode }) {
+  return <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
+}
+
+function Host() {
+  useProgressSync();
+  return null;
+}
+
+function setup(signedIn = true) {
+  if (signedIn) qc.setQueryData(qk.me, verified);
+  else server.use(http.get(`${API}/me`, () => fail(401, "Unauthenticated", "UNAUTHENTICATED")));
+  return renderHook(() => usePlayBook(), { wrapper });
+}
+
+beforeEach(() => {
+  qc = makeQueryClient({ onBanned: () => {} });
+  progressCalls = [];
+  puts = [];
+  putStatus = "ok";
+  progress = null;
+  resetProgressSync();
+  usePlayer.setState({ ...initialState });
+  useGate.setState({ state: { open: false } });
+  vi.mocked(toast.error).mockClear();
+  server.use(
+    http.get(`${API}/progress/:bookId`, ({ params }) => {
+      progressCalls.push(String(params.bookId));
+      return ok({ progress });
+    }),
+    http.put(`${API}/progress/:bookId`, async ({ params, request }) => {
+      puts.push({ bookId: String(params.bookId), body: (await request.json()) as never });
+      return putStatus === "ok" ? ok({ progress: {} }) : fail(404, "Book is not available", "BOOK_UNAVAILABLE");
+    }),
+  );
+});
+
+afterEach(() => vi.useRealTimers());
+
+describe("usePlayBook", () => {
+  it("signed out play opens gate", async () => {
+    const { result } = setup(false);
+    await act(() => result.current.playBook(b1));
+    expect(s().book).toBeNull();
+    expect(useGate.getState().state).toMatchObject({ open: true, kind: "signup", reason: "play" });
+  });
+
+  it("resumes from progress", async () => {
+    progress = { chapterId: "c2", positionSec: 300, completedAt: null };
+    const { result } = setup();
+    await act(() => result.current.playBook(b1));
+    expect(s().book?.id).toBe("b1");
+    expect(s().chapterIndex).toBe(1);
+    expect(s().position).toBe(300);
+    expect(s().status).toBe("loading");
+    expect(s().autoplay).toBe(true);
+  });
+
+  it("completed progress restarts", async () => {
+    progress = { chapterId: "c3", positionSec: 900, completedAt: "2026-01-01" };
+    const { result } = setup();
+    await act(() => result.current.playBook(b1));
+    expect(s().chapterIndex).toBe(0);
+    expect(s().position).toBe(0);
+  });
+
+  it("explicit start wins", async () => {
+    progress = { chapterId: "c2", positionSec: 300, completedAt: null };
+    const { result } = setup();
+    await act(() => result.current.playBook(b1, { chapterId: "c3", positionSec: 5 }));
+    expect(progressCalls).toEqual([]);
+    expect(s().chapterIndex).toBe(2);
+    expect(s().position).toBe(5);
+  });
+
+  it("same book seeks instead of reloading", async () => {
+    const { result } = setup();
+    usePlayer.getState().load(b1, { chapterId: "c1", positionSec: 10 });
+    usePlayer.getState().setStatus("paused");
+    const load = vi.spyOn(usePlayer.getState(), "load");
+    await act(() => result.current.playBook(b1, { chapterId: "c2", positionSec: 40 }));
+    expect(load).not.toHaveBeenCalled();
+    expect(s().chapterIndex).toBe(1);
+    expect(s().position).toBe(40);
+    expect(s().autoplay).toBe(true);
+    expect(progressCalls).toEqual([]);
+  });
+
+  it("same book without start just resumes a paused player", async () => {
+    const { result } = setup();
+    usePlayer.getState().load(b1, {});
+    usePlayer.getState().setStatus("paused");
+    await act(() => result.current.playBook(b1));
+    expect(s().status).toBe("playing");
+    expect(progressCalls).toEqual([]);
+  });
+
+  it("slug target fetches book", async () => {
+    let hit = "";
+    server.use(
+      http.get(`${API}/books/:slug`, ({ params }) => {
+        hit = String(params.slug);
+        return ok(b1);
+      }),
+    );
+    const { result } = setup();
+    await act(() => result.current.playBook({ slug: "the-silent-signal" }));
+    expect(hit).toBe("the-silent-signal");
+    expect(s().book?.id).toBe("b1");
+  });
+
+  it("404 on the book toasts and loads nothing", async () => {
+    server.use(http.get(`${API}/books/:slug`, () => fail(404, "nope", "NOT_FOUND")));
+    const { result } = setup();
+    await act(() => result.current.playBook({ slug: "gone" }));
+    expect(toast.error).toHaveBeenCalledWith("This book is no longer available.");
+    expect(s().book).toBeNull();
+    expect(result.current.pending).toBe(false);
+  });
+
+  it("pending is true while fetching", async () => {
+    server.use(
+      http.get(`${API}/books/:slug`, async () => {
+        await new Promise((r) => setTimeout(r, 30));
+        return ok(b1);
+      }),
+    );
+    const { result } = setup();
+    let p: Promise<void> = Promise.resolve();
+    act(() => {
+      p = result.current.playBook({ slug: "x" });
+    });
+    await waitFor(() => expect(result.current.pending).toBe(true));
+    await act(() => p);
+    expect(result.current.pending).toBe(false);
+  });
+
+  describe("book switch", () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
+    });
+    const advance = (ms: number) =>
+      act(async () => {
+        await vi.advanceTimersByTimeAsync(ms);
+      });
+
+    it("saves the old book before loading another", async () => {
+      render(<Host />, { wrapper });
+      const { result } = setup();
+      usePlayer.getState().load(b1, { chapterId: "c2", positionSec: 100 });
+      usePlayer.getState().setStatus("paused");
+      await act(() => result.current.playBook(b2, { chapterId: "b2c1", positionSec: 0 }));
+      await advance(50);
+      expect(puts).toEqual([{ bookId: "b1", body: { chapterId: "c2", positionSec: 100 } }]);
+      expect(s().book?.id).toBe("b2");
+    });
+
+    it("explicit replay clears the unavailable flag", async () => {
+      render(<Host />, { wrapper });
+      const { result } = setup();
+      putStatus = "unavailable";
+      usePlayer.getState().load(b1, {});
+      usePlayer.getState().setStatus("paused");
+      saveProgressNow("pause");
+      await advance(50);
+      saveProgressNow("pause");
+      await advance(50);
+      expect(puts).toHaveLength(1); // second one skipped: unavailable
+      usePlayer.getState().close();
+      putStatus = "ok";
+      await act(() => result.current.playBook(b1, { chapterId: "c1", positionSec: 0 }));
+      saveProgressNow("pause");
+      await advance(50);
+      expect(puts).toHaveLength(2);
+    });
+
+    it("book switch cancels the pending seek timer", async () => {
+      render(<Host />, { wrapper });
+      const { result } = setup();
+      usePlayer.getState().load(b1, {});
+      usePlayer.getState().setStatus("paused");
+      act(() => usePlayer.getState().seek(500)); // schedules a debounced seek save
+      await act(() => result.current.playBook(b2, { chapterId: "b2c1", positionSec: 0 }));
+      await advance(2000);
+      expect(puts.filter((p) => p.bookId === "b2")).toEqual([]);
+    });
+  });
+});
+
+describe("BookmarkButton", () => {
+  let posts: unknown[];
+  let patches: unknown[];
+
+  beforeEach(() => {
+    posts = [];
+    patches = [];
+    server.use(
+      http.post(`${API}/bookmarks`, async ({ request }) => {
+        posts.push(await request.json());
+        return ok({ bookmark: { id: "bm1", note: null } }, 201);
+      }),
+      http.patch(`${API}/bookmarks/:id`, async ({ request }) => {
+        patches.push(await request.json());
+        return ok({ bookmark: { id: "bm1", note: "x" } });
+      }),
+    );
+    usePlayer.getState().load(b1, { chapterId: "c2", positionSec: 724.6 });
+    usePlayer.getState().setStatus("paused");
+  });
+
+  it("is disabled with nothing loaded", () => {
+    usePlayer.setState({ ...initialState });
+    render(<BookmarkButton />, { wrapper });
+    expect(screen.getByRole("button", { name: "Add bookmark" })).toBeDisabled();
+  });
+
+  it("bookmark adds then saves note", async () => {
+    const user = userEvent.setup();
+    const invalidate = vi.spyOn(qc, "invalidateQueries");
+    render(<BookmarkButton />, { wrapper });
+    await user.click(screen.getByRole("button", { name: "Add bookmark" }));
+    expect(await screen.findByText("Bookmark added at 12:04")).toBeInTheDocument();
+    expect(posts).toEqual([{ bookId: "b1", chapterId: "c2", positionSec: 724 }]);
+    await user.type(screen.getByLabelText("Note (optional)"), "great line");
+    await user.click(screen.getByRole("button", { name: "Save note" }));
+    await waitFor(() => expect(patches).toEqual([{ note: "great line" }]));
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: qk.bookmarks("b1") });
+  });
+
+  it("Done closes the popover", async () => {
+    const user = userEvent.setup();
+    render(<BookmarkButton />, { wrapper });
+    await user.click(screen.getByRole("button", { name: "Add bookmark" }));
+    await screen.findByText("Bookmark added at 12:04");
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(screen.queryByText("Bookmark added at 12:04")).toBeNull());
+  });
+
+  it("note max 500", async () => {
+    const user = userEvent.setup();
+    render(<BookmarkButton />, { wrapper });
+    await user.click(screen.getByRole("button", { name: "Add bookmark" }));
+    const box = await screen.findByLabelText("Note (optional)");
+    fireEvent.change(box, { target: { value: "a".repeat(600) } });
+    expect(screen.getByText("500/500")).toBeInTheDocument();
+    expect((box as HTMLTextAreaElement).value).toHaveLength(500);
+  });
+});

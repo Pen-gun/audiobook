@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render as rtlRender, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BookDetail } from "@/lib/api-types";
 import { initialState, usePlayer } from "./store";
@@ -11,6 +11,16 @@ import { SpeedMenu } from "./components/speed-menu";
 import { ChaptersSheet } from "./components/chapters-sheet";
 import { ExpandedPlayer } from "./components/expanded-player";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactElement, ReactNode } from "react";
+
+/** The bar renders mutations (bookmark), so it needs a QueryClientProvider like in the app. */
+const render = (ui: ReactElement) =>
+  rtlRender(ui, {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
+    ),
+  });
 
 const me = vi.hoisted(() => ({ id: "u1" as string | null }));
 vi.mock("@/features/access-control/api/use-me", () => ({

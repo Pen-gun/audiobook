@@ -6,6 +6,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/
 import { useMediaQuery } from "@/lib/use-media-query";
 import { cn } from "@/lib/utils";
 import { currentChapter, usePlayer } from "../store";
+import { BookmarkButton } from "./bookmark-button";
 import {
   PlayerCover,
   PositionTime,
@@ -66,7 +67,7 @@ export function ExpandedPlayer({ onOpenChapters }: { onOpenChapters: () => void 
           <div className="flex items-center justify-center gap-2">
             <SpeedMenu />
             <SleepMenu />
-            {/* Slot: bookmark (S6 task 6). */}
+            <BookmarkButton />
           </div>
         </div>
       </SheetContent>

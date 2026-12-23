@@ -1,9 +1,19 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render as rtlRender, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { BookDetail } from "@/lib/api-types";
 import { closePlayer } from "../hooks/use-progress-sync";
 import { initialState, usePlayer } from "../store";
 import { PlayerHost } from "./player-host";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactElement, ReactNode } from "react";
+
+/** The bar renders mutations (bookmark), so it needs a QueryClientProvider like in the app. */
+const render = (ui: ReactElement) =>
+  rtlRender(ui, {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
+    ),
+  });
 
 vi.mock("@/features/access-control/api/use-me", () => ({ useMe: () => ({ data: null }) }));
 vi.mock("./audio-engine", () => ({ AudioEngine: () => null }));

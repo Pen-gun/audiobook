@@ -4,6 +4,7 @@ import { ChevronUp, ListOrdered, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { closePlayer } from "../hooks/use-progress-sync";
 import { usePlayer } from "../store";
+import { BookmarkButton } from "./bookmark-button";
 import {
   BookTitle,
   ChapterLine,
@@ -46,7 +47,7 @@ export function PlayerBar({ onOpenChapters }: { onOpenChapters: () => void }) {
       <div className="flex items-center justify-end gap-1">
         <SpeedMenu />
         <SleepMenu />
-        {/* Slot: bookmark control (S6 task 6). */}
+        <BookmarkButton />
         <VolumeControl />
         <Button type="button" variant="ghost" size="icon-md" aria-label="Chapters" onClick={onOpenChapters}>
           <ListOrdered aria-hidden />

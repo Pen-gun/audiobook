@@ -21,11 +21,25 @@ const INVALIDATING: ReadonlySet<SaveReason> = new Set(["pause", "chapter", "clos
 let queryClient: QueryClient | null = null;
 /** Books whose PUT returned BOOK_UNAVAILABLE: no more syncing for them. */
 const unavailable = new Set<string>();
+/** Debounce timer for the post-seek save. Module-level so a book switch or close can cancel it. */
+let seekTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** Cancels a pending debounced seek save (it would otherwise fire for whatever is loaded next). */
+export function cancelPendingSeek(): void {
+  clearTimeout(seekTimer);
+  seekTimer = undefined;
+}
+
+/** An explicit play of a book that stopped syncing as unavailable: try syncing it again. */
+export function clearUnavailable(bookId: string): void {
+  unavailable.delete(bookId);
+}
 
 /** Test helper: forget the registered client and unavailable books. */
 export function resetProgressSync() {
   queryClient = null;
   unavailable.clear();
+  cancelPendingSeek();
 }
 
 /** Saves the current position now. Safe to call anywhere; a no-op when nothing is loaded. */
@@ -71,6 +85,7 @@ export function saveProgressNow(reason: SaveReason): void {
 /** Use instead of `usePlayer.getState().close()` from the UI: saves first, then resets the store. */
 export function closePlayer(): void {
   saveProgressNow("close");
+  cancelPendingSeek();
   usePlayer.getState().close();
 }
 
@@ -80,7 +95,6 @@ export function useProgressSync(): void {
 
   useEffect(() => {
     queryClient = qc;
-    let seekTimer: ReturnType<typeof setTimeout> | undefined;
     let interval: ReturnType<typeof setInterval> | undefined;
 
     const stopInterval = () => {
@@ -108,7 +122,7 @@ export function useProgressSync(): void {
         next.status === prev.status &&
         Math.abs(next.position - prev.position) > SEEK_JUMP_SEC
       ) {
-        clearTimeout(seekTimer);
+        cancelPendingSeek();
         seekTimer = setTimeout(() => saveProgressNow("seek"), SEEK_DEBOUNCE_MS);
       }
     });
@@ -123,7 +137,7 @@ export function useProgressSync(): void {
     return () => {
       unsubscribe();
       window.removeEventListener("pagehide", onPageHide);
-      clearTimeout(seekTimer);
+      cancelPendingSeek();
       stopInterval();
       if (queryClient === qc) queryClient = null;
     };
