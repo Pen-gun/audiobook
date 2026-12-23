@@ -20,7 +20,7 @@ import type {
   StreamUrl,
 } from "@audiobook/shared";
 import { Hono } from "hono";
-import { hc } from "hono/client";
+import { hc, type InferResponseType } from "hono/client";
 import type { AppType } from "#src/app";
 import { apiJson } from "#src/lib/apiHelper/api-response";
 import { request } from "./helpers/request";
@@ -88,8 +88,21 @@ describe("rpc client types", () => {
     expectTypeOf<BookList["data"]["nextCursor"]>().toEqualTypeOf<string | null>();
   });
 
-  it("error branch excluded", () => {
-    expectTypeOf<BookDetail["data"]>().not.toHaveProperty("error");
+  it("book detail success data is exactly the book", () => {
+    expectTypeOf<BookDetail["data"]>().toEqualTypeOf<{ book: BookDetail["data"]["book"] }>();
+  });
+
+  it("InferResponseType is not never and narrows by status", () => {
+    type Res = InferResponseType<(typeof api.books)[":slug"]["$get"]>;
+    expectTypeOf<Res>().not.toBeNever();
+    type Ok = InferResponseType<(typeof api.books)[":slug"]["$get"], 200>;
+    expectTypeOf<Ok["data"]>().toEqualTypeOf<{ book: BookDetail["data"]["book"] }>();
+  });
+
+  it("error envelope has an optional code", () => {
+    type Err = Exclude<Json<(typeof client.api.books)[":slug"]["$get"]>, { success: true }>;
+    expectTypeOf<Err["code"]>().toEqualTypeOf<string | undefined>();
+    expectTypeOf<Err["success"]>().toEqualTypeOf<false>();
   });
 
   it("empty body is null", () => {
