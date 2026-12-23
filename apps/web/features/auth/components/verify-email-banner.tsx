@@ -19,13 +19,13 @@ function readDismissed(): boolean {
 function Banner({ email, onDismiss }: { email: string; onDismiss: () => void }) {
   const { send, state } = useResendVerification(email);
   return (
-    <div className="flex min-h-10 items-center gap-2 bg-muted px-4 py-1 md:px-8">
+    <div role="region" aria-label="Email verification" className="flex min-h-10 items-center gap-2 bg-muted px-4 py-1 md:px-8">
       <MailWarning className="size-4 shrink-0 text-warning" aria-hidden />
       <p className="text-small">Verify your email to start listening.</p>
       <Button
         variant="link"
         size="sm"
-        onClick={send}
+        onClick={() => send()}
         loading={state === "sending"}
         disabled={state === "sent"}
       >

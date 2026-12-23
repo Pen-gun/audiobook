@@ -35,7 +35,7 @@ type OpenState = Extract<GateState, { open: true }>;
 function ResendButton({ email }: { email: string }) {
   const { send, state } = useResendVerification(email);
   return (
-    <Button onClick={send} loading={state === "sending"} disabled={state === "sent"}>
+    <Button onClick={() => send()} loading={state === "sending"} disabled={state === "sent"}>
       {state === "sent" ? "Email sent" : "Resend email"}
     </Button>
   );

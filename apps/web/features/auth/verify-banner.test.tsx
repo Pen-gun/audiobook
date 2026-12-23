@@ -70,6 +70,14 @@ describe("VerifyEmailBanner", () => {
     expect(window.sessionStorage.getItem(KEY)).toBe("1");
   });
 
+  it("stays hidden when already dismissed this session", async () => {
+    server.use(http.get(`${API}/me`, () => me(false)));
+    window.sessionStorage.setItem(KEY, "1");
+    const view = renderBanner();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(view.container).toBeEmptyDOMElement();
+  });
+
   it("banner survives storage errors", async () => {
     server.use(http.get(`${API}/me`, () => me(false)));
     vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {

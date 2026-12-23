@@ -50,7 +50,10 @@ test.describe("sign-up gate", () => {
       await page.getByRole("button", { name: "Open gate" }).click();
       await expect(page.getByRole("heading", { name: "Sign up to start listening" })).toBeVisible();
       // Let the open animation settle so contrast is measured on final colours.
-      await page.waitForTimeout(500);
+      await page.locator("[role=dialog][data-state=open]").waitFor({ state: "visible" });
+      await page.evaluate(() =>
+        Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))),
+      );
       const results = await new AxeBuilder({ page }).analyze();
       expect(results.violations).toEqual([]);
     });
