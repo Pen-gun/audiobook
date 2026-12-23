@@ -29,6 +29,8 @@ export function AccountMenu({ user }: { user: NonNullable<Me>["user"] }) {
         className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
       >
         <Avatar>
+          {/* Keep this as sr-only text, not aria-label: the visible initials would then fail axe's
+              label-content-name-mismatch (WCAG 2.5.3). */}
           <span className="sr-only">Account menu</span>
           {user.image ? <AvatarImage src={user.image} alt="" /> : null}
           <AvatarFallback aria-hidden className="text-xs font-medium">{initials(user.name, user.email)}</AvatarFallback>

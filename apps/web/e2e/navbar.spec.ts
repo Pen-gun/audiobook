@@ -6,7 +6,9 @@ import { E2E_USERS } from "./helpers/users";
 
 // Radix modal menus mark the rest of the page aria-hidden while open (Tab is trapped inside the menu,
 // so nothing behind it is reachable). axe still flags the hidden-but-tabbable page, the hidden <main> and
-// <h1>, and the menu portal sitting outside any landmark.
+// <h1>, and the menu portal sitting outside any landmark. The phone Sheet passes the full rule set because
+// axe's isModalOpen() recognises [role=dialog]/[aria-modal=true] and waives hidden-focusable content; it
+// does not recognise role=menu. The menu itself is checked with every rule via include("[role=menu]").
 const MODAL_MENU_RULES = ["aria-hidden-focus", "landmark-one-main", "page-has-heading-one", "region"];
 
 const API_DOWN = `API not reachable at ${API_URL}; start it with pnpm --filter @audiobook/api dev`;
@@ -80,6 +82,22 @@ test.describe("phone menu", () => {
     await expect(dialog).toBeHidden();
   });
 
+  test("arrow keys move between the theme radios", async ({ page }) => {
+    await signedOut(page);
+    await page.goto("/");
+    await page.getByRole("button", { name: "Menu", exact: true }).tap();
+    const group = page.getByRole("dialog").getByRole("radiogroup", { name: "Theme" });
+    await expect(group).toBeVisible();
+    const light = group.getByRole("radio", { name: "Light" });
+    const dark = group.getByRole("radio", { name: "Dark" });
+    await expect(light).toBeChecked();
+    await light.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(dark).toBeFocused();
+    await page.keyboard.press("ArrowLeft");
+    await expect(light).toBeFocused();
+  });
+
   test("axe is clean with the phone menu open", async ({ page }) => {
     await signedOut(page);
     await page.goto("/");
@@ -113,6 +131,23 @@ test.describe("desktop menus", () => {
     await settle(page);
     const results = await new AxeBuilder({ page }).disableRules(MODAL_MENU_RULES).analyze();
     expect(results.violations).toEqual([]);
+    const menuOnly = await new AxeBuilder({ page }).include("[role=menu]").analyze();
+    expect(menuOnly.violations).toEqual([]);
+  });
+
+  test("theme menu opens with Enter and ArrowDown moves between items", async ({ page }) => {
+    await signedOut(page);
+    await page.goto("/");
+    await expect(page.getByRole("button", { name: "Theme" })).toHaveAttribute("aria-haspopup", "menu");
+    await page.getByRole("button", { name: "Theme" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("menu")).toBeVisible();
+    const items = page.getByRole("menuitemradio");
+    await expect(items.first()).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(items.nth(1)).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(items.nth(2)).toBeFocused();
   });
 
   test.describe("signed in", () => {
@@ -126,6 +161,20 @@ test.describe("desktop menus", () => {
       await settle(page);
       const results = await new AxeBuilder({ page }).disableRules(MODAL_MENU_RULES).analyze();
       expect(results.violations).toEqual([]);
+      const menuOnly = await new AxeBuilder({ page }).include("[role=menu]").analyze();
+      expect(menuOnly.violations).toEqual([]);
+    });
+
+    test("account menu opens with Enter and ArrowDown moves between items", async ({ page }) => {
+      await skipUnlessApi(page);
+      await page.goto("/");
+      await page.getByRole("button", { name: "Account menu" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("menu")).toBeVisible();
+      const items = page.getByRole("menuitem");
+      await expect(items.first()).toBeFocused();
+      await page.keyboard.press("ArrowDown");
+      await expect(items.nth(1)).toBeFocused();
     });
   });
 });

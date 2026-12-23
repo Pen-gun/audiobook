@@ -122,7 +122,8 @@ export function MobileMenu() {
         <ThemeSegmented />
         <Separator />
         <div className="flex flex-col px-4">
-          {signedIn ? (
+          {/* Nothing here until `me` is known, so neither Sign up free nor Sign out flashes. */}
+          {me.isPending ? null : signedIn ? (
             <Button
               variant="ghost"
               className={ROW}
