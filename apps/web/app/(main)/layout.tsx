@@ -1,5 +1,6 @@
 import { Footer } from "@/components/footer/footer";
 import { Navbar } from "@/components/navbar/navbar";
+import { SignUpGate } from "@/features/auth/components/sign-up-gate";
 import { PlayerHost } from "@/features/player/components/player-host";
 
 export default function MainLayout({ children }: { children: React.ReactNode }) {
@@ -11,6 +12,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
       </main>
       <Footer />
       <PlayerHost />
+      <SignUpGate />
     </>
   );
 }

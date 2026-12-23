@@ -7,17 +7,16 @@ import { qk } from "@/lib/query-keys";
 import { client } from "@/lib/rpc";
 import { unwrap } from "@/lib/unwrap";
 
-/** The current user. A 401 resolves to `null` (signed out), not an error. */
+/** Fetches the current user. A 401 resolves to `null` (signed out), not an error. */
+export async function meQueryFn(): Promise<Me | null> {
+  try {
+    return await unwrap(client.api.me.$get());
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) return null;
+    throw error;
+  }
+}
+
 export function useMe() {
-  return useQuery<Me | null>({
-    queryKey: qk.me,
-    queryFn: async () => {
-      try {
-        return await unwrap(client.api.me.$get());
-      } catch (error) {
-        if (error instanceof ApiError && error.status === 401) return null;
-        throw error;
-      }
-    },
-  });
+  return useQuery<Me | null>({ queryKey: qk.me, queryFn: meQueryFn });
 }
