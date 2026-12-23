@@ -1,17 +1,10 @@
-import { type Paginated, type UpsertReviewBody, decodeCursor, encodeCursor } from "@audiobook/shared";
+import { type Paginated, type ReviewDto, type UpsertReviewBody, decodeCursor, encodeCursor } from "@audiobook/shared";
 import type { Prisma } from "#generated/prisma/client";
 import { prisma } from "#src/lib/prisma-helper";
 
 type Tx = Prisma.TransactionClient;
 
-export type ReviewDto = {
-  id: string;
-  rating: number;
-  body: string | null;
-  createdAt: string;
-  updatedAt: string;
-  user: { id: string; name: string; image: string | null };
-};
+export type { ReviewDto } from "@audiobook/shared";
 
 /** Serialises rating writes per book: take this first in every review transaction. */
 async function lockBook(tx: Tx, bookId: string): Promise<void> {

@@ -1,4 +1,4 @@
-import type { BookCard, ProgressItem } from "@audiobook/shared";
+import type { BookCard, HomeData, ProgressItem } from "@audiobook/shared";
 import { toBookCard } from "#src/features/books/mappers";
 import { prisma } from "#src/lib/prisma-helper";
 
@@ -22,12 +22,7 @@ export async function continueListening(userId: string | null): Promise<Progress
   }));
 }
 
-export async function getHome(userId: string | null): Promise<{
-  continueListening: ProgressItem[];
-  newReleases: BookCard[];
-  topRated: BookCard[];
-  genreRows: { genre: { id: string; name: string; slug: string }; books: BookCard[] }[];
-}> {
+export async function getHome(userId: string | null): Promise<HomeData> {
   const published = { status: "PUBLISHED" } as const;
   const [cont, newest, top, genres] = await Promise.all([
     continueListening(userId),

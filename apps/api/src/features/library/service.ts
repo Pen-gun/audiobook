@@ -1,9 +1,8 @@
-import { type Paginated, decodeCursor, encodeCursor } from "@audiobook/shared";
-import type { BookCard } from "@audiobook/shared";
+import { type LibraryItemDto, type Paginated, decodeCursor, encodeCursor } from "@audiobook/shared";
 import { toBookCard } from "#src/features/books/mappers";
 import { prisma } from "#src/lib/prisma-helper";
 
-export type LibraryItemDto = { book: BookCard; addedAt: string; available: boolean };
+export type { LibraryItemDto } from "@audiobook/shared";
 
 /** Returns false when the book doesn't exist or isn't published. */
 export async function saveBook(userId: string, bookId: string): Promise<boolean> {

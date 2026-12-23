@@ -1,12 +1,25 @@
-import { type Paginated, type ProgressItem, decodeCursor, encodeCursor } from "@audiobook/shared";
+import { type Paginated, type ProgressItem, type ProgressRow, decodeCursor, encodeCursor } from "@audiobook/shared";
+import type { Progress as ProgressDbRow } from "#generated/prisma/client";
 import { toBookCard } from "#src/features/books/mappers";
 import { prisma } from "#src/lib/prisma-helper";
 
 const COMPLETE_WITHIN_SEC = 30;
 const COMPLETE_WITHIN_FRACTION = 0.1;
 
+export function toProgressRow(p: ProgressDbRow): ProgressRow {
+  return {
+    id: p.id,
+    userId: p.userId,
+    bookId: p.bookId,
+    chapterId: p.chapterId,
+    positionSec: p.positionSec,
+    completedAt: p.completedAt ? p.completedAt.toISOString() : null,
+    updatedAt: p.updatedAt.toISOString(),
+  };
+}
+
 export type UpsertProgressResult =
-  | { ok: true; progress: Awaited<ReturnType<typeof prisma.progress.upsert>> }
+  | { ok: true; progress: ProgressRow }
   | { ok: false; code: "BOOK_UNAVAILABLE" | "CHAPTER_NOT_IN_BOOK" };
 
 export async function upsertProgress(
@@ -42,11 +55,12 @@ export async function upsertProgress(
     update: { chapterId: chapter.id, positionSec, completedAt },
     create: { userId, bookId, chapterId: chapter.id, positionSec, completedAt },
   });
-  return { ok: true, progress };
+  return { ok: true, progress: toProgressRow(progress) };
 }
 
-export function getProgress(userId: string, bookId: string) {
-  return prisma.progress.findUnique({ where: { userId_bookId: { userId, bookId } } });
+export async function getProgress(userId: string, bookId: string): Promise<ProgressRow | null> {
+  const row = await prisma.progress.findUnique({ where: { userId_bookId: { userId, bookId } } });
+  return row ? toProgressRow(row) : null;
 }
 
 export async function listProgress(

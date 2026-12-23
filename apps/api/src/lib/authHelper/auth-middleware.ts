@@ -7,7 +7,7 @@ export type ApiSession = {
     user: {
         id: string;
         email: string;
-        name: string | null;
+        name: string;
         image: string | null;
         emailVerified: boolean;
         isSuperAdmin: boolean;
@@ -36,7 +36,7 @@ export async function getApiSession(c: Context): Promise<ApiSession | null> {
         user: {
             id: user.id,
             email: user.email,
-            name: user.name ?? null,
+            name: user.name,
             image: user.image ?? null,
             emailVerified: Boolean(user.emailVerified),
             isSuperAdmin: Boolean(user.isSuperAdmin),

@@ -1,4 +1,11 @@
-import { PERMISSION_DESCRIPTIONS, PERMISSIONS, type PermissionKey, type RoleBody } from "@audiobook/shared";
+import {
+  type AdminRole,
+  PERMISSION_DESCRIPTIONS,
+  PERMISSIONS,
+  type PermissionInfo,
+  type PermissionKey,
+  type RoleBody,
+} from "@audiobook/shared";
 import { Prisma } from "#generated/prisma/client";
 import { prisma } from "#src/lib/prisma-helper";
 import { slugify } from "#src/lib/slug";
@@ -22,22 +29,22 @@ const roleSelect = {
   _count: { select: { users: true } },
 } satisfies Prisma.RoleSelect;
 
-function toRole(r: Prisma.RoleGetPayload<{ select: typeof roleSelect }>) {
+function toRole(r: Prisma.RoleGetPayload<{ select: typeof roleSelect }>): AdminRole {
   return {
     id: r.id,
     key: r.key,
     name: r.name,
     isSystem: r.isSystem,
-    permissionKeys: r.permissions.map((p) => p.permission.key).sort(),
+    permissionKeys: r.permissions.map((p) => p.permission.key as PermissionKey).sort(),
     userCount: r._count.users,
   };
 }
-export type AdminRole = ReturnType<typeof toRole>;
+export type { AdminRole } from "@audiobook/shared";
 
 const exists = () => new RoleServiceError(409, "ROLE_EXISTS", "A role with this name already exists");
 const notFound = () => new RoleServiceError(404, "ROLE_NOT_FOUND", "Role not found");
 
-export function listPermissions() {
+export function listPermissions(): PermissionInfo[] {
   return PERMISSIONS.map((key) => ({ key, description: PERMISSION_DESCRIPTIONS[key] }));
 }
 

@@ -1,4 +1,4 @@
-import { type Paginated, decodeCursor, encodeCursor } from "@audiobook/shared";
+import { type AdminUser, type Paginated, decodeCursor, encodeCursor } from "@audiobook/shared";
 import type { Prisma } from "#generated/prisma/client";
 import { prisma } from "#src/lib/prisma-helper";
 
@@ -26,10 +26,15 @@ const userSelect = {
 
 type UserRow = Prisma.UserGetPayload<{ select: typeof userSelect }>;
 
-function toItem({ roles, ...u }: UserRow) {
-  return { ...u, roles: roles.map((r) => r.role).sort((a, b) => a.key.localeCompare(b.key)) };
+function toItem({ roles, ...u }: UserRow): AdminUser {
+  return {
+    ...u,
+    bannedAt: u.bannedAt ? u.bannedAt.toISOString() : null,
+    createdAt: u.createdAt.toISOString(),
+    roles: roles.map((r) => r.role).sort((a, b) => a.key.localeCompare(b.key)),
+  };
 }
-export type AdminUser = ReturnType<typeof toItem>;
+export type { AdminUser } from "@audiobook/shared";
 
 export async function listUsers(opts: { q?: string; cursor?: string; limit: number }): Promise<Paginated<AdminUser>> {
   const offset = decodeCursor(opts.cursor);

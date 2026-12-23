@@ -1,15 +1,9 @@
+import type { LibrivoxSearchResult } from "@audiobook/shared";
+
 const API_TIMEOUT_MS = 15_000;
 const BASE = "https://librivox.org/api/feed/audiobooks";
 
-export interface LibrivoxSearchResult {
-  externalId: string;
-  title: string;
-  authors: string;
-  language: string;
-  totalTimeSecs: number;
-  sectionCount: number;
-  alreadyImported: boolean;
-}
+export type { LibrivoxSearchResult } from "@audiobook/shared";
 
 async function getJson(url: string): Promise<unknown> {
   const res = await fetch(url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(API_TIMEOUT_MS) });

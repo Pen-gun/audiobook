@@ -1,4 +1,6 @@
 import {
+  type AdminBook,
+  type AdminBookListItem,
   type CreateBookBody,
   type Paginated,
   type UpdateBookBody,
@@ -30,15 +32,18 @@ const detailInclude = {
 type DetailRow = Prisma.BookGetPayload<{ include: typeof detailInclude }>;
 
 /** Admin view: includes storage keys (never exposed to listeners). */
-function toAdminBook(b: DetailRow) {
+function toAdminBook(b: DetailRow): AdminBook {
   const { searchVector: _sv, genres, ...rest } = b as DetailRow & { searchVector?: unknown };
+  // Overriding keys already in `rest` keeps the original JSON key order.
   return {
     ...rest,
+    createdAt: b.createdAt.toISOString(),
+    updatedAt: b.updatedAt.toISOString(),
     coverUrl: publicCoverUrl(b.coverKey),
     genres: genres.map((g) => ({ id: g.genre.id, name: g.genre.name, slug: g.genre.slug })),
   };
 }
-export type AdminBook = ReturnType<typeof toAdminBook>;
+export type { AdminBook } from "@audiobook/shared";
 
 export async function getAdminBook(id: string): Promise<AdminBook | null> {
   const row = await prisma.book.findUnique({ where: { id }, include: detailInclude });
@@ -63,7 +68,7 @@ export async function listAdminBooks(opts: {
   status?: BookStatus;
   cursor?: string;
   limit: number;
-}): Promise<Paginated<Omit<AdminBook, "chapters" | "genres" | "owner"> & { chapterCount: number }>> {
+}): Promise<Paginated<AdminBookListItem>> {
   const offset = decodeCursor(opts.cursor);
   const q = opts.q?.trim();
   const where: Prisma.BookWhereInput = {
@@ -86,9 +91,15 @@ export async function listAdminBooks(opts: {
     take: opts.limit + 1,
   });
   const hasMore = rows.length > opts.limit;
-  const items = rows.slice(0, opts.limit).map((r) => {
+  const items = rows.slice(0, opts.limit).map((r): AdminBookListItem => {
     const { searchVector: _sv, _count, ...rest } = r as typeof r & { searchVector?: unknown };
-    return { ...rest, coverUrl: publicCoverUrl(r.coverKey), chapterCount: _count.chapters };
+    return {
+      ...rest,
+      createdAt: r.createdAt.toISOString(),
+      updatedAt: r.updatedAt.toISOString(),
+      coverUrl: publicCoverUrl(r.coverKey),
+      chapterCount: _count.chapters,
+    };
   });
   return { items, nextCursor: hasMore ? encodeCursor(offset + opts.limit) : null };
 }

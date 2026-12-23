@@ -1,3 +1,4 @@
+import type { StreamUrl } from "@audiobook/shared";
 import { Hono } from "hono";
 
 import { canListen } from "#src/features/access-control/can-listen";
@@ -37,10 +38,12 @@ const app = new Hono()
 
     if (chapter.audioKey) {
       const { url, expiresAt } = await presignGet(chapter.audioKey);
-      return apiJson(c, { url, expiresAt });
+      const body: StreamUrl = { url, expiresAt };
+      return apiJson(c, body);
     }
     if (chapter.externalAudioUrl) {
-      return apiJson(c, { url: chapter.externalAudioUrl, expiresAt: null });
+      const body: StreamUrl = { url: chapter.externalAudioUrl, expiresAt: null };
+      return apiJson(c, body);
     }
     return apiJson(c, { error: "Chapter has no audio", code: "AUDIO_MISSING" }, 404);
   });

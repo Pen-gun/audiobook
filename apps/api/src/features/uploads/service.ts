@@ -1,4 +1,4 @@
-import { type PresignUploadBody } from "@audiobook/shared";
+import type { PresignResult, PresignUploadBody } from "@audiobook/shared";
 import { UPLOAD_RULES, buildObjectKey, presignPut } from "#src/lib/storage";
 
 export class UploadError extends Error {
@@ -11,7 +11,7 @@ export class UploadError extends Error {
 }
 
 /** Validates against UPLOAD_RULES, then returns a presigned PUT for a fresh key under the book. */
-export async function presignUpload(body: PresignUploadBody) {
+export async function presignUpload(body: PresignUploadBody): Promise<PresignResult> {
   const rule = UPLOAD_RULES[body.kind];
   if (!(rule.types as readonly string[]).includes(body.contentType)) {
     throw new UploadError("UNSUPPORTED_TYPE", `Content type ${body.contentType} is not allowed for ${body.kind}`);
