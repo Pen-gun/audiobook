@@ -156,4 +156,25 @@ describe("useRequireListener", () => {
     expect(toast.error).toHaveBeenCalledWith("Server exploded");
     expect(screen.queryByRole("dialog")).toBeNull();
   });
+
+  it("tracks returnTo when reopened after navigating", async () => {
+    server.use(http.get(`${API}/me`, () => fail(401, "Unauthorized")));
+    const { result } = setup();
+    await act(async () => {
+      await result.current("play");
+    });
+    expect(await screen.findByRole("link", { name: "Sign up free" })).toHaveAttribute(
+      "href",
+      "/sign-up?returnTo=%2Fbooks%2Fx",
+    );
+    act(() => useGate.getState().close());
+    window.history.pushState({}, "", "/browse?genre=poetry");
+    await act(async () => {
+      await result.current("play");
+    });
+    expect(await screen.findByRole("link", { name: "Sign up free" })).toHaveAttribute(
+      "href",
+      expect.stringContaining("returnTo=%2Fbrowse%3Fgenre%3Dpoetry"),
+    );
+  });
 });

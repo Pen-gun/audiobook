@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/sheet";
 import { authClient } from "@/lib/auth-client";
 import { useMediaQuery } from "@/lib/use-media-query";
-import { type GateReason, useGate } from "../hooks/use-gate";
+import { type GateReason, type GateState, useGate } from "../hooks/use-gate";
 
 const TITLES: Record<GateReason, string> = {
   play: "Sign up to start listening",
@@ -32,6 +32,7 @@ const TITLES: Record<GateReason, string> = {
 };
 const SIGNUP_BODY =
   "Earmark is free. Create an account to play books, pick up where you left off and keep a library.";
+type OpenState = Extract<GateState, { open: true }>;
 const RESEND_COOLDOWN_MS = 60_000;
 
 function ResendButton({ email }: { email: string }) {
@@ -69,50 +70,39 @@ export function SignUpGate() {
   const close = useGate((s) => s.close);
   const isDesktop = useMediaQuery("(min-width: 768px)");
 
-  const [content, setContent] = useState<{ title: string; body: string; actions: React.ReactNode }>({
-    title: "",
-    body: "",
-    actions: null,
-  });
+  // Keep the last open state so the dialog does not empty while it animates out.
+  const [cached, setCached] = useState<OpenState | null>(null);
+  if (state.open && state !== cached) setCached(state);
 
-  // Keep the last open content so the dialog does not empty while it animates out.
-  if (state.open) {
-    let next: typeof content;
-    if (state.kind === "signup") {
-      const returnTo = encodeURIComponent(state.returnTo);
-      next = {
-        title: TITLES[state.reason],
-        body: SIGNUP_BODY,
-        actions: (
-          <>
-            <Button asChild size="lg" className="w-full">
-              <Link href={`/sign-up?returnTo=${returnTo}`}>Sign up free</Link>
-            </Button>
-            <Button asChild size="lg" variant="secondary" className="w-full">
-              <Link href={`/sign-in?returnTo=${returnTo}`}>Sign in</Link>
-            </Button>
-          </>
-        ),
-      };
-    } else {
-      next = {
-        title: "Verify your email to listen",
-        body: `We sent a link to ${state.email}. Open it, then come back and press play.`,
-        actions: (
-          <>
-            <ResendButton email={state.email} />
-            <Button variant="ghost" onClick={close}>
-              Close
-            </Button>
-          </>
-        ),
-      };
-    }
-    if (next.title !== content.title || next.body !== content.body) {
-      setContent(next);
-    }
+  let title = "";
+  let body = "";
+  let actions: React.ReactNode = null;
+  if (cached?.kind === "signup") {
+    const returnTo = encodeURIComponent(cached.returnTo);
+    title = TITLES[cached.reason];
+    body = SIGNUP_BODY;
+    actions = (
+      <>
+        <Button asChild size="lg" className="w-full">
+          <Link href={`/sign-up?returnTo=${returnTo}`}>Sign up free</Link>
+        </Button>
+        <Button asChild size="lg" variant="secondary" className="w-full">
+          <Link href={`/sign-in?returnTo=${returnTo}`}>Sign in</Link>
+        </Button>
+      </>
+    );
+  } else if (cached) {
+    title = "Verify your email to listen";
+    body = `We sent a link to ${cached.email}. Open it, then come back and press play.`;
+    actions = (
+      <>
+        <ResendButton email={cached.email} />
+        <Button variant="ghost" onClick={close}>
+          Close
+        </Button>
+      </>
+    );
   }
-  const { title, body, actions } = content;
 
   const onOpenChange = (open: boolean) => {
     if (!open) close();
