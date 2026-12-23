@@ -12,6 +12,10 @@ coverage/
 *.tsbuildinfo
 .turbo/
 
+# Next.js
+.next/
+next-env.d.ts
+
 # Environment files
 .env
 .env.*

@@ -9,7 +9,7 @@ An audiobook platform: a Hono REST API (Better Auth, Prisma 7, PostgreSQL, S3-co
 | `apps/api` | Hono 4 API, Prisma schema + migrations, seed script, tests |
 | `packages/shared` | `@audiobook/shared` - zod schemas, permission keys and DTO types shared by the API and clients |
 | `packages/tsconfig` | Shared TypeScript configs |
-| `apps/web` | Web app (coming next) |
+| `apps/web` | Next.js web app (port 3001) |
 | `docker-compose.yml` | Postgres, SeaweedFS (S3) and the API container |
 
 ## Prerequisites
