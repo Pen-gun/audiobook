@@ -28,3 +28,7 @@ apps/api/.env
 
 # local git worktrees
 .worktrees/
+
+# Playwright
+test-results/
+playwright-report/
