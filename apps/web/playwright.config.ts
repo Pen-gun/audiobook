@@ -15,14 +15,25 @@ export default defineConfig({
     command: "pnpm dev",
     port: 3001,
     env: { NEXT_PUBLIC_E2E: "1" },
-    reuseExistingServer: true,
+    // A reused dev server must have been started with NEXT_PUBLIC_E2E=1, otherwise the
+    // e2e-fixtures routes 404. CI always starts its own.
+    reuseExistingServer: !process.env.CI,
     timeout: 120_000,
   },
   projects: [
+    // Signs in the fixture users once and saves their sessions to e2e/.auth (gitignored).
+    { name: "setup", testMatch: /auth\.setup\.ts/ },
     {
       name: "chromium",
+      testIgnore: /auth\.setup\.ts/,
+      dependencies: ["setup"],
       use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } },
     },
-    { name: "mobile", use: { ...devices["Pixel 7"] } },
+    {
+      name: "mobile",
+      testIgnore: /auth\.setup\.ts/,
+      dependencies: ["setup"],
+      use: { ...devices["Pixel 7"] },
+    },
   ],
 });

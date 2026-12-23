@@ -1,12 +1,17 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { API_URL } from "../lib/env";
-import { isApiReachable, signInAs } from "./helpers/auth";
-import { E2E_USERS } from "./helpers/users";
+import { authFile, isApiReachable } from "./helpers/auth";
+
+// The session comes from the `setup` project (auth.setup.ts), not a fresh sign-in per test.
+test.use({ storageState: authFile("unverified") });
 
 test("verify banner shows for unverified user and stays dismissed after reload", async ({ page }) => {
-  test.skip(!(await isApiReachable(page)), `API not reachable at ${API_URL}; start it with pnpm --filter @audiobook/api dev`);
-  await signInAs(page, E2E_USERS.unverified);
+  const reachable = await isApiReachable(page);
+  test.skip(
+    !reachable && !process.env.CI,
+    `API not reachable at ${API_URL}; start it with pnpm --filter @audiobook/api dev`,
+  );
   await page.goto("/");
   const banner = page.getByRole("region", { name: "Email verification" });
   await expect(banner.getByText("Verify your email to start listening.")).toBeVisible();
