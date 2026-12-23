@@ -65,8 +65,8 @@ function Button({
         children
       ) : loading && !isIcon ? (
         <>
-          {/* Keep the label (and any icon) in the layout so the button does not change width. */}
-          <span className="invisible contents">{children}</span>
+          {/* Keep the label (and any icon) in the layout so the button does not change width. opacity-0, not invisible: the button must keep its accessible name. */}
+          <span className="inline-flex items-center justify-center gap-2 opacity-0">{children}</span>
           <Loader2
             aria-hidden
             data-slot="spinner"
