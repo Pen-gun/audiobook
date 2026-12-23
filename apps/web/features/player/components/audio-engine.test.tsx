@@ -361,6 +361,18 @@ describe("AudioEngine", () => {
     expect(useGate.getState().state.open).toBe(false);
   });
 
+  it("play pressed after the fetch but before metadata starts playback on metadata", async () => {
+    stream();
+    renderEngine();
+    act(() => s().load(book, {}));
+    await waitFor(() => expect(audioEl().src).toContain("c1"));
+    act(() => s().play());
+    expect(play).not.toHaveBeenCalled();
+    metadata();
+    expect(play).toHaveBeenCalled();
+    await waitFor(() => expect(s().status).toBe("playing"));
+  });
+
   it("the verify dialog does not open after close() during the me fetch", async () => {
     server.use(
       http.get(`${API}/chapters/:id/stream`, () => fail(403, "verify", "EMAIL_NOT_VERIFIED")),

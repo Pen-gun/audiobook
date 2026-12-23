@@ -204,14 +204,11 @@ export function AudioEngine() {
         const restore = pendingSeek;
         pendingSeek = null;
         retried = false;
-        if (restore > 0) {
-          audio.currentTime = restore;
-          const now = store.getState();
-          if (now.status === "playing" || (now.status === "loading" && now.autoplay)) startPlayback();
-        }
+        if (restore > 0) audio.currentTime = restore;
       }
       const now = store.getState();
-      if (now.status === "loading" && !now.autoplay) now.setStatus("paused");
+      if (now.status === "playing" || (now.status === "loading" && now.autoplay)) startPlayback();
+      else if (now.status === "loading") now.setStatus("paused");
     };
 
     const onTimeUpdate = () => {

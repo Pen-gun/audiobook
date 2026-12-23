@@ -161,7 +161,7 @@ After saves triggered by pause, chapter change or close, invalidate `qk.progress
 **Chapter end**
 - Auto-advance to the next chapter at 0:00.
 - After the last chapter: `status = "ended"`, and save progress at `duration`. The API marks completion within its window.
-- With `sleep.kind === "chapterEnd"`, pause at the chapter end instead of advancing, and reset sleep to `off`.
+- With `sleep.kind === "chapterEnd"` (not on the last chapter), advance to the next chapter at 0:00, load it paused (no autoplay), and reset sleep to `off`. Resuming then plays the next chapter. On the last chapter the book ends as above and sleep resets to `off`.
 
 **Sleep timer**
 - `timer` pauses at `endsAt`. A 1s interval updates the shown remaining time.
