@@ -1,4 +1,8 @@
-// Stub: S6 replaces this with the player bar. Keep the name and no-props signature.
+"use client";
+
+import { AudioEngine } from "./audio-engine";
+
+// S6 builds the player bar here. Keep the name and no-props signature.
 export function PlayerHost() {
-  return null;
+  return <AudioEngine />;
 }

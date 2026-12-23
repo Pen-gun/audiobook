@@ -1,0 +1,239 @@
+"use client";
+
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
+import { toast } from "sonner";
+import { meQueryFn } from "@/features/access-control/api/use-me";
+import { useGate } from "@/features/auth/hooks/use-gate";
+import { ApiError } from "@/lib/api-error";
+import type { Me } from "@/lib/api-types";
+import { qk } from "@/lib/query-keys";
+import { fetchStreamUrl } from "../api/use-stream-url";
+import { EXPIRY_MARGIN_MS } from "../constants";
+import { currentChapter, usePlayer } from "../store";
+
+const MEDIA_ERR_NETWORK = 2;
+const MEDIA_ERR_SRC_NOT_SUPPORTED = 4;
+/** Store position and element time further apart than this means the user sought. */
+const SEEK_EPSILON_SEC = 0.75;
+
+const PLAY_FAILED = "We couldn't play this chapter. Try again.";
+const STREAM_MESSAGES: Record<string, string> = {
+  PREMIUM_REQUIRED: "This book isn't available to stream yet.",
+  BOOK_UNAVAILABLE: "This book is no longer available.",
+  AUDIO_MISSING: "This chapter has no audio yet.",
+  CHAPTER_NOT_FOUND: "This chapter has no audio yet.",
+};
+
+type Loaded = { chapterId: string; expiresAt: number | null };
+type PlayerSnapshot = ReturnType<typeof usePlayer.getState>;
+
+/** Owns the only `<audio>` element and keeps it in sync with `usePlayer`. */
+export function AudioEngine() {
+  const queryClient = useQueryClient();
+  const audioRef = useRef<HTMLAudioElement>(null);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    const store = usePlayer;
+
+    /** Bumped on every load and on teardown, so stale async results can be dropped. */
+    let requestId = 0;
+    let loaded: Loaded | null = null;
+    /** Seconds to restore once metadata is available; null when nothing is pending. */
+    let pendingSeek: number | null = null;
+    /** True once the one automatic refresh for the current error has been used. */
+    let retried = false;
+
+    const applyPrefs = () => {
+      const { rate, volume, muted } = store.getState();
+      audio.defaultPlaybackRate = rate;
+      audio.playbackRate = rate;
+      audio.volume = volume;
+      audio.muted = muted;
+    };
+
+    const fail = (message: string | null) => {
+      if (message) toast.error(message);
+      store.setState({ status: "error", autoplay: false });
+    };
+
+    const clearSource = () => {
+      requestId++;
+      loaded = null;
+      pendingSeek = null;
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
+    };
+
+    const startPlayback = () => {
+      const id = requestId;
+      void Promise.resolve(audio.play()).then(
+        () => {
+          if (id === requestId && store.getState().status === "loading") store.getState().setStatus("playing");
+        },
+        (err: unknown) => {
+          if (id !== requestId) return;
+          const name = err instanceof DOMException ? err.name : "";
+          if (name === "AbortError") return;
+          if (name === "NotAllowedError") {
+            // Autoplay blocked by the browser: wait for a user gesture.
+            store.setState({ status: "paused", autoplay: false });
+            return;
+          }
+          fail(PLAY_FAILED);
+        },
+      );
+    };
+
+    const handleStreamError = async (error: unknown) => {
+      const code = error instanceof ApiError ? error.code : undefined;
+      if (code === "UNAUTHENTICATED") {
+        fail(null);
+        useGate.getState().openSignup("play", window.location.pathname + window.location.search);
+        return;
+      }
+      if (code === "EMAIL_NOT_VERIFIED") {
+        fail(null);
+        let me = queryClient.getQueryData<Me | null>(qk.me);
+        if (!me) {
+          try {
+            me = await queryClient.fetchQuery<Me | null>({ queryKey: qk.me, queryFn: meQueryFn });
+          } catch {
+            me = null;
+          }
+        }
+        useGate.getState().openVerify(me?.user.email ?? "");
+        return;
+      }
+      fail((code && STREAM_MESSAGES[code]) ?? PLAY_FAILED);
+    };
+
+    /** Fetches a stream URL for the current chapter and points the element at it. */
+    const loadChapter = async (restoreSec: number) => {
+      const chapter = currentChapter(store.getState());
+      if (!chapter) return;
+      const id = ++requestId;
+      loaded = null;
+      pendingSeek = restoreSec;
+      try {
+        const stream = await fetchStreamUrl(chapter.id);
+        if (id !== requestId) return;
+        loaded = {
+          chapterId: chapter.id,
+          expiresAt: stream.expiresAt ? Date.parse(stream.expiresAt) : null,
+        };
+        audio.src = stream.url;
+        audio.load();
+        applyPrefs();
+        const s = store.getState();
+        const wantsPlay = s.status === "playing" || (s.status === "loading" && s.autoplay);
+        // With a position to restore, playback starts after metadata so it never plays from 0.
+        if (wantsPlay && restoreSec <= 0) startPlayback();
+      } catch (error) {
+        if (id !== requestId) return;
+        pendingSeek = null;
+        await handleStreamError(error);
+      }
+    };
+
+    const isNearExpiry = () =>
+      loaded !== null && loaded.expiresAt !== null && loaded.expiresAt - Date.now() <= EXPIRY_MARGIN_MS;
+
+    // Chapter or book changes, and restarts from ended/error, all enter "loading".
+    const onStoreChange = (state: PlayerSnapshot, prev: PlayerSnapshot) => {
+      if (state.rate !== prev.rate || state.volume !== prev.volume || state.muted !== prev.muted) applyPrefs();
+      if (!state.book) {
+        if (prev.book) clearSource();
+        return;
+      }
+      const chapterChanged = state.book !== prev.book || state.chapterIndex !== prev.chapterIndex;
+      const reentered = state.status === "loading" && prev.status !== "loading";
+      if (state.status === "loading" && (chapterChanged || reentered)) {
+        retried = false;
+        void loadChapter(state.position);
+        return;
+      }
+
+      if (state.position !== prev.position && loaded) {
+        if (pendingSeek !== null) pendingSeek = state.position;
+        else if (Math.abs(state.position - audio.currentTime) > SEEK_EPSILON_SEC) {
+          if (isNearExpiry()) void loadChapter(state.position);
+          else audio.currentTime = state.position;
+        }
+      }
+
+      if (state.status !== prev.status) {
+        if (state.status === "playing") {
+          if (loaded) {
+            if (isNearExpiry()) void loadChapter(audio.currentTime || state.position);
+            else startPlayback();
+          }
+        } else if (state.status === "paused" || state.status === "ended" || state.status === "error") {
+          audio.pause();
+        }
+      }
+    };
+
+    const onLoadedMetadata = () => {
+      const s = store.getState();
+      if (Number.isFinite(audio.duration)) s.setDuration(audio.duration);
+      applyPrefs();
+      if (pendingSeek !== null) {
+        const restore = pendingSeek;
+        pendingSeek = null;
+        retried = false;
+        if (restore > 0) {
+          audio.currentTime = restore;
+          const now = store.getState();
+          if (now.status === "playing" || (now.status === "loading" && now.autoplay)) startPlayback();
+        }
+      }
+      const now = store.getState();
+      if (now.status === "loading" && !now.autoplay) now.setStatus("paused");
+    };
+
+    const onTimeUpdate = () => {
+      if (pendingSeek !== null) return;
+      store.getState().setPosition(audio.currentTime);
+    };
+
+    const onError = () => {
+      if (!audio.getAttribute("src")) return;
+      const code = audio.error?.code ?? MEDIA_ERR_NETWORK;
+      const retryable = code === MEDIA_ERR_NETWORK || code === MEDIA_ERR_SRC_NOT_SUPPORTED;
+      if (retryable && !retried) {
+        retried = true;
+        void loadChapter(pendingSeek ?? (audio.currentTime || store.getState().position));
+        return;
+      }
+      fail(PLAY_FAILED);
+    };
+
+    const onEnded = () => store.getState().onChapterEnded();
+
+    audio.addEventListener("loadedmetadata", onLoadedMetadata);
+    audio.addEventListener("timeupdate", onTimeUpdate);
+    audio.addEventListener("error", onError);
+    audio.addEventListener("ended", onEnded);
+    const unsubscribe = store.subscribe(onStoreChange);
+
+    applyPrefs();
+    const initial = store.getState();
+    if (initial.book && initial.status === "loading") void loadChapter(initial.position);
+
+    return () => {
+      unsubscribe();
+      audio.removeEventListener("loadedmetadata", onLoadedMetadata);
+      audio.removeEventListener("timeupdate", onTimeUpdate);
+      audio.removeEventListener("error", onError);
+      audio.removeEventListener("ended", onEnded);
+      requestId++;
+      audio.pause();
+    };
+  }, [queryClient]);
+
+  return <audio ref={audioRef} preload="metadata" />;
+}

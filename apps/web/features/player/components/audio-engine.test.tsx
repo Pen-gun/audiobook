@@ -1,0 +1,282 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, render, waitFor } from "@testing-library/react";
+import { delay, http } from "msw";
+import { toast } from "sonner";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { BookDetail } from "@/lib/api-types";
+import { useGate } from "@/features/auth/hooks/use-gate";
+import { qk } from "@/lib/query-keys";
+import { API, fail, ok } from "@/test/msw/envelope";
+import { server } from "@/test/msw/server";
+import { initialState, usePlayer } from "../store";
+import { AudioEngine } from "./audio-engine";
+
+vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
+
+const play = vi.fn(() => Promise.resolve());
+const pause = vi.fn();
+const load = vi.fn();
+vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(play);
+vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(pause);
+vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(load);
+
+const book = {
+  id: "b1",
+  slug: "b1",
+  title: "Book",
+  chapters: [1, 2, 3].map((n) => ({ id: `c${n}`, title: `Ch ${n}`, order: n, durationSec: 100 })),
+} as unknown as BookDetail;
+
+const s = () => usePlayer.getState();
+const audioEl = () => document.querySelector("audio") as HTMLAudioElement;
+
+/** Counts requests per chapter and answers with `https://cdn/<id>.mp3`. */
+function stream(opts: { expiresAt?: string | null; delays?: Record<string, number> } = {}) {
+  const calls: string[] = [];
+  let n = 0;
+  server.use(
+    http.get(`${API}/chapters/:id/stream`, async ({ params }) => {
+      const id = String(params.id);
+      calls.push(id);
+      n++;
+      const wait = opts.delays?.[id];
+      if (wait) await delay(wait);
+      return ok({ url: `https://cdn/${id}-${n}.mp3`, expiresAt: opts.expiresAt ?? null });
+    }),
+  );
+  return calls;
+}
+
+function renderEngine() {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={qc}>
+      <AudioEngine />
+    </QueryClientProvider>,
+  );
+  return qc;
+}
+
+const metadata = () => act(() => void audioEl().dispatchEvent(new Event("loadedmetadata")));
+const mediaError = (code: number) => {
+  Object.defineProperty(audioEl(), "error", { configurable: true, value: { code } });
+  act(() => void audioEl().dispatchEvent(new Event("error")));
+};
+
+beforeEach(() => {
+  usePlayer.setState(initialState);
+  useGate.setState({ state: { open: false } });
+  play.mockClear();
+  pause.mockClear();
+  vi.mocked(toast.error).mockClear();
+});
+
+describe("AudioEngine", () => {
+  it("sets src from stream url and plays", async () => {
+    const calls = stream();
+    renderEngine();
+    act(() => {
+      s().load(book, {});
+      s().play();
+    });
+    await waitFor(() => expect(audioEl().src).toBe("https://cdn/c1-1.mp3"));
+    expect(calls).toEqual(["c1"]);
+    expect(play).toHaveBeenCalled();
+    await waitFor(() => expect(s().status).toBe("playing"));
+  });
+
+  it("settles on paused when loaded without autoplay", async () => {
+    stream();
+    renderEngine();
+    act(() => s().load(book, {}));
+    await waitFor(() => expect(audioEl().src).toContain("c1"));
+    metadata();
+    expect(s().status).toBe("paused");
+    expect(play).not.toHaveBeenCalled();
+  });
+
+  it("refreshes url near expiry and restores time", async () => {
+    const calls = stream({ expiresAt: new Date(Date.now() + 30_000).toISOString() });
+    renderEngine();
+    act(() => s().load(book, { positionSec: 100 }));
+    await waitFor(() => expect(audioEl().src).toBe("https://cdn/c1-1.mp3"));
+    metadata();
+    expect(audioEl().currentTime).toBe(100);
+    expect(s().status).toBe("paused");
+
+    act(() => s().play());
+    await waitFor(() => expect(audioEl().src).toBe("https://cdn/c1-2.mp3"));
+    expect(calls).toHaveLength(2);
+    metadata();
+    expect(audioEl().currentTime).toBe(100);
+    expect(play).toHaveBeenCalled();
+  });
+
+  it("does not refetch when the url is far from expiry", async () => {
+    const calls = stream({ expiresAt: new Date(Date.now() + 10 * 60_000).toISOString() });
+    renderEngine();
+    act(() => s().load(book, {}));
+    await waitFor(() => expect(audioEl().src).toContain("c1"));
+    metadata();
+    act(() => s().play());
+    expect(calls).toHaveLength(1);
+    expect(play).toHaveBeenCalled();
+  });
+
+  it("one retry on media error", async () => {
+    const calls = stream();
+    renderEngine();
+    act(() => {
+      s().load(book, {});
+      s().play();
+    });
+    await waitFor(() => expect(audioEl().src).toBe("https://cdn/c1-1.mp3"));
+    mediaError(2);
+    await waitFor(() => expect(audioEl().src).toBe("https://cdn/c1-2.mp3"));
+    mediaError(2);
+    expect(calls).toHaveLength(2);
+    expect(s().status).toBe("error");
+    expect(toast.error).toHaveBeenCalledWith("We couldn't play this chapter. Try again.");
+  });
+
+  it("ignores stale stream responses", async () => {
+    stream({ delays: { c2: 150 } });
+    renderEngine();
+    act(() => {
+      s().load(book, {});
+      s().play();
+    });
+    await waitFor(() => expect(audioEl().src).toContain("c1"));
+    act(() => s().nextChapter());
+    act(() => s().nextChapter());
+    expect(s().chapterIndex).toBe(2);
+    await waitFor(() => expect(audioEl().src).toContain("c3"));
+    await new Promise((r) => setTimeout(r, 250));
+    expect(audioEl().src).toContain("c3");
+  });
+
+  it.each([
+    ["PREMIUM_REQUIRED", 403, "This book isn't available to stream yet."],
+    ["BOOK_UNAVAILABLE", 404, "This book is no longer available."],
+    ["AUDIO_MISSING", 404, "This chapter has no audio yet."],
+    ["CHAPTER_NOT_FOUND", 404, "This chapter has no audio yet."],
+  ])("maps %s to toast", async (code, status, copy) => {
+    server.use(http.get(`${API}/chapters/:id/stream`, () => fail(status, "nope", code)));
+    renderEngine();
+    act(() => {
+      s().load(book, {});
+      s().play();
+    });
+    await waitFor(() => expect(s().status).toBe("error"));
+    expect(toast.error).toHaveBeenCalledWith(copy);
+  });
+
+  it("EMAIL_NOT_VERIFIED opens verify dialog", async () => {
+    server.use(http.get(`${API}/chapters/:id/stream`, () => fail(403, "verify", "EMAIL_NOT_VERIFIED")));
+    const qc = renderEngine();
+    qc.setQueryData(qk.me, { user: { id: "u1", email: "ann@example.com", emailVerified: false } });
+    act(() => {
+      s().load(book, {});
+      s().play();
+    });
+    await waitFor(() => expect(useGate.getState().state).toEqual({ open: true, kind: "verify", email: "ann@example.com" }));
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(s().status).toBe("error");
+  });
+
+  it("UNAUTHENTICATED opens the sign-up gate for play", async () => {
+    server.use(http.get(`${API}/chapters/:id/stream`, () => fail(401, "no", "UNAUTHENTICATED")));
+    window.history.pushState({}, "", "/books/x?a=1");
+    renderEngine();
+    act(() => {
+      s().load(book, {});
+      s().play();
+    });
+    await waitFor(() =>
+      expect(useGate.getState().state).toEqual({ open: true, kind: "signup", reason: "play", returnTo: "/books/x?a=1" }),
+    );
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("ended event advances chapter", async () => {
+    stream();
+    renderEngine();
+    act(() => {
+      s().load(book, {});
+      s().play();
+    });
+    await waitFor(() => expect(audioEl().src).toContain("c1"));
+    act(() => void audioEl().dispatchEvent(new Event("ended")));
+    expect(s().chapterIndex).toBe(1);
+    await waitFor(() => expect(audioEl().src).toContain("c2"));
+    expect(s().autoplay).toBe(true);
+  });
+
+  it("writes position on timeupdate and duration on loadedmetadata", async () => {
+    stream();
+    renderEngine();
+    act(() => s().load(book, {}));
+    await waitFor(() => expect(audioEl().src).toContain("c1"));
+    Object.defineProperty(audioEl(), "duration", { configurable: true, value: 321 });
+    metadata();
+    expect(s().duration).toBe(321);
+    Object.defineProperty(audioEl(), "duration", { configurable: true, value: Number.NaN });
+    metadata();
+    expect(s().duration).toBe(321);
+    audioEl().currentTime = 12;
+    act(() => void audioEl().dispatchEvent(new Event("timeupdate")));
+    expect(s().position).toBe(12);
+  });
+
+  it("applies rate, volume and muted to the element", () => {
+    renderEngine();
+    act(() => {
+      s().setRate(1.5);
+      s().setVolume(0.3);
+      s().toggleMute();
+    });
+    expect(audioEl().playbackRate).toBe(1.5);
+    expect(audioEl().volume).toBe(0.3);
+    expect(audioEl().muted).toBe(true);
+  });
+
+  it("autoplay blocked sets paused, not error", async () => {
+    stream();
+    play.mockImplementationOnce(() => Promise.reject(new DOMException("blocked", "NotAllowedError")));
+    renderEngine();
+    act(() => {
+      s().load(book, {});
+      s().play();
+    });
+    await waitFor(() => expect(s().status).toBe("paused"));
+    expect(s().autoplay).toBe(false);
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("play after error retries the fetch", async () => {
+    let attempt = 0;
+    server.use(
+      http.get(`${API}/chapters/:id/stream`, () =>
+        ++attempt === 1 ? fail(404, "x", "AUDIO_MISSING") : ok({ url: "https://cdn/ok.mp3", expiresAt: null }),
+      ),
+    );
+    renderEngine();
+    act(() => {
+      s().load(book, {});
+      s().play();
+    });
+    await waitFor(() => expect(s().status).toBe("error"));
+    act(() => s().play());
+    await waitFor(() => expect(audioEl().src).toBe("https://cdn/ok.mp3"));
+    expect(attempt).toBe(2);
+  });
+
+  it("close clears the source", async () => {
+    stream();
+    renderEngine();
+    act(() => s().load(book, {}));
+    await waitFor(() => expect(audioEl().src).toContain("c1"));
+    act(() => s().close());
+    expect(audioEl().getAttribute("src")).toBeNull();
+  });
+});
