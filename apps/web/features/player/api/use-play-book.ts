@@ -52,7 +52,11 @@ export function usePlayBook(): {
               ? target
               : await queryClient.fetchQuery<BookDetail>({
                   queryKey: qk.books.detail(target.slug),
-                  queryFn: () => unwrap<BookDetail>(client.api.books[":slug"].$get({ param: { slug: target.slug } })),
+                  // The API wraps the book: `data` is `{ book }`.
+                  queryFn: () =>
+                    unwrap<{ book: BookDetail }>(client.api.books[":slug"].$get({ param: { slug: target.slug } })).then(
+                      (res) => res.book,
+                    ),
                   staleTime: 0,
                 });
 

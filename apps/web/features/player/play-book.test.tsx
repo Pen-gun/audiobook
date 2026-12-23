@@ -155,7 +155,7 @@ describe("usePlayBook", () => {
       http.get(`${API}/books/:slug`, async () => {
         fetches += 1;
         await new Promise((r) => setTimeout(r, 30));
-        return ok(b1);
+        return ok({ book: b1 });
       }),
     );
     const { result } = setup();
@@ -195,7 +195,7 @@ describe("usePlayBook", () => {
     server.use(
       http.get(`${API}/books/:slug`, ({ params }) => {
         hit = String(params.slug);
-        return ok(b1);
+        return ok({ book: b1 });
       }),
     );
     const { result } = setup();
@@ -217,7 +217,7 @@ describe("usePlayBook", () => {
     server.use(
       http.get(`${API}/books/:slug`, async () => {
         await new Promise((r) => setTimeout(r, 30));
-        return ok(b1);
+        return ok({ book: b1 });
       }),
     );
     const { result } = setup();
