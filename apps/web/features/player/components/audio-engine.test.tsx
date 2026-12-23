@@ -107,6 +107,9 @@ describe("AudioEngine", () => {
     act(() => s().play());
     await waitFor(() => expect(audioEl().src).toBe("https://cdn/c1-2.mp3"));
     expect(calls).toHaveLength(2);
+    // A fresh element starts at 0; the restore must happen on metadata, and play only after it.
+    audioEl().currentTime = 0;
+    expect(play).not.toHaveBeenCalled();
     metadata();
     expect(audioEl().currentTime).toBe(100);
     expect(play).toHaveBeenCalled();
@@ -278,5 +281,103 @@ describe("AudioEngine", () => {
     await waitFor(() => expect(audioEl().src).toContain("c1"));
     act(() => s().close());
     expect(audioEl().getAttribute("src")).toBeNull();
+  });
+
+  it("ended during the next chapter's fetch does not advance again", async () => {
+    stream({ delays: { c2: 150 } });
+    renderEngine();
+    act(() => {
+      s().load(book, {});
+      s().play();
+    });
+    await waitFor(() => expect(audioEl().src).toContain("c1"));
+    act(() => s().nextChapter());
+    act(() => void audioEl().dispatchEvent(new Event("ended")));
+    expect(s().chapterIndex).toBe(1);
+    await waitFor(() => expect(audioEl().src).toContain("c2"));
+  });
+
+  it("pauses and detaches the old src on a chapter change before the fetch resolves", async () => {
+    stream({ delays: { c2: 150 } });
+    renderEngine();
+    act(() => {
+      s().load(book, {});
+      s().play();
+    });
+    await waitFor(() => expect(audioEl().src).toContain("c1"));
+    pause.mockClear();
+    act(() => s().nextChapter());
+    expect(pause).toHaveBeenCalled();
+    expect(audioEl().getAttribute("src")).toBeNull();
+    await waitFor(() => expect(audioEl().src).toContain("c2"));
+  });
+
+  it("an old-src error during loading does not consume the new chapter's retry", async () => {
+    const calls = stream({ delays: { c2: 100 } });
+    renderEngine();
+    act(() => {
+      s().load(book, {});
+      s().play();
+    });
+    await waitFor(() => expect(audioEl().src).toContain("c1"));
+    act(() => s().nextChapter());
+    mediaError(2);
+    await waitFor(() => expect(audioEl().src).toContain("c2"));
+    expect(calls).toEqual(["c1", "c2"]);
+    mediaError(2);
+    await waitFor(() => expect(calls).toEqual(["c1", "c2", "c2"]));
+    expect(s().status).not.toBe("error");
+  });
+
+  it("a pause pressed while play() is resolving is honoured", async () => {
+    stream();
+    let resolvePlay: () => void = () => {};
+    play.mockImplementationOnce(() => new Promise<void>((r) => (resolvePlay = r)));
+    renderEngine();
+    act(() => {
+      s().load(book, {});
+      s().play();
+    });
+    await waitFor(() => expect(play).toHaveBeenCalled());
+    pause.mockClear();
+    act(() => s().pause());
+    await act(async () => resolvePlay());
+    expect(s().status).toBe("paused");
+    expect(pause).toHaveBeenCalled();
+  });
+
+  it("EMAIL_NOT_VERIFIED without a known email fails with the generic message", async () => {
+    server.use(
+      http.get(`${API}/chapters/:id/stream`, () => fail(403, "verify", "EMAIL_NOT_VERIFIED")),
+      http.get(`${API}/me`, () => fail(401, "no", "UNAUTHENTICATED")),
+    );
+    renderEngine();
+    act(() => {
+      s().load(book, {});
+      s().play();
+    });
+    await waitFor(() => expect(s().status).toBe("error"));
+    expect(toast.error).toHaveBeenCalledWith("We couldn't play this chapter. Try again.");
+    expect(useGate.getState().state.open).toBe(false);
+  });
+
+  it("the verify dialog does not open after close() during the me fetch", async () => {
+    server.use(
+      http.get(`${API}/chapters/:id/stream`, () => fail(403, "verify", "EMAIL_NOT_VERIFIED")),
+      http.get(`${API}/me`, async () => {
+        await delay(100);
+        return ok({ user: { id: "u1", email: "ann@example.com", emailVerified: false } });
+      }),
+    );
+    renderEngine();
+    act(() => {
+      s().load(book, {});
+      s().play();
+    });
+    await new Promise((r) => setTimeout(r, 40));
+    act(() => s().close());
+    await new Promise((r) => setTimeout(r, 200));
+    expect(useGate.getState().state.open).toBe(false);
+    expect(s().status).toBe("idle");
   });
 });

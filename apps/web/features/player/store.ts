@@ -181,7 +181,15 @@ export const usePlayer = create<PlayerState & PlayerActions>()((set, get) => ({
       return;
     }
     if (sleep.kind === "chapterEnd") {
-      set({ status: "paused", autoplay: false, sleep: { kind: "off" } });
+      // Pause at the boundary: the next chapter loads ready at 0:00, so resuming continues the book.
+      set({
+        chapterIndex: chapterIndex + 1,
+        position: 0,
+        duration: 0,
+        status: "loading",
+        autoplay: false,
+        sleep: { kind: "off" },
+      });
       return;
     }
     // The chapter ended on its own, so playback continues into the next one.

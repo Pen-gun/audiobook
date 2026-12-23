@@ -102,8 +102,11 @@ describe("player store", () => {
     s().setSleep("chapterEnd");
     expect(s().sleep).toEqual({ kind: "chapterEnd" });
     s().onChapterEnded();
-    expect(s().chapterIndex).toBe(0);
-    expect(s().status).toBe("paused");
+    // Resuming later continues with the next chapter at 0:00; the engine settles on "paused".
+    expect(s().chapterIndex).toBe(1);
+    expect(s().position).toBe(0);
+    expect(s().status).toBe("loading");
+    expect(s().autoplay).toBe(false);
     expect(s().sleep).toEqual({ kind: "off" });
   });
 

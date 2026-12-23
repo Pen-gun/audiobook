@@ -123,6 +123,7 @@ Chapters                                   ×
 | `muted` | boolean |
 | `sleep` | `{ kind: "off" } \| { kind: "timer"; endsAt: number } \| { kind: "chapterEnd" }` |
 | `expanded` | boolean |
+| `autoplay` | boolean. Intent to start playback once the stream is ready; set by `play()` while `loading`, cleared by `pause()` and `load()`. |
 
 **Starting playback.** `usePlayBook().playBook(target, opts?)`:
 1. `target` is a `BookDetail`, or `{ slug }` to fetch `GET /api/books/:slug` first.

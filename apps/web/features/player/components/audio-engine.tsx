@@ -72,7 +72,16 @@ export function AudioEngine() {
       const id = requestId;
       void Promise.resolve(audio.play()).then(
         () => {
-          if (id === requestId && store.getState().status === "loading") store.getState().setStatus("playing");
+          if (id !== requestId) return;
+          const s = store.getState();
+          if (s.status !== "loading") return;
+          if (s.autoplay) {
+            s.setStatus("playing");
+          } else {
+            // The listener paused while play() was resolving.
+            audio.pause();
+            s.setStatus("paused");
+          }
         },
         (err: unknown) => {
           if (id !== requestId) return;
@@ -88,7 +97,7 @@ export function AudioEngine() {
       );
     };
 
-    const handleStreamError = async (error: unknown) => {
+    const handleStreamError = async (error: unknown, id: number) => {
       const code = error instanceof ApiError ? error.code : undefined;
       if (code === "UNAUTHENTICATED") {
         fail(null);
@@ -96,7 +105,6 @@ export function AudioEngine() {
         return;
       }
       if (code === "EMAIL_NOT_VERIFIED") {
-        fail(null);
         let me = queryClient.getQueryData<Me | null>(qk.me);
         if (!me) {
           try {
@@ -104,8 +112,15 @@ export function AudioEngine() {
           } catch {
             me = null;
           }
+          // The player was closed or moved to another chapter while `me` was loading.
+          if (id !== requestId) return;
         }
-        useGate.getState().openVerify(me?.user.email ?? "");
+        if (!me) {
+          fail(PLAY_FAILED);
+          return;
+        }
+        fail(null);
+        useGate.getState().openVerify(me.user.email);
         return;
       }
       fail((code && STREAM_MESSAGES[code]) ?? PLAY_FAILED);
@@ -118,6 +133,10 @@ export function AudioEngine() {
       const id = ++requestId;
       loaded = null;
       pendingSeek = restoreSec;
+      // Silence and detach the old source so it can't keep playing or fire events during the fetch.
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
       try {
         const stream = await fetchStreamUrl(chapter.id);
         if (id !== requestId) return;
@@ -135,7 +154,7 @@ export function AudioEngine() {
       } catch (error) {
         if (id !== requestId) return;
         pendingSeek = null;
-        await handleStreamError(error);
+        await handleStreamError(error, id);
       }
     };
 
@@ -201,7 +220,7 @@ export function AudioEngine() {
     };
 
     const onError = () => {
-      if (!audio.getAttribute("src")) return;
+      if (!loaded || !audio.getAttribute("src")) return;
       const code = audio.error?.code ?? MEDIA_ERR_NETWORK;
       const retryable = code === MEDIA_ERR_NETWORK || code === MEDIA_ERR_SRC_NOT_SUPPORTED;
       if (retryable && !retried) {
@@ -212,7 +231,10 @@ export function AudioEngine() {
       fail(PLAY_FAILED);
     };
 
-    const onEnded = () => store.getState().onChapterEnded();
+    const onEnded = () => {
+      if (!loaded) return;
+      store.getState().onChapterEnded();
+    };
 
     audio.addEventListener("loadedmetadata", onLoadedMetadata);
     audio.addEventListener("timeupdate", onTimeUpdate);
