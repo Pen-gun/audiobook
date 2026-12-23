@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { Check } from "lucide-react";
 import { toast } from "sonner";
 
 import { BookRow } from "@/components/book/book-row";
@@ -9,6 +8,7 @@ import { BookTile, BookTileSkeleton } from "@/components/book/book-tile";
 import { PlayButton } from "@/components/book/play-button";
 import { SectionError } from "@/components/states/section-error";
 import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/chip";
 import {
   Dialog,
   DialogContent,
@@ -28,7 +28,6 @@ import {
 } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { cn } from "@/lib/utils";
 
 import { sampleBooks, sampleProgress } from "./sample-books";
 
@@ -53,29 +52,13 @@ export function PlayButtons() {
 const genres = ["Fiction", "History", "Poetry"];
 
 export function Chips() {
-  const [selected, setSelected] = useState<string[]>(["History"]);
   return (
     <div className="flex flex-wrap gap-2">
-      {genres.map((genre) => {
-        const on = selected.includes(genre);
-        return (
-          <button
-            key={genre}
-            type="button"
-            aria-pressed={on}
-            onClick={() => setSelected((s) => (on ? s.filter((g) => g !== genre) : [...s, genre]))}
-            className={cn(
-              "text-small inline-flex h-8 items-center gap-1.5 rounded-full border px-3 transition-colors duration-fast ease-standard pointer-coarse:min-h-11",
-              on
-                ? "border-transparent bg-accent text-accent-foreground"
-                : "border-border text-foreground hover:bg-muted",
-            )}
-          >
-            {on ? <Check className="size-4" aria-hidden /> : null}
-            {genre}
-          </button>
-        );
-      })}
+      {genres.map((genre) => (
+        <Chip key={genre} defaultPressed={genre === "History"}>
+          {genre}
+        </Chip>
+      ))}
     </div>
   );
 }

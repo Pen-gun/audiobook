@@ -74,6 +74,7 @@ Every colour is a CSS variable in `apps/web/app/globals.css`. Components use onl
 | primary-foreground / primary (button) | 6.0 | 8.2 | 4.5 |
 | accent-foreground / accent (chip) | 6.9 | n/a | 4.5 |
 | destructive / background | 6.2 | 7.7 | 4.5 |
+| destructive-button text / destructive fill (white in light, primary-foreground in dark) | 6.6 | 7.0 | 4.5 |
 | warning / background | 5.6 | 9.4 | 4.5 |
 | input (UI line) / background | 3.3 | 3.3 | 3.0 |
 
@@ -170,7 +171,7 @@ These map to shadcn/ui components (`apps/web/components/ui`), restyled with the 
 | `secondary` | 1px `--input` border, transparent fill, `--foreground` text | Alternatives ("Add to library", "Cancel") |
 | `ghost` | No border; on hover `--muted` fill | Toolbars, row actions, nav |
 | `link` | `--primary` text, underline on hover | Inline actions ("Show all") |
-| `destructive` | `--destructive` fill, white text | Confirming a delete inside a dialog only |
+| `destructive` | `--destructive` fill; white text in light mode, `--primary-foreground` text in dark mode | Confirming a delete inside a dialog only |
 
 Sizes: `sm` 32px tall, 12px x-padding, 14px text. `md` 40px, 16px, 16px. `lg` 48px, 24px, 16px. Icon-only buttons are square with the same heights. On touch (`pointer: coarse`) the hit area is at least 44×44px, extended with padding if needed.
 

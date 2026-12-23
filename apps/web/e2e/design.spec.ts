@@ -27,21 +27,44 @@ for (const width of widths) {
           fullPage: true,
         });
 
-        {
-          for (let i = 0; i < 10; i++) {
-            await page.keyboard.press("Tab");
-            const ring = await page.evaluate(() => {
-              const el = document.activeElement;
-              if (!el || el === document.body) return null;
+        for (let i = 0; i < 10; i++) {
+          await page.keyboard.press("Tab");
+          const probe = await page.evaluate(() => {
+            const el = document.activeElement as HTMLElement | null;
+            if (!el || el === document.body) return null;
+            const read = () => {
               const cs = getComputedStyle(el);
               return {
-                outline: cs.outlineStyle !== "none" && parseFloat(cs.outlineWidth) > 0,
-                shadow: cs.boxShadow !== "none",
+                outline: `${cs.outlineStyle} ${cs.outlineWidth} ${cs.outlineColor}`,
+                outlineColor: cs.outlineColor,
+                boxShadow: cs.boxShadow,
               };
-            });
-            expect(ring, `tab stop ${i + 1}`).not.toBeNull();
-            expect(ring!.outline || ring!.shadow, `tab stop ${i + 1}`).toBe(true);
-          }
+            };
+            const ringRaw = getComputedStyle(document.documentElement).getPropertyValue("--ring").trim();
+            const swatch = document.createElement("span");
+            swatch.style.color = ringRaw;
+            document.body.appendChild(swatch);
+            const ring = getComputedStyle(swatch).color;
+            swatch.remove();
+            const name = el.getAttribute("aria-label") || el.textContent?.trim() || "";
+            const identity = `${el.getAttribute("role") ?? el.tagName.toLowerCase()} "${name}"`;
+            const focused = read();
+            el.blur();
+            const blurred = read();
+            el.focus();
+            return { identity, ring, focused, blurred };
+          });
+          expect(probe, `tab stop ${i + 1}`).not.toBeNull();
+          const { identity, ring, focused, blurred } = probe!;
+          const label = `tab stop ${i + 1}: ${identity}`;
+          expect(
+            focused.outline !== blurred.outline || focused.boxShadow !== blurred.boxShadow,
+            `${label} focus style must differ from blurred`,
+          ).toBe(true);
+          expect(
+            focused.outlineColor.includes(ring) || focused.boxShadow.includes(ring),
+            `${label} must use the --ring colour (${ring}); got ${focused.outline} / ${focused.boxShadow}`,
+          ).toBe(true);
         }
       });
     }

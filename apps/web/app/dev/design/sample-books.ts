@@ -2,7 +2,7 @@ import type { BookCard } from "@audiobook/shared";
 
 const base = { coverUrl: null, accessLevel: "FREE", narrator: null } as const;
 
-// 200 characters exactly.
+// 194 characters.
 const longTitle =
   "An Exceptionally Long Title That Keeps Going: Being a Complete and Faithful Account of the Voyages, Misfortunes, Discoveries and Reconciliations of a Traveller Across Many Lands and Seas Besides";
 

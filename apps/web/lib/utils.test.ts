@@ -10,4 +10,10 @@ describe("cn", () => {
   it("still lets a later colour win", () => {
     expect(cn("text-foreground", "text-muted-foreground")).toBe("text-muted-foreground");
   });
+
+  it("merges custom duration, shadow and ease utilities", () => {
+    expect(cn("duration-200", "duration-fast")).toBe("duration-fast");
+    expect(cn("shadow-sm", "shadow-popover")).toBe("shadow-popover");
+    expect(cn("ease-in", "ease-standard")).toBe("ease-standard");
+  });
 });
