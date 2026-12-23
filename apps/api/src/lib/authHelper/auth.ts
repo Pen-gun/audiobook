@@ -49,7 +49,7 @@ export const auth = betterAuth({
       void sendEmail({
         to: user.email,
         subject: "Reset your password",
-        html: linkEmail("Reset your Audiobook password.", link, "Reset password"),
+        html: linkEmail("Reset your Earmark password.", link, "Reset password"),
       });
     },
   },
@@ -61,7 +61,7 @@ export const auth = betterAuth({
       void sendEmail({
         to: user.email,
         subject: "Verify your email address",
-        html: linkEmail("Confirm your email to finish setting up Audiobook.", link, "Verify email"),
+        html: linkEmail("Confirm your email to finish setting up Earmark.", link, "Verify email"),
       });
     },
   },

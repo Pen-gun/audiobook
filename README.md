@@ -57,7 +57,7 @@ All variables are in `apps/api/.env.example`. Copy it to `apps/api/.env`.
 | `PORT` | no | Port the server listens on (default `3000`) |
 | `TRUSTED_ORIGINS` | yes | Comma-separated browser origins allowed for CORS and credentialed auth |
 | `WEB_URL` | yes | Web app origin (CORS, links in emails) |
-| `EMAIL_FROM` | no | Sender address (default `Audiobook <onboarding@resend.dev>`) |
+| `EMAIL_FROM` | no | Sender address (default `Earmark <onboarding@resend.dev>`) |
 | `RESEND_API_KEY` | production | Resend API key. Required when `NODE_ENV=production` (including the compose API container), so reset/verify links are never only in logs. Outside production, when unset, emails are printed to the console |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | no | Google sign-in; enabled only when both are set (redirect URI `<BETTER_AUTH_URL>/api/auth/callback/google`) |
 | `COOKIE_DOMAIN` | no | Shared parent domain for session cookies across subdomains; leave unset locally |
