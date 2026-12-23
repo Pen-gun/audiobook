@@ -13,6 +13,8 @@ import {
   TotalTime,
   TransportControls,
 } from "./player-controls";
+import { SleepMenu } from "./sleep-menu";
+import { SpeedMenu } from "./speed-menu";
 import { VolumeControl } from "./volume-control";
 
 /** Desktop bar (md and up): 80px, fixed to the bottom. */
@@ -42,7 +44,9 @@ export function PlayerBar({ onOpenChapters }: { onOpenChapters: () => void }) {
       </div>
 
       <div className="flex items-center justify-end gap-1">
-        {/* Slot: speed, sleep timer and bookmark controls (S6 tasks 5 and 6). */}
+        <SpeedMenu />
+        <SleepMenu />
+        {/* Slot: bookmark control (S6 task 6). */}
         <VolumeControl />
         <Button type="button" variant="ghost" size="icon-md" aria-label="Chapters" onClick={onOpenChapters}>
           <ListOrdered aria-hidden />

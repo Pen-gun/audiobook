@@ -13,6 +13,8 @@ import {
   SeekSlider,
   TransportControls,
 } from "./player-controls";
+import { SleepMenu } from "./sleep-menu";
+import { SpeedMenu } from "./speed-menu";
 
 /** Full-height bottom Sheet on phone; 420px right Sheet on desktop. */
 export function ExpandedPlayer({ onOpenChapters }: { onOpenChapters: () => void }) {
@@ -60,7 +62,11 @@ export function ExpandedPlayer({ onOpenChapters }: { onOpenChapters: () => void 
             </div>
           </div>
           <TransportControls large />
-          {/* Slot: tools row with speed, sleep timer and bookmark (S6 tasks 5 and 6). */}
+          <div className="flex items-center justify-center gap-2">
+            <SpeedMenu />
+            <SleepMenu />
+            {/* Slot: bookmark (S6 task 6). */}
+          </div>
         </div>
       </SheetContent>
     </Sheet>

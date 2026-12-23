@@ -5,6 +5,7 @@ import { closePlayer } from "../hooks/use-progress-sync";
 import { initialState, usePlayer } from "../store";
 import { PlayerHost } from "./player-host";
 
+vi.mock("@/features/access-control/api/use-me", () => ({ useMe: () => ({ data: null }) }));
 vi.mock("./audio-engine", () => ({ AudioEngine: () => null }));
 vi.mock("../hooks/use-progress-sync", () => ({ useProgressSync: vi.fn(), closePlayer: vi.fn() }));
 

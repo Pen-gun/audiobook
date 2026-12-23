@@ -2,7 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { useMediaQuery } from "@/lib/use-media-query";
+import { useMediaSession } from "../hooks/use-media-session";
+import { usePlayerPrefs } from "../hooks/use-player-prefs";
+import { usePlayerShortcuts } from "../hooks/use-player-shortcuts";
 import { useProgressSync } from "../hooks/use-progress-sync";
+import { useSleepTimer } from "../hooks/use-sleep-timer";
 import { usePlayer } from "../store";
 import { AudioEngine } from "./audio-engine";
 import { ChaptersSheet } from "./chapters-sheet";
@@ -13,6 +17,10 @@ import { PlayerBar } from "./player-bar";
 
 export function PlayerHost() {
   useProgressSync();
+  usePlayerPrefs();
+  useSleepTimer();
+  usePlayerShortcuts();
+  useMediaSession();
   const visible = usePlayer((s) => s.book !== null && s.status !== "idle");
   const isDesktop = useMediaQuery("(min-width: 768px)");
   const [chaptersOpen, setChaptersOpen] = useState(false);
