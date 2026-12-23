@@ -1,0 +1,148 @@
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { BookDetail } from "@/lib/api-types";
+import { closePlayer } from "../hooks/use-progress-sync";
+import { initialState, usePlayer } from "../store";
+import { PlayerHost } from "./player-host";
+
+vi.mock("./audio-engine", () => ({ AudioEngine: () => null }));
+vi.mock("../hooks/use-progress-sync", () => ({ useProgressSync: vi.fn(), closePlayer: vi.fn() }));
+
+const book = {
+  id: "b1",
+  slug: "monte-cristo",
+  title: "The Count of Monte Cristo",
+  authorName: "Alexandre Dumas",
+  coverUrl: null,
+  chapters: [
+    { id: "c1", title: "Marseilles", order: 1, durationSec: 1930 },
+    { id: "c2", title: "Father and Son", order: 2, durationSec: 2700 },
+    { id: "c3", title: "The Plot", order: 3, durationSec: 1100 },
+  ],
+} as unknown as BookDetail;
+
+function setDesktop(desktop: boolean) {
+  window.matchMedia = ((query: string) => ({
+    matches: desktop && query === "(min-width: 768px)",
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+    onchange: null,
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia;
+}
+
+const s = () => usePlayer.getState();
+function open(extra: Partial<ReturnType<typeof s>> = {}) {
+  act(() => {
+    usePlayer.setState({
+      ...initialState,
+      book,
+      chapterIndex: 1,
+      position: 724,
+      duration: 2700,
+      status: "paused",
+      ...extra,
+    });
+  });
+}
+
+beforeEach(() => {
+  usePlayer.setState(initialState);
+  setDesktop(true);
+  document.body.style.removeProperty("--player-h");
+  vi.mocked(closePlayer).mockClear();
+});
+
+describe("player UI", () => {
+  it("is hidden when idle", () => {
+    const { container } = render(<PlayerHost />);
+    expect(container).toBeEmptyDOMElement();
+    expect(document.body.style.getPropertyValue("--player-h")).toBe("0px");
+  });
+
+  it("sets --player-h by breakpoint when visible", () => {
+    render(<PlayerHost />);
+    open();
+    expect(document.body.style.getPropertyValue("--player-h")).toBe("80px");
+  });
+
+  it("shows title, chapter line and times", () => {
+    render(<PlayerHost />);
+    open();
+    expect(screen.getByText("The Count of Monte Cristo", { selector: "p" })).toBeInTheDocument();
+    expect(screen.getByText("Ch. 2 · Alexandre Dumas")).toBeInTheDocument();
+    expect(screen.getByText("12:04")).toBeInTheDocument();
+    expect(screen.getByText("45:00")).toBeInTheDocument();
+  });
+
+  it("controls have names", () => {
+    render(<PlayerHost />);
+    open({ chapterIndex: 0 });
+    expect(screen.getByRole("button", { name: "Back 15 seconds" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Forward 30 seconds" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Previous chapter" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Next chapter" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Close player" }));
+    expect(closePlayer).toHaveBeenCalledTimes(1);
+  });
+
+  it("seek slider valuetext", () => {
+    render(<PlayerHost />);
+    open();
+    const seek = screen.getByRole("slider", { name: "Seek" });
+    expect(seek).toHaveAttribute("aria-valuetext", "12 minutes 4 seconds of 45 minutes");
+  });
+
+  it("chapters sheet marks current and jumps", () => {
+    render(<PlayerHost />);
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Chapters" }));
+    const dialog = screen.getByRole("dialog", { name: "Chapters" });
+    expect(within(dialog).getByRole("button", { name: /Father and Son/ })).toHaveAttribute("aria-current", "true");
+    expect(within(dialog).getByRole("button", { name: /Marseilles/ })).not.toHaveAttribute("aria-current");
+    fireEvent.click(within(dialog).getByRole("button", { name: /The Plot/ }));
+    expect(s().chapterIndex).toBe(2);
+  });
+
+  it("announces chapter change once, not on load", () => {
+    render(<PlayerHost />);
+    open();
+    const region = screen.getByRole("status");
+    expect(region).toHaveTextContent("");
+    act(() => s().goToChapter(2));
+    expect(region).toHaveTextContent("Now playing: The Plot");
+    act(() => s().setPosition(5));
+    expect(screen.getAllByText("Now playing: The Plot")).toHaveLength(1);
+  });
+
+  it("phone shows the mini bar and expands to a dialog named Player", () => {
+    setDesktop(false);
+    render(<PlayerHost />);
+    open();
+    expect(document.body.style.getPropertyValue("--player-h")).toBe("64px");
+    expect(screen.queryByRole("button", { name: "Back 15 seconds" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText("The Count of Monte Cristo", { selector: "p" }));
+    const dialog = screen.getByRole("dialog", { name: "Player" });
+    expect(within(dialog).getByText("−32:56")).toBeInTheDocument();
+  });
+
+  it("error state offers retry", () => {
+    render(<PlayerHost />);
+    open({ status: "error" });
+    fireEvent.click(screen.getByText("Couldn't play · Try again"));
+    expect(s().status).toBe("loading");
+  });
+
+  it("unknown duration shows a placeholder and disables seek", () => {
+    render(<PlayerHost />);
+    open({
+      duration: 0,
+      book: { ...book, chapters: book.chapters.map((c) => ({ ...c, durationSec: 0 })) } as unknown as BookDetail,
+    });
+    expect(screen.getAllByText("--:--").length).toBeGreaterThan(0);
+    expect(screen.getByRole("slider", { name: "Seek" })).toHaveAttribute("data-disabled");
+  });
+});

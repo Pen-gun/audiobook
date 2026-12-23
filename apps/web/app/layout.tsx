@@ -28,7 +28,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning className={`${serif.variable} ${sans.variable}`}>
-      <body className="bg-background text-foreground font-sans antialiased">
+      <body className="bg-background text-foreground pb-[var(--player-h,0px)] font-sans antialiased">
         <a
           href="#main"
           className="bg-primary text-primary-foreground sr-only rounded-md px-4 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50"

@@ -9,7 +9,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
     <>
       <Navbar />
       <VerifyEmailBanner />
-      <main id="main" tabIndex={-1} className="min-h-[60vh] pb-[var(--player-h,0px)] outline-none">
+      <main id="main" tabIndex={-1} className="min-h-[60vh] outline-none">
         {children}
       </main>
       <Footer />
