@@ -36,7 +36,7 @@ export const useGate = create<GateStore>((set) => ({
   openSignup: (reason, returnTo, opener = currentFocus()) =>
     set({ opener, state: { open: true, kind: "signup", reason, returnTo } }),
   openVerify: (email, opener = currentFocus()) => set({ opener, state: { open: true, kind: "verify", email } }),
-  close: () => set({ state: { open: false } }),
+  close: () => set({ state: { open: false }, opener: null }),
 }));
 
 /**

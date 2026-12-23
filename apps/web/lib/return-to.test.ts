@@ -15,6 +15,12 @@ describe("safeReturnTo", () => {
   ])("rejects control characters %j", (raw) => {
     expect(safeReturnTo(raw)).toBe("/");
   });
+  it.each(["/.//evil.com", "/..//evil.com", "/%2e//evil.com", "/a/..//evil.com", "/./\\evil.com"])(
+    "rejects dot-segment bypass %j",
+    (raw) => {
+      expect(safeReturnTo(raw)).toBe("/");
+    },
+  );
   it("passes local paths", () => {
     expect(safeReturnTo("/books/moby-dick?x=1")).toBe("/books/moby-dick?x=1");
     expect(safeReturnTo("/browse?genre=poetry#top")).toBe("/browse?genre=poetry#top");

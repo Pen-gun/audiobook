@@ -89,6 +89,36 @@ describe("SignUpGate navigation and focus", () => {
     opener.remove();
   });
 
+  it("close clears the stored opener", () => {
+    const opener = document.createElement("button");
+    act(() => useGate.getState().openSignup("play", "/books/x", opener));
+    expect(useGate.getState().opener).toBe(opener);
+    act(() => useGate.getState().close());
+    expect(useGate.getState().opener).toBeNull();
+  });
+
+  it("does not pull focus back to the opener when the pathname change closed the gate", async () => {
+    const { rerender } = setup();
+    const opener = document.createElement("button");
+    document.body.append(opener);
+    opener.focus();
+    openSignup();
+    const title = await screen.findByRole("heading", { name: "Sign up to start listening" });
+    await waitFor(() => expect(title).toHaveFocus());
+    const main = document.createElement("main");
+    main.tabIndex = -1;
+    document.body.append(main);
+    nav.pathname = "/sign-up";
+    rerender();
+    await waitFor(() => expect(useGate.getState().state.open).toBe(false));
+    main.focus();
+    await new Promise((r) => setTimeout(r, 100));
+    expect(opener).not.toHaveFocus();
+    expect(main).toHaveFocus();
+    opener.remove();
+    main.remove();
+  });
+
   it("moves focus to the dialog title on open", async () => {
     setup();
     openSignup();

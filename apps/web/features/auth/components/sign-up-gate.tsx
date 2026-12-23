@@ -84,9 +84,12 @@ export function SignUpGate() {
   // Close when the route changes (for example after following the sign-up link and coming back).
   const pathname = usePathname();
   const lastPath = useRef(pathname);
+  // A route change moves focus to #main (FocusMainOnRouteChange); do not pull it back to the opener.
+  const closedByNavigation = useRef(false);
   useEffect(() => {
     if (lastPath.current !== pathname) {
       lastPath.current = pathname;
+      closedByNavigation.current = useGate.getState().state.open;
       close();
     }
   }, [pathname, close]);
@@ -99,9 +102,24 @@ export function SignUpGate() {
   };
 
   // The gate has no Radix Trigger, so Radix cannot return focus on its own.
+  // `close()` clears the store's opener, so keep a copy while the gate is open.
+  const opener = useGate((s) => s.opener);
+  const openerRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (state.open) {
+      openerRef.current = opener;
+      closedByNavigation.current = false;
+    }
+  }, [state.open, opener]);
   const returnFocus = (event: Event) => {
     event.preventDefault();
-    useGate.getState().opener?.focus();
+    const target = openerRef.current;
+    openerRef.current = null;
+    if (closedByNavigation.current) {
+      closedByNavigation.current = false;
+      return;
+    }
+    target?.focus();
   };
 
   const onOpenChange = (open: boolean) => {

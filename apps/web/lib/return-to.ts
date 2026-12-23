@@ -12,7 +12,10 @@ export function safeReturnTo(raw: string | null | undefined): string {
   try {
     const url = new URL(raw, BASE);
     if (url.origin !== BASE) return "/";
-    return url.pathname + url.search + url.hash;
+    // Dot segments and backslashes can collapse into a leading "//" after normalisation
+    // ("/.//evil.com"), so check the normalised path too, then return the original input.
+    if (url.pathname.startsWith("//") || url.pathname.startsWith("/\\")) return "/";
+    return raw;
   } catch {
     return "/";
   }
