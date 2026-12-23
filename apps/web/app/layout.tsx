@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { Geist, Newsreader } from "next/font/google";
+import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { Toaster } from "@/components/ui/sonner";
 
 import { ThemeProvider } from "@/components/theme-provider";
+import { QueryProvider } from "@/lib/query-client";
 import "./globals.css";
 
 const serif = Newsreader({
@@ -33,7 +35,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           Skip to content
         </a>
         <ThemeProvider>
-          {children}
+          <NuqsAdapter>
+            <QueryProvider>{children}</QueryProvider>
+          </NuqsAdapter>
           <Toaster position="bottom-center" />
         </ThemeProvider>
       </body>

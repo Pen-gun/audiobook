@@ -1,5 +1,10 @@
 import { ApiError } from "./api-error";
 
+/** The `data` of the `success: true` member of a response's JSON body (hono ClientResponse). */
+type SuccessData<R> = R extends { json(): Promise<infer B> }
+  ? Extract<B, { success: true; data: unknown }>["data"]
+  : never;
+
 const GENERIC = "Something went wrong";
 const OFFLINE = "You seem to be offline. Check your connection and try again.";
 
@@ -24,11 +29,15 @@ function toError(res: Response, json: Awaited<ReturnType<typeof readJson>>) {
   return new ApiError(json?.message ?? GENERIC, res.status, json?.code);
 }
 
-export async function unwrap<T>(resOrPromise: Response | Promise<Response>): Promise<T> {
+export async function unwrap<R extends { json(): Promise<unknown> }>(
+  resOrPromise: R | Promise<R>,
+): Promise<SuccessData<R>>;
+export async function unwrap<T>(resOrPromise: Response | Promise<Response>): Promise<T>;
+export async function unwrap(resOrPromise: Response | Promise<Response>): Promise<unknown> {
   const res = await settle(resOrPromise);
   const json = await readJson(res);
   if (!res.ok) throw toError(res, json);
-  return json?.data as T;
+  return json?.data;
 }
 
 export async function unwrapVoid(resOrPromise: Response | Promise<Response>): Promise<void> {
