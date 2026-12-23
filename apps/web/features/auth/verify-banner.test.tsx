@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { http } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
@@ -48,6 +48,42 @@ describe("VerifyEmailBanner", () => {
     server.use(http.get(`${API}/me`, () => me(false)));
     renderBanner();
     expect(await screen.findByText("Verify your email to start listening.")).toBeInTheDocument();
+  });
+
+  it("refetches me when the tab becomes visible and hides once verified elsewhere", async () => {
+    let verified = false;
+    let calls = 0;
+    server.use(
+      http.get(`${API}/me`, () => {
+        calls++;
+        return me(verified);
+      }),
+    );
+    renderBanner();
+    expect(await screen.findByText("Verify your email to start listening.")).toBeInTheDocument();
+    expect(calls).toBe(1);
+
+    verified = true;
+    document.dispatchEvent(new Event("visibilitychange"));
+    await waitFor(() => expect(screen.queryByText("Verify your email to start listening.")).not.toBeInTheDocument());
+    expect(calls).toBe(2);
+  });
+
+  it("does not refetch on visibilitychange when the tab is hidden", async () => {
+    let calls = 0;
+    server.use(
+      http.get(`${API}/me`, () => {
+        calls++;
+        return me(false);
+      }),
+    );
+    renderBanner();
+    await screen.findByText("Verify your email to start listening.");
+    const spy = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(calls).toBe(1);
+    spy.mockRestore();
   });
 
   it("banner hidden for verified and signed out", async () => {

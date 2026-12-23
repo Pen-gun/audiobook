@@ -5,6 +5,7 @@ import { delay, http } from "msw";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { API, fail, ok } from "@/test/msw/envelope";
+import { qk } from "@/lib/query-keys";
 import { server } from "@/test/msw/server";
 import { SignUpGate } from "./components/sign-up-gate";
 import { useGate, useRequireListener } from "./hooks/use-gate";
@@ -26,8 +27,10 @@ const user = (emailVerified: boolean) => ({
   },
 });
 
+let lastQc: QueryClient;
 function setup() {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } });
+  lastQc = qc;
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={qc}>
       {children}
@@ -71,6 +74,19 @@ describe("SignUpGate navigation and focus", () => {
     nav.pathname = "/sign-up";
     rerender();
     await waitFor(() => expect(useGate.getState().state.open).toBe(false));
+  });
+
+  it("returns focus to the opener on close", async () => {
+    setup();
+    const opener = document.createElement("button");
+    document.body.append(opener);
+    opener.focus();
+    openSignup();
+    const title = await screen.findByRole("heading", { name: "Sign up to start listening" });
+    await waitFor(() => expect(title).toHaveFocus());
+    act(() => useGate.getState().close());
+    await waitFor(() => expect(opener).toHaveFocus());
+    opener.remove();
   });
 
   it("moves focus to the dialog title on open", async () => {
@@ -124,6 +140,34 @@ describe("useRequireListener", () => {
     expect(allowed).toBe(false);
     expect(await screen.findByRole("heading", { name: "Verify your email to listen" })).toBeInTheDocument();
     expect(screen.getByText(/ann@example\.com/)).toBeInTheDocument();
+  });
+
+  it("play refetches a cached unverified me, so verifying in another tab unblocks it", async () => {
+    server.use(http.get(`${API}/me`, () => ok(user(true))));
+    const { result } = setup();
+    lastQc.setQueryData(qk.me, user(false));
+    let allowed = false;
+    await act(async () => {
+      allowed = await result.current("play");
+    });
+    expect(allowed).toBe(true);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("play still uses the fresh cache when me is already verified", async () => {
+    let calls = 0;
+    server.use(
+      http.get(`${API}/me`, () => {
+        calls++;
+        return ok(user(true));
+      }),
+    );
+    const { result } = setup();
+    lastQc.setQueryData(qk.me, user(true));
+    await act(async () => {
+      await result.current("play");
+    });
+    expect(calls).toBe(0);
   });
 
   it("allows unverified save", async () => {

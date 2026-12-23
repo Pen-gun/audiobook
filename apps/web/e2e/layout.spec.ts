@@ -111,4 +111,35 @@ test.describe("sign-up gate", () => {
       expect(results.violations).toEqual([]);
     });
   }
+
+  test("focus moves to the title, Tab stays inside the sheet, Esc returns focus to the opener", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.route("**/api/me", (route) =>
+      route.fulfill({
+        status: 401,
+        contentType: "application/json",
+        body: JSON.stringify({ statusCode: 401, data: null, success: false, message: "Unauthorized", errors: [] }),
+      }),
+    );
+    await page.goto("/e2e-fixtures/gate");
+    const opener = page.getByRole("button", { name: "Open gate" });
+    await opener.click();
+    const sheet = page.locator("[role=dialog]");
+    await expect(sheet).toBeVisible();
+    await expect(sheet.getByRole("heading", { name: "Sign up to start listening" })).toBeFocused();
+
+    // Four stops (two links, close button) then wrap, never leaving the sheet.
+    const seen: string[] = [];
+    for (let i = 0; i < 6; i++) {
+      await page.keyboard.press("Tab");
+      seen.push(await page.evaluate(() => document.activeElement?.textContent?.trim() ?? ""));
+      expect(await sheet.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+    }
+    expect(seen.slice(0, 3)).toEqual(["Sign up free", "Sign in", "Close"]);
+    expect(seen[3]).toBe("Sign up free");
+
+    await page.keyboard.press("Escape");
+    await expect(sheet).toBeHidden();
+    await expect(opener).toBeFocused();
+  });
 });

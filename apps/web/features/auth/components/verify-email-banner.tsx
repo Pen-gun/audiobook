@@ -1,12 +1,14 @@
 "use client";
 
 import { MailWarning, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { useMe } from "@/features/access-control/api/use-me";
 import { useResendVerification } from "../hooks/use-resend-verification";
 
 const DISMISS_KEY = "earmark.verifyBanner.dismissed";
+
+const subscribeNever = () => () => {};
 
 function readDismissed(): boolean {
   try {
@@ -39,11 +41,26 @@ function Banner({ email, onDismiss }: { email: string; onDismiss: () => void }) 
 }
 
 export function VerifyEmailBanner() {
-  const { data } = useMe();
+  const { data, refetch } = useMe();
+  // The server snapshot is `false`, so hydration matches the server render and the stored
+  // flag is applied right after. sessionStorage never changes under us, so nothing to subscribe to.
+  const storedDismissed = useSyncExternalStore(subscribeNever, readDismissed, () => false);
   // In-memory fallback keeps dismiss working when sessionStorage throws.
-  const [dismissed, setDismissed] = useState(readDismissed);
+  const [memoryDismissed, setDismissed] = useState(false);
+  const dismissed = storedDismissed || memoryDismissed;
+  const unverified = !!data && data.user.emailVerified === false;
 
-  if (!data || data.user.emailVerified !== false || dismissed) return null;
+  // Verifying in another tab never reaches this one, so re-check when the user comes back to it.
+  useEffect(() => {
+    if (!unverified) return;
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void refetch();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [unverified, refetch]);
+
+  if (!data || !unverified || dismissed) return null;
 
   const dismiss = () => {
     setDismissed(true);

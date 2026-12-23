@@ -17,15 +17,25 @@ export type GateState =
 
 type GateStore = {
   state: GateState;
-  openSignup: (reason: GateReason, returnTo: string) => void;
-  openVerify: (email: string) => void;
+  /** Element focused when the gate opened; focus returns to it on close. */
+  opener: HTMLElement | null;
+  openSignup: (reason: GateReason, returnTo: string, opener?: HTMLElement | null) => void;
+  openVerify: (email: string, opener?: HTMLElement | null) => void;
   close: () => void;
 };
 
+function currentFocus(): HTMLElement | null {
+  if (typeof document === "undefined") return null;
+  const el = document.activeElement;
+  return el instanceof HTMLElement && el !== document.body ? el : null;
+}
+
 export const useGate = create<GateStore>((set) => ({
   state: { open: false },
-  openSignup: (reason, returnTo) => set({ state: { open: true, kind: "signup", reason, returnTo } }),
-  openVerify: (email) => set({ state: { open: true, kind: "verify", email } }),
+  opener: null,
+  openSignup: (reason, returnTo, opener = currentFocus()) =>
+    set({ opener, state: { open: true, kind: "signup", reason, returnTo } }),
+  openVerify: (email, opener = currentFocus()) => set({ opener, state: { open: true, kind: "verify", email } }),
   close: () => set({ state: { open: false } }),
 }));
 
@@ -39,20 +49,29 @@ export function useRequireListener(): (reason: GateReason) => Promise<boolean> {
 
   return useCallback(
     async (reason) => {
+      const opener = currentFocus();
       let me: Me | null;
       try {
-        me = await queryClient.fetchQuery<Me | null>({ queryKey: qk.me, queryFn: meQueryFn });
+        // Play needs a verified email, which may have changed in another tab, so a cached
+        // unverified `me` is never trusted: refetch it regardless of staleTime.
+        const cached = queryClient.getQueryData<Me | null>(qk.me);
+        const recheck = reason === "play" && cached != null && !cached.user.emailVerified;
+        me = await queryClient.fetchQuery<Me | null>({
+          queryKey: qk.me,
+          queryFn: meQueryFn,
+          ...(recheck ? { staleTime: 0 } : {}),
+        });
       } catch (error) {
         toast.error(error instanceof Error ? error.message : "Something went wrong. Try again.");
         return false;
       }
       const { openSignup, openVerify } = useGate.getState();
       if (!me) {
-        openSignup(reason, window.location.pathname + window.location.search);
+        openSignup(reason, window.location.pathname + window.location.search, opener);
         return false;
       }
       if (reason === "play" && !me.user.emailVerified) {
-        openVerify(me.user.email);
+        openVerify(me.user.email, opener);
         return false;
       }
       return true;

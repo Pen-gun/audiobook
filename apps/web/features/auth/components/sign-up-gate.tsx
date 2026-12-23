@@ -98,6 +98,12 @@ export function SignUpGate() {
     titleRef.current?.focus();
   };
 
+  // The gate has no Radix Trigger, so Radix cannot return focus on its own.
+  const returnFocus = (event: Event) => {
+    event.preventDefault();
+    useGate.getState().opener?.focus();
+  };
+
   const onOpenChange = (open: boolean) => {
     if (!open) close();
   };
@@ -105,7 +111,7 @@ export function SignUpGate() {
   if (isDesktop) {
     return (
       <Dialog open={state.open} onOpenChange={onOpenChange}>
-        <DialogContent onOpenAutoFocus={focusTitle}>
+        <DialogContent onOpenAutoFocus={focusTitle} onCloseAutoFocus={returnFocus}>
           <DialogHeader>
             <DialogTitle ref={titleRef} tabIndex={-1} className="outline-none">{title}</DialogTitle>
             <DialogDescription>{body}</DialogDescription>
@@ -117,7 +123,7 @@ export function SignUpGate() {
   }
   return (
     <Sheet open={state.open} onOpenChange={onOpenChange}>
-      <SheetContent side="bottom" onOpenAutoFocus={focusTitle}>
+      <SheetContent side="bottom" onOpenAutoFocus={focusTitle} onCloseAutoFocus={returnFocus}>
         <SheetHeader>
           <SheetTitle ref={titleRef} tabIndex={-1} className="outline-none">{title}</SheetTitle>
           <SheetDescription>{body}</SheetDescription>
