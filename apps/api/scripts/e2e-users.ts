@@ -1,17 +1,23 @@
 /**
  * Test-only: creates the fixture accounts Playwright signs in as. Idempotent.
- * Refuses to run in production. Run: pnpm --filter @audiobook/api e2e:users
+ * Opt-in only: needs E2E_ALLOW_FIXTURES=1 (Playwright global setup sets it), a non-production
+ * NODE_ENV and a local database host. Run: E2E_ALLOW_FIXTURES=1 pnpm --filter @audiobook/api e2e:users
  */
 import "dotenv/config";
-import { auth } from "#src/lib/authHelper/auth";
-import { prisma } from "#src/lib/prisma-helper";
+import { fixtureGuardError } from "./e2e-guard";
 
-if (process.env.NODE_ENV === "production") {
-  console.error("e2e-users: refusing to run with NODE_ENV=production");
+// The guard must run before anything that connects to the database, so auth and prisma are
+// imported dynamically below instead of at the top.
+const guardError = fixtureGuardError(process.env);
+if (guardError) {
+  console.error(`e2e-users: ${guardError}`);
   process.exit(1);
 }
 // Never send real verification mail for fixture accounts (email.ts logs instead).
 process.env.RESEND_API_KEY = "";
+
+const { auth } = await import("#src/lib/authHelper/auth");
+const { prisma } = await import("#src/lib/prisma-helper");
 
 const PASSWORD = "listen-e2e-123";
 
