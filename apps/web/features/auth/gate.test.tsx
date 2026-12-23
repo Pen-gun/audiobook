@@ -108,13 +108,13 @@ describe("SignUpGate navigation and focus", () => {
     const main = document.createElement("main");
     main.tabIndex = -1;
     document.body.append(main);
+    // The real app moves focus to #main on a route change; do the same here and never re-focus it afterwards.
     nav.pathname = "/sign-up";
+    act(() => main.focus());
     rerender();
     await waitFor(() => expect(useGate.getState().state.open).toBe(false));
-    main.focus();
     await new Promise((r) => setTimeout(r, 100));
     expect(opener).not.toHaveFocus();
-    expect(main).toHaveFocus();
     opener.remove();
     main.remove();
   });

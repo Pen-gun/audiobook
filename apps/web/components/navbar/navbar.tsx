@@ -7,6 +7,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMe } from "@/features/access-control/api/use-me";
+import { AccountMenu } from "./account-menu";
 import { NavLinks } from "./nav-links";
 import { NavSearch } from "./nav-search";
 
@@ -31,8 +32,8 @@ function SignedOutActions() {
 function AccountSlot() {
   const me = useMe();
   if (me.isPending) return <Skeleton className="size-8 rounded-full" aria-hidden />;
-  // Signed in: the account menu lands in the next task. Errors other than 401 count as signed out.
-  if (me.data) return null;
+  // Errors other than 401 count as signed out.
+  if (me.data) return <AccountMenu user={me.data.user} />;
   return (
     <Suspense fallback={<Skeleton className="size-8 rounded-full" aria-hidden />}>
       <SignedOutActions />
@@ -55,7 +56,7 @@ export function Navbar() {
       className="sticky top-0 z-40 border-b border-transparent bg-background transition-colors duration-fast ease-standard data-[scrolled=true]:border-border"
     >
       <nav aria-label="Main" className="mx-auto flex h-16 w-full max-w-[1280px] items-center gap-4 px-4 md:px-6 lg:px-8">
-        <Link href="/" aria-label="Earmark home" className="font-serif text-[1.375rem] leading-none font-medium">
+        <Link href="/" aria-label="Earmark home" className="text-wordmark">
           Earmark
         </Link>
         <NavLinks className="ml-2 hidden md:flex" />
