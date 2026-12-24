@@ -36,6 +36,8 @@ Controls never overlap or leave the bar from 768px up. The tools a narrower bar 
  tapping anywhere except the play button opens the expanded player
 ```
 
+> **Superseded by [the 2026-12-24 hero, player and covers design](../2026-12-24-hero-player-covers-design.md):** the player fills the screen on phones and desktop, not a 420px sheet, on the colour of the cover. From `md` the cover is on the left and the controls on the right. The cover is up to 352px wide on phones and 420px on desktop, with a 12px radius. The play button is 64px. Chapters is a full-width button under the tools; it names the current chapter, so the separate chapter line is gone. Volume shows from `md`, in the same full-screen player.
+
 **Expanded player** (full-height bottom Sheet on phone; on desktop, a right Sheet 420px wide opened by ⌃)
 ```
 ┌───────────────────────────────────┐
@@ -107,6 +109,8 @@ Chapters                                   ×
 | Sleep timer fired | **Paused by sleep timer.** |
 | Book finished (last chapter ended) | The bar title row shows **Finished** (caption) and play restarts from chapter 1. No toast. |
 | Screen reader on chapter change | Polite live region: **Now playing: {chapter title}** |
+
+> **Superseded by [the 2026-12-24 hero, player and covers design](../2026-12-24-hero-player-covers-design.md):** the sign-up gate opens on any stream response with status 401, not only code `UNAUTHENTICATED`. The API's 401 has no code.
 
 ## Behaviour
 

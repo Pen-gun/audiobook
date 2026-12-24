@@ -26,6 +26,8 @@ The book page is where someone decides to listen and starts. It shows:
 
 ## Wireframes
 
+> **Superseded by [the 2026-12-24 hero, player and covers design](../2026-12-24-hero-player-covers-design.md):** the cover's radius is 12px, not 4px.
+
 **Desktop (≥ lg)**
 ```
  48px

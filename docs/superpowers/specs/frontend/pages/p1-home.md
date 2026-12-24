@@ -14,9 +14,13 @@
 - **Signed out → landing.** A short hero says what Earmark is. Then real book rows to browse straight away, with no sign-up wall. Sign-up is asked for only when the visitor presses Play on a tile (S3 gate, reason `play`). This is the user's brief, and it matches research P1.
 - **Signed in → home.** No hero. "Continue listening" first, then the same catalogue rows.
 
+> **Superseded by [the 2026-12-24 hero, player and covers design](../2026-12-24-hero-player-covers-design.md):** signed-in listeners have a hero too. It shows the greeting and their most recent unfinished book with **Resume**, or up to 5 new releases when there is none.
+
 The server decides which one to render (`getServerMe()`), so the wrong variant never flashes.
 
 ## Wireframes
+
+> **Superseded by [the 2026-12-24 hero, player and covers design](../2026-12-24-hero-player-covers-design.md):** this applies to both landing wireframes. The hero shows up to 5 new releases, one at a time, with dots, on the colour of the current cover. It replaces the 2×2 covers and the phone's cover strip, and the proof line is gone. Phones show the headline, cover, title and author, **Listen** and dots. The catalogue sits on a rounded sheet over the hero.
 
 **Landing, desktop (≥ lg)**
 ```
@@ -66,6 +70,8 @@ The server decides which one to render (`getServerMe()`), so the wrong variant n
  band: Ready when you are. / … / [Create free account] full width
 ```
 
+> **Superseded by [the 2026-12-24 hero, player and covers design](../2026-12-24-hero-player-covers-design.md):** this applies to both signed-in wireframes. The greeting is part of the hero, next to the unfinished book or the new releases (on phones, above them). The rows follow on the rounded sheet.
+
 **Home (signed in), desktop**
 ```
   48px
@@ -93,6 +99,8 @@ The server decides which one to render (`getServerMe()`), so the wrong variant n
 | Rows | `BookRow` + `BookTile` (S1). |
 | Closing band | h2 **Ready when you are.** · body **Create a free account to start listening and keep your place in every book.** · button **Create free account** → `/sign-up?returnTo=%2F` |
 | Home h1 | **Welcome back, {first word of user.name}**. Empty name → **Welcome back** |
+
+> **Superseded by [the 2026-12-24 hero, player and covers design](../2026-12-24-hero-player-covers-design.md):** the proof line and the cover cluster are removed. The hero body, **Browse books** and the hero's **Create free account** are hidden on phones. The hero's own button is **Listen** or **Resume**, and **Pause** while its book plays.
 
 **Rows, in order**
 
@@ -136,6 +144,8 @@ Each row holds at most 12 books, the API's `ROW` constant.
 | Success | Rows render. | Rows render. |
 
 ## Done when
+
+> **Superseded by [the 2026-12-24 hero, player and covers design](../2026-12-24-hero-player-covers-design.md):** the checks for "no hero" when signed in and for the cover cluster no longer apply.
 
 1. Vitest (`HomeView` with MSW `/api/home`):
    - Signed-out props render the hero h1 "Great books, read aloud." and rows in the table order.
