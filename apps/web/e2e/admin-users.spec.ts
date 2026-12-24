@@ -27,11 +27,13 @@ const table = (page: Page) => main(page).getByRole("table", { name: "Users" });
 const row = (page: Page, email: string) => table(page).getByRole("row").filter({ hasText: email });
 const card = (page: Page, name: string) => main(page).getByRole("region", { name, exact: true });
 
+/** Searches, and waits for the one person it finds: until then the rows still move under the pointer. */
 async function find(page: Page, q: string, theme?: "light" | "dark") {
   await openAdmin(page, "/admin/users", "Users", theme);
   await expect(table(page).getByRole("link").first()).toBeVisible();
   await main(page).getByRole("searchbox", { name: "Search users" }).fill(q);
-  await expect(page).toHaveURL(new RegExp(`\\?q=`));
+  await expect(page).toHaveURL(/\?q=/);
+  await expect(table(page).getByRole("link")).toHaveCount(1);
 }
 
 test.describe.configure({ mode: "serial" });
@@ -67,7 +69,6 @@ test.describe("super admin", () => {
     await find(page, "ada list");
     await expect(row(page, E2E_USERS.listener.email)).toContainText("Listener");
     await expect(row(page, E2E_USERS.listener.email)).toContainText("Active");
-    await expect(table(page).getByRole("link")).toHaveCount(1);
     await main(page).getByRole("searchbox").fill("nobody-has-this-name");
     await expect(main(page).getByText('No users match "nobody-has-this-name".').last()).toBeVisible();
     await main(page).getByRole("button", { name: "Clear search" }).click();
@@ -135,7 +136,10 @@ test.describe("super admin", () => {
 
   for (const theme of ["light", "dark"] as const) {
     test(`axe is clean in ${theme}: list, detail, ban dialog; no sideways scroll`, async ({ page }) => {
-      await find(page, "d@e2e.test", theme); // the banned and the unverified fixture
+      await openAdmin(page, "/admin/users", "Users", theme);
+      await expect(table(page).getByText("Unverified").first()).toBeVisible();
+      expect(await axeViolations(page)).toEqual([]);
+      await find(page, "banned@e2e.test");
       await expect(row(page, "banned@e2e.test")).toBeVisible();
       await settled(page);
       expect(await axeViolations(page)).toEqual([]);
