@@ -4,56 +4,64 @@ import type { PermissionKey } from "@audiobook/shared";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
-import { useForm, useWatch } from "react-hook-form";
+import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { FormField } from "@/components/form/form-field";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useMe } from "@/features/access-control/api/use-me";
+import { applyChanges, isOn, NO_CHANGES, withChange, type Changes } from "@/features/admin/changes";
 import { AdminCard } from "@/features/admin/components/admin-card";
+import { OwnAccessDialog } from "@/features/admin/components/own-access-dialog";
 import { hasCode } from "@/features/admin/mutation-helpers";
 import type { AdminRole } from "@/lib/api-types";
 import { qk } from "@/lib/query-keys";
+import { roleWriteKey } from "../api/role-cache";
+import { useAdminRoles } from "../api/use-admin-roles";
 import { useCreateRole } from "../api/use-create-role";
 import { useUpdateRole } from "../api/use-update-role";
 import { groupPermissions, type PermissionItem } from "../group-permissions";
 import { DeleteRoleDialog } from "./delete-role-dialog";
 
-// Not roleBody from @audiobook/shared: it rejects permission keys this build does not know, and those must be
-// kept. (Its runtime also stays out of the client bundle.) The API validates the keys.
 const schema = z.object({
   name: z.string().trim().min(1, "Enter a name.").max(50, "Use 50 characters or fewer."),
-  permissionKeys: z.array(z.string()),
 });
 type Values = z.infer<typeof schema>;
 
-/** Sorted, so ticking and unticking a box ends up equal to the start. */
-const toValues = (role?: AdminRole): Values => ({
-  name: role?.name ?? "",
-  permissionKeys: [...(role?.permissionKeys ?? [])].sort(),
-});
+type Row = PermissionItem & { missing?: boolean };
+
+function warningFor(item: Row, forEveryone: boolean): string | null {
+  if (item.missing) return "This permission no longer exists. Untick it to save.";
+  if (item.key !== "role:manage") return null;
+  const warning = "People with this permission can give themselves any permission.";
+  return forEveryone ? `${warning} Every new account gets this role, so that would be everyone who signs up.` : warning;
+}
 
 function PermissionRow({
   item,
   checked,
   disabled,
+  forEveryone,
   onToggle,
 }: {
-  item: PermissionItem;
+  item: Row;
   checked: boolean;
   disabled: boolean;
+  /** The role is the one every new account gets. */
+  forEveryone: boolean;
   onToggle: (on: boolean) => void;
 }) {
   const id = useId();
-  const warn = item.key === "role:manage" && checked;
+  const warning = checked ? warningFor(item, forEveryone) : null;
   return (
     <div className="flex items-start gap-3">
       <Checkbox
         id={id}
         checked={checked}
         disabled={disabled}
-        aria-describedby={warn ? `${id}-warning` : undefined}
+        aria-describedby={warning ? `${id}-warning` : undefined}
         onCheckedChange={(value) => onToggle(value === true)}
       />
       <div className="flex min-w-0 flex-col gap-1 sm:flex-row sm:flex-wrap sm:gap-x-4">
@@ -61,9 +69,9 @@ function PermissionRow({
         <Label htmlFor={id} className="min-w-0 font-normal">
           {item.description}
         </Label>
-        {warn ? (
+        {warning ? (
           <p id={`${id}-warning`} className="text-caption w-full text-warning">
-            People with this permission can give themselves any permission.
+            {warning}
           </p>
         ) : null}
       </div>
@@ -72,8 +80,8 @@ function PermissionRow({
 }
 
 /**
- * Edits `role`, or creates one when there is none. While nothing is changed the form follows the role as it is
- * refetched; from the first edit it keeps what the admin entered until it is saved or discarded.
+ * Edits `role`, or creates one when there is none. The permissions show the role as it is refetched with the
+ * admin's own changes on top; a name being edited is left alone. Only what was changed is sent.
  */
 export function RoleEditor({
   role,
@@ -90,24 +98,30 @@ export function RoleEditor({
 }) {
   const qc = useQueryClient();
   const nameId = useId();
+  const me = useMe();
+  const roles = useAdminRoles(true);
   const create = useCreateRole();
   const update = useUpdateRole(role?.id ?? "");
   const [deleting, setDeleting] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [changes, setChanges] = useState<Changes>(NO_CHANGES);
   const {
     register,
-    control,
     handleSubmit,
+    getValues,
     reset,
     setError,
-    setValue,
-    formState: { errors, isDirty },
-  } = useForm<Values>({ resolver: zodResolver(schema), defaultValues: toValues(role) });
-  const keys = useWatch({ control, name: "permissionKeys" });
+    formState: { errors, isDirty: nameDirty },
+  } = useForm<Values>({ resolver: zodResolver(schema), defaultValues: { name: role?.name ?? "" } });
   const pending = create.isPending || update.isPending;
 
   useEffect(() => {
-    if (role && !isDirty) reset(toValues(role));
-  }, [role, isDirty, reset]);
+    if (role && !nameDirty) reset({ name: role.name });
+  }, [role, nameDirty, reset]);
+
+  const current = new Set<string>(role?.permissionKeys);
+  const permissionsDirty = [...changes].some(([key, on]) => current.has(key) !== on);
+  const isDirty = nameDirty || permissionsDirty;
 
   useEffect(() => onDirtyChange(isDirty), [isDirty, onDirtyChange]);
 
@@ -120,35 +134,51 @@ export function RoleEditor({
     };
   }, []);
 
-  // The role's own keys that the catalogue lacks still get a row, so they are visible and sent back.
+  // Keys the role has but the catalogue lacks still get a row: hidden, they would make every save fail.
   const known = new Set(catalogue.map((p) => p.key));
-  const extra = (role?.permissionKeys ?? [])
+  const missing = [...current]
     .filter((key) => !known.has(key))
     .map((key) => ({ key, description: "Unknown permission" }));
-  const groups = groupPermissions([...catalogue, ...extra]);
+  const groups = groupPermissions(catalogue, missing);
 
-  function toggle(key: string, on: boolean) {
-    const next = on ? [...keys, key] : keys.filter((k) => k !== key);
-    setValue("permissionKeys", next.sort(), { shouldDirty: true });
-  }
+  /** Saving takes `role:manage` away from the person saving: no other role of theirs gives it. */
+  const ownKeys = new Set(me.data?.roles.map((r) => r.key));
+  const losesOwnAccess =
+    role !== undefined &&
+    me.data != null &&
+    !me.data.user.isSuperAdmin &&
+    ownKeys.has(role.key) &&
+    current.has("role:manage") &&
+    !isOn(changes, current, "role:manage") &&
+    !roles.data?.some((r) => r.id !== role.id && ownKeys.has(r.key) && r.permissionKeys.includes("role:manage"));
 
-  async function onValid(values: Values) {
+  async function save(name: string) {
     // Read from the cache, not `pending`: a second submit can come before the next render.
-    if (qc.isMutating({ mutationKey: ["admin", "roles", "write"] }) > 0) return;
-    const permissionKeys = values.permissionKeys as PermissionKey[];
+    if (qc.isMutating({ mutationKey: roleWriteKey(role?.id ?? null) }) > 0) return;
     try {
       if (!role) {
-        const created = await create.mutateAsync({ name: values.name, permissionKeys });
+        const permissionKeys = applyChanges([], changes).sort() as PermissionKey[];
+        const created = await create.mutateAsync({ name, permissionKeys });
         if (mounted.current) onCreated(created.id);
         return;
       }
-      const saved = await update.mutateAsync(role.isSystem ? { permissionKeys } : { name: values.name, permissionKeys });
-      reset(toValues(saved));
+      const saved = await update.mutateAsync({
+        ...(nameDirty ? { name } : {}),
+        ...(permissionsDirty ? { changes } : {}),
+      });
+      reset({ name: saved.name });
+      setChanges(NO_CHANGES);
     } catch (error) {
       // The hooks have toasted everything but ROLE_EXISTS.
-      if (hasCode(error, "ROLE_EXISTS")) setError("name", { message: "A role with this name already exists." });
-      else if (hasCode(error, "ROLE_NOT_FOUND") && mounted.current) onGone();
+      if (hasCode(error, "ROLE_EXISTS")) {
+        setError("name", { message: "A role with this name already exists." }, { shouldFocus: true });
+      } else if (hasCode(error, "ROLE_NOT_FOUND") && mounted.current) onGone();
     }
+  }
+
+  async function onValid({ name }: Values) {
+    if (losesOwnAccess) setConfirming(true);
+    else await save(name);
   }
 
   return (
@@ -169,10 +199,11 @@ export function RoleEditor({
             {group.items.map((item) => (
               <PermissionRow
                 key={item.key}
-                item={item}
-                checked={keys.includes(item.key)}
+                item={known.has(item.key) ? item : { ...item, missing: true }}
+                checked={isOn(changes, current, item.key)}
                 disabled={pending}
-                onToggle={(on) => toggle(item.key, on)}
+                forEveryone={role?.key === "listener"}
+                onToggle={(on) => setChanges(withChange(changes, item.key, on, current))}
               />
             ))}
           </fieldset>
@@ -198,6 +229,12 @@ export function RoleEditor({
           </Button>
         </div>
       </form>
+      <OwnAccessDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        confirmLabel="Save changes"
+        onConfirm={() => save(getValues("name").trim())}
+      />
       {role ? <DeleteRoleDialog role={role} open={deleting} onOpenChange={setDeleting} onGone={onGone} /> : null}
     </AdminCard>
   );

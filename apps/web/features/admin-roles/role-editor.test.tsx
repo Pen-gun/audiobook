@@ -1,10 +1,12 @@
 import { PERMISSION_DESCRIPTIONS, type AdminRole, type PermissionKey } from "@audiobook/shared";
+import { MutationObserver } from "@tanstack/react-query";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, http } from "msw";
 import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { qk } from "@/lib/query-keys";
+import { adminMe } from "@/test/admin";
 import { API, fail, ok } from "@/test/msw/envelope";
 import { item, listener, moderator, setup, type Options } from "./roles-test-setup";
 
@@ -91,6 +93,84 @@ describe("role editor", () => {
     expect(box("role:manage")).toHaveAccessibleDescription(warning);
   });
 
+  it("adds that every new account is affected, on the role new accounts get", async () => {
+    setup({ url: "?role=r1" });
+    await ready();
+    await userEvent.click(box("role:manage"));
+    expect(box("role:manage")).toHaveAccessibleDescription(
+      "People with this permission can give themselves any permission. Every new account gets this role, so that would be everyone who signs up.",
+    );
+  });
+
+  it("lists a permission that no longer exists under OTHER, says what to do, and can drop it", async () => {
+    const { sent } = setup({
+      url: "?role=r2",
+      roles: [{ ...moderator, permissionKeys: ["book:old" as PermissionKey, "user:read"] }],
+    });
+    const gone = within(await screen.findByRole("group", { name: "OTHER" })).getByRole("checkbox");
+    expect(gone).toHaveAccessibleDescription("This permission no longer exists. Untick it to save.");
+    await userEvent.click(gone);
+    expect(gone).not.toHaveAccessibleDescription();
+    await userEvent.click(button("Save changes"));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]!.body).toEqual({ permissionKeys: ["user:read"] });
+  });
+
+  it("a refusal by the API's validator shows plain words, not its raw text", async () => {
+    setup({
+      url: "?role=r2",
+      handlers: [http.patch(`${API}/admin/roles/:id`, () => fail(400, '[{"code":"invalid_value"}]'))],
+    });
+    await ready();
+    await userEvent.click(box("user:ban"));
+    await userEvent.click(button("Save changes"));
+    expect(await screen.findByText("That couldn't be saved. Check your changes and try again.")).toBeInTheDocument();
+    expect(screen.queryByText(/invalid_value/)).not.toBeInTheDocument();
+  });
+
+  it("does not give back a permission that was removed elsewhere since the page loaded", async () => {
+    const { db, sent } = setup({ url: "?role=r2" });
+    await ready();
+    await userEvent.click(box("genre:manage"));
+    db.roles = [{ ...moderator, permissionKeys: ["user:read"] }];
+    await userEvent.click(button("Save changes"));
+    await screen.findByText("Role saved.");
+    expect(sent).toEqual([{ method: "PATCH", id: "r2", body: { permissionKeys: ["genre:manage", "user:read"] } }]);
+    expect(box("book:publish")).not.toBeChecked();
+  });
+
+  it("asks before you take role:manage away from yourself", async () => {
+    const own = { ...moderator, permissionKeys: ["role:manage", "user:read"] as PermissionKey[] };
+    const { sent } = setup({
+      url: "?role=r2",
+      roles: [listener, own],
+      me: { ...adminMe, roles: [{ key: "moderator", name: "Moderator" }] },
+    });
+    await ready();
+    await userEvent.click(box("role:manage"));
+    await userEvent.click(button("Save changes"));
+    const dialog = await screen.findByRole("dialog", { name: "Remove your own access to roles?" });
+    expect(sent).toEqual([]);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+    await screen.findByText("Role saved.");
+    expect(sent).toEqual([{ method: "PATCH", id: "r2", body: { permissionKeys: ["user:read"] } }]);
+  });
+
+  it("does not ask when another of your roles still gives role:manage", async () => {
+    const { sent } = setup({
+      url: "?role=r2",
+      roles: [
+        { ...moderator, permissionKeys: ["role:manage"] },
+        { ...listener, id: "r5", key: "boss", permissionKeys: ["role:manage"] },
+      ],
+      me: { ...adminMe, roles: [{ key: "moderator", name: "Moderator" }, { key: "boss", name: "Boss" }] },
+    });
+    await ready();
+    await userEvent.click(box("role:manage"));
+    await userEvent.click(button("Save changes"));
+    await waitFor(() => expect(sent).toHaveLength(1));
+  });
+
   it("keeps a permission the catalogue does not know, and sends it back", async () => {
     const odd = "audit:read" as PermissionKey;
     const { sent } = setup({ url: "?role=r2", roles: [{ ...moderator, permissionKeys: [odd, "user:read"] }] });
@@ -119,11 +199,11 @@ describe("role editor", () => {
     await userEvent.type(nameField(), "s{Enter}{Enter}");
     await screen.findByText("Role saved.");
     expect(sent).toEqual([
-      { method: "PATCH", id: "r2", body: { name: "Moderators", permissionKeys: moderator.permissionKeys } },
+      { method: "PATCH", id: "r2", body: { name: "Moderators" } },
     ]);
   });
 
-  it("follows the server while untouched, and keeps unsaved edits when it changes", async () => {
+  it("follows the server while untouched, and keeps unsaved changes over the latest version", async () => {
     const { db, qc } = setup({ url: "?role=r2" });
     await ready();
     const refetch = () => act(() => qc.invalidateQueries({ queryKey: qk.admin.roles }));
@@ -135,7 +215,7 @@ describe("role editor", () => {
     await refetch();
     await waitFor(async () => expect(await item("Moderator")).toHaveTextContent("9 people"));
     expect(box("genre:manage")).toBeChecked();
-    expect(box("user:read")).toBeChecked();
+    expect(box("user:read")).not.toBeChecked();
   });
 
   it("ROLE_EXISTS shows under the name and keeps the edits", async () => {
@@ -151,6 +231,7 @@ describe("role editor", () => {
     await userEvent.click(button("Save changes"));
     await waitFor(() => expect(nameField()).toHaveAccessibleDescription("A role with this name already exists."));
     expect(nameField()).toHaveValue("Author");
+    expect(nameField()).toHaveFocus();
     // Not toasted as well.
     expect(screen.getAllByText(/A role with this name already exists/)).toHaveLength(1);
   });
@@ -347,7 +428,7 @@ describe("switching with unsaved changes", () => {
     expect(nameField()).toHaveValue("");
   });
 
-  it("a create that finishes after its form was discarded leaves the open role alone", async () => {
+  it("cannot discard changes that are being saved, and then goes where was asked", async () => {
     const { updates } = setup({
       handlers: [
         http.post(`${API}/admin/roles`, async () => {
@@ -362,11 +443,26 @@ describe("switching with unsaved changes", () => {
     await userEvent.type(nameField(), "Late");
     await userEvent.click(button("Create role"));
     await userEvent.click(await item("Author"));
-    await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Discard" }));
-    await editor("Author");
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("button", { name: "Discard" })).toBeDisabled();
     expect(await screen.findByText("Role created.")).toBeInTheDocument();
-    expect(updates.at(-1)?.searchParams.get("role")).toBe("r3");
     expect(await editor("Author")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(updates.at(-1)?.searchParams.get("role")).toBe("r3");
+  });
+
+  it("a request still running for another role does not swallow a save", async () => {
+    const { qc, sent } = setup({ url: "?role=r2" });
+    await ready();
+    // As left behind by an earlier visit to the page.
+    void new MutationObserver(qc, {
+      mutationKey: ["admin", "roles", "write", "r3"],
+      mutationFn: () => new Promise(() => {}),
+    }).mutate();
+    await userEvent.click(box("genre:manage"));
+    await userEvent.click(button("Save changes"));
+    await screen.findByText("Role saved.");
+    expect(sent).toHaveLength(1);
   });
 
   it("goes straight back to the list with nothing changed", async () => {
@@ -375,5 +471,27 @@ describe("switching with unsaved changes", () => {
     await userEvent.click(button("Roles"));
     expect(await screen.findByText("Select a role to see what it can do.")).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+});
+
+describe("focus on a phone, where the list and the editor take turns", () => {
+  beforeEach(() => {
+    vi.spyOn(window, "matchMedia").mockImplementation((query) => ({ matches: false, media: query }) as MediaQueryList);
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it("goes to the editor's heading on open, and back to the role in the list", async () => {
+    setup();
+    await userEvent.click(await item("Moderator"));
+    await waitFor(() => expect(screen.getByRole("heading", { level: 2, name: "Moderator" })).toHaveFocus());
+    await userEvent.click(button("Roles"));
+    await waitFor(async () => expect(await item("Moderator")).toHaveFocus());
+  });
+
+  it("does not take the focus when the page opens on a role", async () => {
+    setup({ url: "?role=r2" });
+    await ready();
+    await act(() => new Promise((r) => setTimeout(r, 30)));
+    expect(document.body).toHaveFocus();
   });
 });

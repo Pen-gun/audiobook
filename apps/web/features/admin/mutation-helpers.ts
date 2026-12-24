@@ -23,9 +23,18 @@ export function hasCode(error: unknown, code: string): boolean {
   return error instanceof ApiError && error.code === code;
 }
 
+/**
+ * The message to show for an error. A 400 without a code comes from the API's validator, whose text is a dump
+ * of the rule that failed, so it gets plain words instead.
+ */
+export function errorText(error: ApiError): string {
+  if (error.status === 400 && !error.code) return "That couldn't be saved. Check your changes and try again.";
+  return error.message;
+}
+
 /** For mutations with `meta: { toast: false }`. A ban is left to the global handler, which has its own toast. */
 export function toastError(error: unknown): void {
-  if (error instanceof ApiError && error.code !== "BANNED") toast.error(error.message);
+  if (error instanceof ApiError && error.code !== "BANNED") toast.error(errorText(error));
 }
 
 /**

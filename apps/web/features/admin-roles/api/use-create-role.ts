@@ -6,13 +6,13 @@ import { toast } from "sonner";
 import { hasCode, trackUser } from "@/features/admin/mutation-helpers";
 import { client } from "@/lib/rpc";
 import { unwrap } from "@/lib/unwrap";
-import { roleWriteFailed, writeRole } from "./role-cache";
+import { roleWriteFailed, roleWriteKey, writeRole } from "./role-cache";
 
 /** Creates a role. `ROLE_EXISTS` is not toasted: the form shows it under the name. */
 export function useCreateRole() {
   const qc = useQueryClient();
   return useMutation({
-    mutationKey: ["admin", "roles", "write"],
+    mutationKey: roleWriteKey(null),
     meta: { toast: false },
     mutationFn: async (body: RoleBody) => (await unwrap(client.api.admin.roles.$post({ json: body }))).role,
     onMutate: () => ({ sameUser: trackUser(qc) }),

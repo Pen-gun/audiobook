@@ -22,6 +22,7 @@ export function RoleList({
           <li key={role.id}>
             <button
               type="button"
+              data-role-id={role.id}
               aria-current={selected || undefined}
               onClick={() => onSelect(role.id)}
               className={cn(

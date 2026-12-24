@@ -6,8 +6,11 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useMe } from "@/features/access-control/api/use-me";
 import { usePermissions } from "@/features/access-control/api/use-permissions";
+import { isOn, NO_CHANGES, withChange, type Changes } from "@/features/admin/changes";
 import { AdminCard } from "@/features/admin/components/admin-card";
+import { OwnAccessDialog } from "@/features/admin/components/own-access-dialog";
 import { useAdminRoles } from "@/features/admin-roles/api/use-admin-roles";
 import type { AdminRole, AdminUser } from "@/lib/api-types";
 import { useSetUserRoles } from "../api/use-set-user-roles";
@@ -39,29 +42,36 @@ type Row = Pick<AdminRole, "id" | "name"> & { isSystem?: boolean };
 
 function RolesForm({ user, roles }: { user: AdminUser; roles: AdminRole[] }) {
   const fieldId = useId();
+  const me = useMe();
   const setRoles = useSetUserRoles(user.id);
-  // What the admin chose, or null while nothing is changed: then the boxes follow the user as it is refetched.
-  const [draft, setDraft] = useState<ReadonlySet<string> | null>(null);
+  const [changes, setChanges] = useState<Changes>(NO_CHANGES);
+  const [confirming, setConfirming] = useState(false);
 
   const held = new Set(user.roles.map((r) => r.id));
   const known = new Set(roles.map((r) => r.id));
-  // A role newer than the role list still shows, so saving does not quietly take it away.
+  // A role newer than the role list still shows, so nothing the user has is out of sight.
   const rows: Row[] = [...roles, ...user.roles.filter((r) => !known.has(r.id))];
-  const checked = draft ?? held;
-  // Only what is on screen counts: a chosen role that was deleted meanwhile is gone from the list and not sent.
-  const dirty = rows.some((r) => checked.has(r.id) !== held.has(r.id));
+  // Only what is on screen counts: a ticked role that was deleted meanwhile is gone from the list and not sent.
+  const pendingChanges: Changes = new Map(
+    rows.flatMap((r) => (changes.has(r.id) && changes.get(r.id) !== held.has(r.id) ? [[r.id, changes.get(r.id)!]] : [])),
+  );
+  const dirty = pendingChanges.size > 0;
 
-  function toggle(id: string, on: boolean) {
-    const next = new Set(checked);
-    if (on) next.add(id);
-    else next.delete(id);
-    setDraft(rows.some((r) => next.has(r.id) !== held.has(r.id)) ? next : null);
-  }
+  const managing = roles.filter((r) => r.permissionKeys.includes("role:manage"));
+  const losesOwnAccess =
+    me.data?.user.id === user.id &&
+    !me.data.user.isSuperAdmin &&
+    managing.some((r) => held.has(r.id)) &&
+    !managing.some((r) => isOn(changes, held, r.id));
 
-  function save() {
+  async function save() {
     if (setRoles.isPending) return;
-    const roleIds = rows.filter((r) => checked.has(r.id)).map((r) => r.id);
-    setRoles.mutate(roleIds, { onSuccess: () => setDraft(null) });
+    try {
+      await setRoles.mutateAsync(pendingChanges);
+      setChanges(NO_CHANGES);
+    } catch {
+      // Toasted by the hook. The choices stay.
+    }
   }
 
   return (
@@ -69,7 +79,8 @@ function RolesForm({ user, roles }: { user: AdminUser; roles: AdminRole[] }) {
       className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
-        save();
+        if (losesOwnAccess) setConfirming(true);
+        else void save();
       }}
     >
       <ul className="flex flex-col gap-3">
@@ -79,9 +90,9 @@ function RolesForm({ user, roles }: { user: AdminUser; roles: AdminRole[] }) {
             <li key={role.id} className="flex items-center gap-3">
               <Checkbox
                 id={id}
-                checked={checked.has(role.id)}
+                checked={isOn(changes, held, role.id)}
                 disabled={setRoles.isPending}
-                onCheckedChange={(value) => toggle(role.id, value === true)}
+                onCheckedChange={(value) => setChanges(withChange(changes, role.id, value === true, held))}
               />
               <Label htmlFor={id} className="min-w-0 break-words">
                 {role.name}
@@ -94,6 +105,7 @@ function RolesForm({ user, roles }: { user: AdminUser; roles: AdminRole[] }) {
       <Button type="submit" className="w-full md:w-auto md:self-end" disabled={!dirty} loading={setRoles.isPending}>
         Save roles
       </Button>
+      <OwnAccessDialog open={confirming} onOpenChange={setConfirming} confirmLabel="Save roles" onConfirm={save} />
     </form>
   );
 }
