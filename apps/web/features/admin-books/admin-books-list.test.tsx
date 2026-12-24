@@ -120,7 +120,7 @@ describe("AdminBooksView", () => {
       http.get(`${API}/me/permissions`, () => ok(permissions)),
     );
     const s = setup(searchParams);
-    render(<AdminBooksView />, { wrapper: s.wrapper });
+    render(<AdminBooksView permissions={permissions} />, { wrapper: s.wrapper });
     return { ...s, user: userEvent.setup() };
   }
   const second = { ...item, id: "b2", slug: "harbor", title: "Harbor Lights", source: "UPLOAD", status: "DRAFT" } as const;
@@ -203,9 +203,27 @@ describe("AdminBooksView", () => {
 
   it("header actions gated", async () => {
     serveBooks();
-    renderView({ permissions: { isSuperAdmin: false, permissions: ["book:create"] } });
+    renderView({ permissions: { isSuperAdmin: false, permissions: ["book:create", "book:update:own"] } });
     expect(await screen.findByRole("link", { name: "New book" })).toHaveAttribute("href", "/admin/books/new");
     expect(screen.queryByRole("link", { name: "Import from LibriVox" })).toBeNull();
+  });
+
+  it("someone who can only create books is told so, and no list is requested", async () => {
+    const seen = serveBooks();
+    const { queryClient } = renderView({ permissions: { isSuperAdmin: false, permissions: ["book:create"] } });
+    expect(await screen.findByRole("link", { name: "New book" })).toHaveAttribute("href", "/admin/books/new");
+    expect(screen.getByText("You can create books, but not open them")).toBeInTheDocument();
+    expect(screen.getByText("An editor will continue with each book you create.")).toBeInTheDocument();
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Status" })).toBeNull();
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    expect(seen).toEqual([]);
+  });
+
+  it.each(["book:update:own", "book:update:any", "book:publish"] as const)("%s opens the list", async (key) => {
+    serveBooks();
+    renderView({ permissions: { isSuperAdmin: false, permissions: [key] } });
+    expect(await screen.findByRole("link", { name: "The Silent Signal" })).toBeInTheDocument();
   });
 
   it("a moderator gets neither header action", async () => {

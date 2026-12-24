@@ -33,16 +33,24 @@ import { EditorCard } from "./editor-card";
 import { GenrePicker } from "./genre-picker";
 import { UnsavedGuard } from "./unsaved-guard";
 
-/** The book's text fields. Without a `book` it creates one. */
-export function DetailsCard({ book, canEdit }: { book?: AdminBook; canEdit: boolean }) {
+/** The book's text fields. Without a `book` it creates one, and `canOpen` says whether its editor may open next. */
+export function DetailsCard({
+  book,
+  canEdit,
+  canOpen = true,
+}: {
+  book?: AdminBook;
+  canEdit: boolean;
+  canOpen?: boolean;
+}) {
   return (
     <EditorCard title="Details">
-      {book ? <EditDetails book={book} canEdit={canEdit} /> : <NewDetails />}
+      {book ? <EditDetails book={book} canEdit={canEdit} /> : <NewDetails canOpen={canOpen} />}
     </EditorCard>
   );
 }
 
-function NewDetails() {
+function NewDetails({ canOpen }: { canOpen: boolean }) {
   const router = useRouter();
   const create = useCreateBook();
   const isMounted = useIsMounted();
@@ -50,9 +58,17 @@ function NewDetails() {
     <DetailsForm
       saved={EMPTY_FORM}
       submitLabel="Create book"
-      note="You can add a cover and chapters after you create the book."
+      note={
+        canOpen
+          ? "You can add a cover and chapters after you create the book."
+          : "You can create books, but not open them. An editor will add the cover and chapters."
+      }
       onSubmit={async (values) => {
         const book = await create.mutateAsync(toCreateBody(values));
+        if (!canOpen) {
+          toast("Book created. An editor will continue with it.");
+          return EMPTY_FORM;
+        }
         toast("Book created. Add chapters next.");
         if (isMounted()) router.replace(`/admin/books/${book.id}`); // not away from a page opened meanwhile
         return null;
@@ -102,8 +118,20 @@ function DetailsForm({
   const [pending, setPending] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const busy = useRef(false);
-  const form = useForm<FormValues>({ resolver: zodResolver(bookFormSchema), defaultValues: saved });
-  const { register, control, handleSubmit, getValues, reset } = form;
+  const creating = saved === EMPTY_FORM;
+  const form = useForm<FormValues>({
+    // Only what will be sent. An imported or older book may break a rule in a field nobody touched.
+    resolver: async (entered, context, options) => {
+      const keys = Object.keys(creating ? entered : dirtyFields(entered, saved)) as (keyof FormValues)[];
+      const schema = bookFormSchema.pick(Object.fromEntries(keys.map((key) => [key, true])) as Record<keyof FormValues, true>);
+      const result = await zodResolver(schema)(entered, context, options as never);
+      return Object.keys(result.errors).length > 0
+        ? { values: {}, errors: result.errors }
+        : { values: { ...entered, ...result.values }, errors: {} };
+    },
+    defaultValues: saved,
+  });
+  const { register, control, handleSubmit, getValues, reset, setFocus } = form;
   const { errors } = form.formState;
   const values = { ...saved, ...useWatch({ control }) } as FormValues;
   const dirty = dirtyFields(values, saved);
@@ -129,6 +157,7 @@ function DetailsForm({
     try {
       const next = await onSubmit(valid, dirtyFields(getValues(), saved));
       if (next === null) return setLeaving(true); // stays busy until the navigation lands
+      if (creating) setFocus("title"); // the form starts over. Before the reset, which forgets the inputs
       reset(next);
     } catch (err) {
       setMessage(err instanceof Error && err.message ? err.message : "Something went wrong. Try again.");
@@ -239,7 +268,7 @@ function DetailsForm({
       </fieldset>
       {readOnly ? null : (
         <div className="mt-6 flex md:justify-end">
-          <Button type="submit" loading={pending} disabled={!isDirty && saved !== EMPTY_FORM} className="w-full md:w-auto">
+          <Button type="submit" loading={pending} disabled={!isDirty && !creating} className="w-full md:w-auto">
             {submitLabel}
           </Button>
         </div>

@@ -134,7 +134,7 @@ describe("toPatch", () => {
 });
 
 describe("DetailsCard, new book", () => {
-  function renderNew(posts: unknown[] = []) {
+  function renderNew(posts: unknown[] = [], canOpen = true) {
     server.use(
       http.get(`${API}/me`, () => ok({ user: { id: "u1", name: "Ada" }, roles: [] })),
       http.get(`${API}/me/permissions`, () => ok(SUPER)),
@@ -144,7 +144,7 @@ describe("DetailsCard, new book", () => {
         return ok({ book: { ...adminBookFixture, id: "new-id" } }, 201);
       }),
     );
-    return { posts, ...renderWith(<DetailsCard canEdit />) };
+    return { posts, ...renderWith(<DetailsCard canEdit canOpen={canOpen} />) };
   }
 
   it("create redirects", async () => {
@@ -205,6 +205,24 @@ describe("DetailsCard, new book", () => {
     expect(h.replace).not.toHaveBeenCalled();
   });
 
+  it("someone who may not open the book stays on an empty form", async () => {
+    const { user, posts } = renderNew([], false);
+    expect(screen.getByText("You can create books, but not open them. An editor will add the cover and chapters.")).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Title"), "Walden");
+    await user.type(screen.getByLabelText("Author"), "Thoreau");
+    await user.click(screen.getByRole("button", { name: "Create book" }));
+    await waitFor(() => expect(h.toast).toHaveBeenCalledExactlyOnceWith("Book created. An editor will continue with it."));
+    await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue(""));
+    expect(screen.getByLabelText("Title")).toHaveFocus();
+    expect(h.replace).not.toHaveBeenCalled();
+    expect(fireEvent(window, new Event("beforeunload", { cancelable: true }))).toBe(true);
+    // Ready for the next one.
+    await user.type(screen.getByLabelText("Title"), "Emma");
+    await user.type(screen.getByLabelText("Author"), "Austen");
+    await user.click(screen.getByRole("button", { name: "Create book" }));
+    await waitFor(() => expect(posts).toHaveLength(2));
+  });
+
   it("a refused create says so and keeps what was typed", async () => {
     const { user } = renderNew();
     server.use(http.post(`${API}/admin/books`, () => fail(403, "Forbidden", "FORBIDDEN")));
@@ -231,6 +249,21 @@ describe("BookEditor details", () => {
     await waitFor(() => expect(save()).toBeDisabled());
     // Saved, so neither the tab nor a link asks any more.
     expect(fireEvent(window, new Event("beforeunload", { cancelable: true }))).toBe(true);
+  });
+
+  it("an old value over the limit does not block a change to another field", async () => {
+    const { user } = setup({ title: "x".repeat(201), authorName: "" });
+    await user.type(screen.getByLabelText("Narrator (optional)"), "!");
+    await user.click(save());
+    await waitFor(() => expect(patches).toEqual([{ narrator: "Nora Narrator!" }]));
+  });
+
+  it("a changed field is still checked", async () => {
+    const { user } = setup();
+    await user.clear(screen.getByLabelText("Title"));
+    await user.click(save());
+    expect(await screen.findByText("Enter a title.")).toBeInTheDocument();
+    expect(patches).toEqual([]);
   });
 
   it("typing a value back is not a change", async () => {
