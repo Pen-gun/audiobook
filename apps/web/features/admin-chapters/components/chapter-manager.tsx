@@ -28,6 +28,14 @@ export function ChapterManager({ book, canEdit }: { book: AdminBook; canEdit: bo
   // Kept after the dialog closes, so its title does not change while it fades out.
   const [deleting, setDeleting] = useState<AdminChapter | null>(null);
   const [asking, setAsking] = useState(false);
+  // The dialog came from the deleted row's menu, so there is nothing to give focus back to.
+  const heading = useRef<HTMLHeadingElement>(null);
+  const deleted = useRef(false);
+  useEffect(() => {
+    if (asking || !deleted.current) return;
+    deleted.current = false;
+    heading.current?.focus();
+  }, [asking]);
   /** The open add panel. A new key resets it after a chapter was added. */
   const [panel, setPanel] = useState<{ key: number; number: number } | null>(null);
   const addRef = useRef<HTMLButtonElement>(null);
@@ -58,12 +66,14 @@ export function ChapterManager({ book, canEdit }: { book: AdminBook; canEdit: bo
       return;
     }
     if (preview.playingId === chapter.id) preview.stop();
+    deleted.current = true;
     toast("Chapter deleted.");
   }
 
   return (
     <EditorCard
       title="Chapters"
+      headingRef={heading}
       aside={
         chapters.length > 0 ? (
           <p className="text-small text-muted-foreground">

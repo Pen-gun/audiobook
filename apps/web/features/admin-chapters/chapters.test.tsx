@@ -163,6 +163,7 @@ describe("delete", () => {
     await user.click(within(dialog).getByRole("button", { name: "Delete chapter" }));
     await waitFor(() => expect(h.toast).toHaveBeenCalledExactlyOnceWith("Chapter deleted."));
     expect(writes).toEqual([["DELETE", "c1"]]);
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Chapters" })).toHaveFocus());
     expect(titles()).toEqual(["The Relay", "Signal Lost"]);
     expect(screen.getByText("2 chapters · 40 min")).toBeInTheDocument();
     expect(qc.getQueryState(qk.admin.books.list({}))?.isInvalidated).toBe(true);
@@ -326,6 +327,25 @@ describe("reorder", () => {
     expect(writes).toEqual([]); // queued behind the rename
     release();
     await waitFor(() => expect(writes).toEqual([{ chapterIds: ["c2", "c1", "c3"] }]));
+  });
+
+  it("a failed reorder undoes the order only, not a rename saved meanwhile", async () => {
+    const { user } = setup();
+    let refuse!: () => void;
+    const gate = new Promise<void>((r) => (refuse = r));
+    server.use(
+      http.put(`${API}/admin/books/b1/chapters/order`, async () => {
+        await gate;
+        return fail(500, "x");
+      }),
+    );
+    await menu(user, "Static", "Move down");
+    await menu(user, "Signal Lost", "Rename");
+    const box = await screen.findByRole("textbox", { name: "Title" });
+    await user.type(box, "!{Enter}"); // queued behind the reorder
+    refuse();
+    await waitFor(() => expect(titles()).toEqual(["Static", "The Relay", "Signal Lost!"]));
+    expect(writes).toEqual([["c3", { title: "Signal Lost!" }]]);
   });
 
   it("works by keyboard, with announcements", async () => {

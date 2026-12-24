@@ -28,9 +28,14 @@ export function forgetPublicBook(qc: QueryClient, slug: string): void {
   qc.removeQueries({ queryKey: qk.books.detail(slug) });
 }
 
-/** Stores the book an API write answered with. A refetch already running is older than it, so it is cancelled. */
+/**
+ * Stores the book an API write answered with, then fetches it again. A refetch already running is older, so it is
+ * cancelled. The new one is needed because the answers of two overlapping writes (a publish and a chapter rename)
+ * can arrive the other way round: whichever is last here, its refetch has both.
+ */
 export async function storeBook(qc: QueryClient, book: AdminBook): Promise<void> {
   const queryKey = qk.admin.books.detail(book.id);
   await qc.cancelQueries({ queryKey });
   qc.setQueryData<AdminBook>(queryKey, book);
+  void qc.invalidateQueries({ queryKey });
 }

@@ -1,6 +1,6 @@
 import type { AdminBook, BookStatus, PermissionKey, Permissions } from "@audiobook/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http } from "msw";
 import type { ReactElement } from "react";
@@ -281,6 +281,19 @@ describe("BookEditor details", () => {
     expect(screen.getByRole("radio", { name: "Free" })).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Add genres" })).toBeNull();
+  });
+
+  it("another user in this tab never gets the first one's controls", async () => {
+    setup({}, SUPER, "u1");
+    expect(save()).toBeInTheDocument();
+    await waitFor(() => expect(qc.getQueryData(qk.permissions)).toBeDefined());
+    // Signed in as someone else in a second tab: their permissions have not loaded yet.
+    server.use(http.get(`${API}/me/permissions`, () => new Promise<never>(() => {})));
+    qc.removeQueries({ queryKey: qk.permissions });
+    act(() => qc.setQueryData(qk.me, { user: { id: "u2", name: "Bo" }, roles: [] }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull());
+    expect(screen.queryByRole("button", { name: "Archive book" })).toBeNull();
+    expect(screen.getByLabelText("Title")).toBeDisabled();
   });
 
   it("shows not found when the API stops serving the book", async () => {

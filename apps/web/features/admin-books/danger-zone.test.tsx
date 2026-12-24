@@ -74,6 +74,7 @@ describe("archive", () => {
     await waitFor(() => expect(h.toast).toHaveBeenCalledExactlyOnceWith("Book archived."));
     expect(writes).toEqual([{ status: "ARCHIVED" }]);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Danger zone" })).toHaveFocus());
     expect(screen.getByText("Archived")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Archive book" })).toBeNull();
     for (const key of PUBLIC) expect(qc.getQueryState(key)?.isInvalidated).toBe(true);
@@ -156,6 +157,37 @@ describe("delete permanently", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Only archived books can be deleted");
     expect(h.replace).not.toHaveBeenCalled();
     expect(qc.getQueryState(qk.home)?.isInvalidated).toBe(false);
+  });
+});
+
+describe("overlapping writes", () => {
+  it("a publish answered before a rename, but received after it, does not bring the old title back", async () => {
+    const { user } = setup();
+    const renamed = adminBookFixture.chapters.map((c) => (c.id === "c1" ? { ...c, title: "Overture" } : c));
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    server.use(
+      http.post(`${API}/admin/books/b1/status`, async () => {
+        await gate;
+        return ok({ book: { ...adminBookFixture, status: "PUBLISHED" } }); // read before the rename
+      }),
+      http.patch(`${API}/admin/books/b1/chapters/c1`, () => ok({ chapter: renamed[0] })),
+      http.get(`${API}/admin/books/b1`, () =>
+        ok({ book: { ...adminBookFixture, status: "PUBLISHED", chapters: renamed } }),
+      ),
+    );
+    await user.click(screen.getByRole("button", { name: "Publish" }));
+    await user.click(screen.getByRole("button", { name: "Options for Static" }));
+    await user.click(screen.getByRole("menuitem", { name: "Rename" }));
+    const editor = await screen.findByDisplayValue("Static");
+    await user.clear(editor);
+    await user.type(editor, "Overture{Enter}");
+    await screen.findByRole("button", { name: "Options for Overture" });
+    release();
+    await waitFor(() => expect(h.toast).toHaveBeenCalledWith("Book published."));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Options for Overture" })).toBeInTheDocument());
+    await waitFor(() => expect(qc.isFetching()).toBe(0));
+    expect(screen.getByRole("button", { name: "Options for Overture" })).toBeInTheDocument();
   });
 });
 

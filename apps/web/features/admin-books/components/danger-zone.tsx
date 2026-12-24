@@ -2,7 +2,7 @@
 
 import type { AdminBook } from "@audiobook/shared";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
@@ -19,11 +19,20 @@ export function DangerZone({ book, abilities }: { book: AdminBook; abilities: Bo
   const [open, setOpen] = useState<"archive" | "delete" | null>(null);
   const close = () => setOpen(null);
 
+  // Archiving removes the button the dialog came from, and for some people this whole card.
+  const heading = useRef<HTMLHeadingElement>(null);
+  const archived = useRef(false);
+  useEffect(() => {
+    if (open !== null || !archived.current) return;
+    archived.current = false;
+    (heading.current ?? document.getElementById("main"))?.focus();
+  }, [open]);
+
   const canArchive = abilities.canArchive && book.status !== "ARCHIVED";
   if (!canArchive && !abilities.canDeletePermanently) return null;
 
   return (
-    <EditorCard title="Danger zone">
+    <EditorCard title="Danger zone" headingRef={heading}>
       <div className="flex flex-col items-start gap-2">
         {canArchive ? (
           <Button type="button" variant="secondary" onClick={() => setOpen("archive")}>
@@ -45,6 +54,7 @@ export function DangerZone({ book, abilities }: { book: AdminBook; abilities: Bo
         destructive
         onConfirm={async () => {
           await setStatus.mutateAsync("ARCHIVED");
+          archived.current = true;
           toast("Book archived.");
         }}
       />

@@ -21,6 +21,7 @@ import { StatusCard } from "./status-card";
 
 /** Who the server page rendered for. Used until the live session and permissions have loaded. */
 export type EditorAccess = { meId: string; permissions: Permissions };
+const NONE: Permissions = { isSuperAdmin: false, permissions: [] };
 
 export function BookEditor({ id, access }: { id: string; access: EditorAccess }) {
   const query = useAdminBook(id);
@@ -44,9 +45,10 @@ export function BookEditor({ id, access }: { id: string; access: EditorAccess })
 function Editor({ book, access }: { book: AdminBook; access: EditorAccess }) {
   const me = useMe();
   const live = usePermissions();
-  const abilities = live.isLoading
-    ? bookAbilities(access.permissions, access.meId, book)
-    : bookAbilities(live, me.data?.user.id ?? "", book);
+  const meId = me.data?.user.id;
+  // The server's answer stands in only for the user it was given for, never for one who signed in since.
+  const fallback = me.data === undefined || meId === access.meId ? access.permissions : NONE;
+  const abilities = bookAbilities(live.isLoading ? fallback : live, meId ?? access.meId, book);
 
   return (
     <>
