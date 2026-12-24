@@ -33,6 +33,9 @@ export function renderBook({ book = detailFixture, me = null, permissions = [], 
     http.get(`${API}/me`, () => (me ? ok(me) : fail(401, "Unauthorized"))),
     http.get(`${API}/me/permissions`, () => ok({ isSuperAdmin: false, permissions })),
     ...handlers,
+    // Quiet defaults, after the test's own handlers.
+    http.get(`${API}/reviews`, () => ok({ items: [], nextCursor: null })),
+    http.get(`${API}/reviews/mine/:id`, () => ok({ review: null })),
   );
   const view = render(
     <QueryClientProvider client={qc}>

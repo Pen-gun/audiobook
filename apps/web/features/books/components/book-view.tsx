@@ -1,6 +1,7 @@
 "use client";
 
 import { Container } from "@/components/container";
+import { ReviewsSection } from "@/features/reviews/components/reviews-section";
 import { BookmarkList } from "@/features/bookmarks/components/bookmark-list";
 import { useBook } from "../api/use-book";
 import { AboutBook } from "./about-book";
@@ -31,6 +32,7 @@ export function BookView({ slug }: { slug: string }) {
           <AboutBook description={book.description} />
           <ChapterList book={book} />
           <BookmarkList book={book} />
+          <ReviewsSection book={book} />
         </div>
       </div>
     </Container>
