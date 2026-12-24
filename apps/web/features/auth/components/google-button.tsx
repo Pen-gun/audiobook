@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { GOOGLE_FAILED } from "../auth-error";
 import { authClient } from "@/lib/auth-client";
 import { GOOGLE_AUTH_ENABLED } from "@/lib/env";
 import { safeReturnTo } from "@/lib/return-to";
@@ -37,7 +38,7 @@ export function GoogleButton({ returnTo }: { returnTo: string }) {
       if (res.error) throw new Error(res.error.message);
       // On success the browser is navigating away; stay pending.
     } catch {
-      toast.error("Google sign-in didn't work. Try again or use your email.");
+      toast.error(GOOGLE_FAILED);
       busy.current = false;
       setPending(false);
     }
