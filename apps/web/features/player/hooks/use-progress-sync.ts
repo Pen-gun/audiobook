@@ -9,6 +9,7 @@ import { qk } from "@/lib/query-keys";
 import { client } from "@/lib/rpc";
 import { unwrap } from "@/lib/unwrap";
 import { SYNC_MS } from "../constants";
+import { cancelPlayRequest } from "../play-request";
 import { currentChapter, effectiveDuration, usePlayer } from "../store";
 
 export type SaveReason = "interval" | "pause" | "seek" | "chapter" | "close" | "pagehide" | "ended";
@@ -45,6 +46,7 @@ export function clearUnavailable(bookId: string): void {
 onIdentityChange(() => {
   unavailable.clear();
   cancelPendingSeek();
+  cancelPlayRequest();
   held = false;
   // No save here: the session that could save is already gone. Sign-out saves first (holdProgressSync).
   usePlayer.getState().close();
@@ -124,6 +126,7 @@ export async function holdProgressSync(): Promise<() => void> {
 export function closePlayer(): void {
   saveProgressNow("close");
   cancelPendingSeek();
+  cancelPlayRequest();
   usePlayer.getState().close();
 }
 

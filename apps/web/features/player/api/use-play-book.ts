@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useRef, useState } from "react";
+import { useCallback } from "react";
 import { toast } from "sonner";
 import { useRequireListener } from "@/features/auth/hooks/use-gate";
 import { ApiError } from "@/lib/api-error";
@@ -10,6 +10,7 @@ import { qk } from "@/lib/query-keys";
 import { client } from "@/lib/rpc";
 import { unwrap } from "@/lib/unwrap";
 import { cancelPendingSeek, clearUnavailable, saveProgressNow } from "../hooks/use-progress-sync";
+import { beginPlayRequest, endPlayRequest, isCurrentPlayRequest, usePlayRequest } from "../play-request";
 import { usePlayer } from "../store";
 
 type Start = { chapterId: string; positionSec: number };
@@ -26,23 +27,27 @@ function reportError(error: unknown) {
   toast.error("Something went wrong. Try again.");
 }
 
-/** The single entry point for starting playback (P1, P3 and P4 use it). */
+/**
+ * The single entry point for starting playback (P1, P3 and P4 use it). Any number of components may use it:
+ * the pending press is shared, and the latest press wins.
+ */
 export function usePlayBook(): {
   playBook(target: BookDetail | { slug: string }, start?: Start): Promise<void>;
+  /** A press somewhere in the tab is waiting for its book. */
   pending: boolean;
+  /** The slug of that book, so only its tile shows loading: `pendingSlug === book.slug`. */
+  pendingSlug: string | null;
 } {
   const queryClient = useQueryClient();
   const requireListener = useRequireListener();
-  const [pending, setPending] = useState(false);
-  const inFlight = useRef(false);
+  const pendingSlug = usePlayRequest((s) => s.slug);
 
   const playBook = useCallback(
     async (target: BookDetail | { slug: string }, start?: Start): Promise<void> => {
-      if (inFlight.current) return;
-      inFlight.current = true;
-      setPending(true);
+      const request = beginPlayRequest(target.slug);
       try {
         if (!(await requireListener("play"))) return;
+        if (!isCurrentPlayRequest(request)) return;
 
         let book: BookDetail;
         let resume: { chapterId?: string; positionSec?: number } = start ?? {};
@@ -60,12 +65,14 @@ export function usePlayBook(): {
                   staleTime: 0,
                 });
 
+          if (!isCurrentPlayRequest(request)) return;
           const player = usePlayer.getState();
           if (player.book?.id === book.id) {
-            // Same book: seek instead of reloading.
+            // Same book: no reload. In the loaded chapter a start is only a seek.
             if (start) {
-              const index = book.chapters.findIndex((c) => c.id === start.chapterId);
-              if (index >= 0) player.goToChapter(index, start.positionSec);
+              const index = player.book.chapters.findIndex((c) => c.id === start.chapterId);
+              if (index === player.chapterIndex) player.seek(start.positionSec);
+              else if (index >= 0) player.goToChapter(index, start.positionSec);
             }
             if (start || player.status !== "playing") usePlayer.getState().play();
             return;
@@ -85,11 +92,13 @@ export function usePlayBook(): {
               })
               .then((res) => res.progress)
               .catch(() => null);
+            if (!isCurrentPlayRequest(request)) return;
             // Completed or empty progress starts the book from the beginning.
             resume = progress && !progress.completedAt ? progress : {};
           }
         } catch (error) {
-          reportError(error);
+          // A superseded press is no longer the user's business.
+          if (isCurrentPlayRequest(request)) reportError(error);
           return;
         }
 
@@ -104,12 +113,11 @@ export function usePlayBook(): {
         usePlayer.getState().load(book, resume);
         usePlayer.getState().play();
       } finally {
-        inFlight.current = false;
-        setPending(false);
+        endPlayRequest(request);
       }
     },
     [queryClient, requireListener],
   );
 
-  return { playBook, pending };
+  return { playBook, pending: pendingSlug !== null, pendingSlug };
 }

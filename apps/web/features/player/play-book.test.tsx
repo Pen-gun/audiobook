@@ -5,6 +5,7 @@ import { http } from "msw";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { applyIdentity } from "@/features/access-control/api/apply-identity";
 import { useGate } from "@/features/auth/hooks/use-gate";
 import type { BookDetail } from "@/lib/api-types";
 import { makeQueryClient } from "@/lib/query-client";
@@ -13,8 +14,8 @@ import { API, fail, ok } from "@/test/msw/envelope";
 import { server } from "@/test/msw/server";
 import { usePlayBook } from "./api/use-play-book";
 import { BookmarkButton } from "./components/bookmark-button";
-import { resetProgressSync, saveProgressNow, useProgressSync } from "./hooks/use-progress-sync";
-import { initialState, usePlayer } from "./store";
+import { closePlayer, resetProgressSync, saveProgressNow, useProgressSync } from "./hooks/use-progress-sync";
+import { initialState, usePlayer, wantsPlayback } from "./store";
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
 
@@ -149,7 +150,70 @@ describe("usePlayBook", () => {
     expect(toast.error).not.toHaveBeenCalled();
   });
 
-  it("ignores a second call while one is in flight", async () => {
+  describe("the latest press wins", () => {
+    /** Answers each book after its delay; b1 is slow, b2 is fast. */
+    function books(opts: { failB1?: boolean } = {}) {
+      server.use(
+        http.get(`${API}/books/:slug`, async ({ params }) => {
+          const slow = params.slug === b1.slug;
+          await new Promise((r) => setTimeout(r, slow ? 60 : 10));
+          if (slow && opts.failB1) return fail(404, "nope", "NOT_FOUND");
+          return ok({ book: slow ? b1 : b2 });
+        }),
+      );
+    }
+
+    it("across hook instances, a slow earlier press never replaces a later one", async () => {
+      books();
+      const first = setup().result;
+      const second = setup().result;
+      const load = vi.spyOn(usePlayer.getState(), "load");
+      let a: Promise<void> = Promise.resolve();
+      act(() => {
+        a = first.current.playBook({ slug: b1.slug });
+      });
+      await waitFor(() => expect(second.current.pendingSlug).toBe(b1.slug));
+      let b: Promise<void> = Promise.resolve();
+      act(() => {
+        b = second.current.playBook({ slug: b2.slug });
+      });
+      await waitFor(() => expect(first.current.pendingSlug).toBe(b2.slug));
+      await act(() => b);
+      expect(s().book?.id).toBe("b2");
+      expect(first.current).toMatchObject({ pending: false, pendingSlug: null });
+      await act(() => a);
+      expect(s().book?.id).toBe("b2");
+      expect(load).toHaveBeenCalledTimes(1);
+    });
+
+    it("a superseded press fails silently", async () => {
+      books({ failB1: true });
+      const { result } = setup();
+      await act(() => Promise.all([result.current.playBook({ slug: b1.slug }), result.current.playBook({ slug: b2.slug })]));
+      expect(s().book?.id).toBe("b2");
+      expect(toast.error).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["signing out", () => applyIdentity(qc, null)],
+      ["closing the player", () => closePlayer()],
+    ])("%s drops a pending press, without a toast", async (_name, interrupt) => {
+      books();
+      const { result } = setup();
+      let p: Promise<void> = Promise.resolve();
+      act(() => {
+        p = result.current.playBook({ slug: b1.slug });
+      });
+      await waitFor(() => expect(result.current.pending).toBe(true));
+      act(() => interrupt());
+      expect(result.current.pending).toBe(false);
+      await act(() => p);
+      expect(s().book).toBeNull();
+      expect(toast.error).not.toHaveBeenCalled();
+    });
+  });
+
+  it("two presses on the same book fetch and load it once", async () => {
     let fetches = 0;
     server.use(
       http.get(`${API}/books/:slug`, async () => {
@@ -180,6 +244,21 @@ describe("usePlayBook", () => {
     expect(s().autoplay).toBe(true);
     expect(progressCalls).toEqual([]);
   });
+
+  it.each(["playing", "paused", "loading"] as const)(
+    "a start in the chapter that is already %s only seeks",
+    async (status) => {
+      const { result } = setup();
+      usePlayer.getState().load(b1, { chapterId: "c2", positionSec: 10 });
+      if (status !== "loading") usePlayer.getState().setStatus(status);
+      usePlayer.getState().setDuration(900);
+      await act(() => result.current.playBook(b1, { chapterId: "c2", positionSec: 40 }));
+      // No reload: a reload would reset the duration and go through "loading".
+      expect(s()).toMatchObject({ chapterIndex: 1, position: 40, duration: 900 });
+      expect(s().status).toBe(status === "loading" ? "loading" : "playing");
+      expect(wantsPlayback(s())).toBe(true);
+    },
+  );
 
   it("same book without start just resumes a paused player", async () => {
     const { result } = setup();
@@ -267,6 +346,16 @@ describe("usePlayBook", () => {
       saveProgressNow("pause");
       await advance(50);
       expect(puts).toHaveLength(2);
+    });
+
+    it("a start in the loaded chapter saves the seek", async () => {
+      render(<Host />, { wrapper });
+      const { result } = setup();
+      usePlayer.getState().load(b1, { chapterId: "c2", positionSec: 10 });
+      usePlayer.getState().setStatus("playing");
+      await act(() => result.current.playBook(b1, { chapterId: "c2", positionSec: 400 }));
+      await advance(1100);
+      expect(puts).toEqual([{ bookId: "b1", body: { chapterId: "c2", positionSec: 400 } }]);
     });
 
     it("book switch cancels the pending seek timer", async () => {
