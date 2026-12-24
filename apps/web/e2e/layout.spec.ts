@@ -40,8 +40,8 @@ test("error boundary shows fallback and Try again recovers", async ({ page, cont
 test("focus moves to main on navigation", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("#main")).not.toBeFocused();
-  await page.getByRole("link", { name: "Design system" }).click();
-  await expect(page).toHaveURL(/\/dev\/design/);
+  await page.getByRole("contentinfo").getByRole("link", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/sign-in/);
   await expect(page.locator("#main")).toBeFocused();
 });
 
