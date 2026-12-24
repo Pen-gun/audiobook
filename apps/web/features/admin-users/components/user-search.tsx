@@ -2,11 +2,9 @@
 
 import { Search } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useDebounceCallback } from "usehooks-ts";
 import { Input } from "@/components/ui/input";
 import { clean } from "@/features/search/browse-query";
-
-const TYPING_DELAY_MS = 300;
+import { useWriteSoon } from "@/features/search/hooks/use-write-soon";
 
 /**
  * The user search box. Typed text is local and reaches the URL after a pause, or at once on Enter. A `q` that
@@ -24,7 +22,7 @@ export function UserSearch({ q, setQ }: { q: string | null; setQ: (value: string
     written.current = clean(value);
     void setQRef.current(written.current);
   }, []);
-  const writeSoon = useDebounceCallback(write, TYPING_DELAY_MS);
+  const writeSoon = useWriteSoon(write);
 
   useEffect(() => {
     if (q === written.current) return;
@@ -53,9 +51,6 @@ export function UserSearch({ q, setQ }: { q: string | null; setQ: (value: string
           setText(event.target.value);
           writeSoon(event.target.value);
         }}
-        // Leaving the field ends the typing. A write still waiting would land after a link pressed next, and
-        // changing the URL then cancels that navigation.
-        onBlur={writeSoon.flush}
         className="pl-10"
       />
     </form>

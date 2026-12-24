@@ -3,13 +3,11 @@
 import { Search, X } from "lucide-react";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { useDebounceCallback } from "usehooks-ts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { clean, Q_MAX } from "../browse-query";
-
-const TYPING_DELAY_MS = 300;
+import { useWriteSoon } from "../hooks/use-write-soon";
 
 /**
  * The search box. What is typed is local state, so the URL (and with it the search) lags it by the debounce and
@@ -45,7 +43,7 @@ export function SearchField({
     written.current = next;
     void setQRef.current(next);
   }, []);
-  const writeSoon = useDebounceCallback(write, TYPING_DELAY_MS);
+  const writeSoon = useWriteSoon(write);
 
   useEffect(() => {
     if (q === written.current) return;
@@ -89,9 +87,6 @@ export function SearchField({
           setText(event.target.value);
           writeSoon(event.target.value);
         }}
-        // Leaving the field ends the typing. A write still waiting would land after a link pressed next, and
-        // changing the URL then cancels that navigation.
-        onBlur={writeSoon.flush}
         className={cn("h-12 pr-12 pl-11 [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-cancel-button]:appearance-none", className)}
       />
       {text ? (

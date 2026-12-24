@@ -405,18 +405,41 @@ describe("BrowseView", () => {
     expect(updates.at(-1)?.options.history).toBe("replace");
   });
 
-  it("commits at once when focus leaves the field, once", async () => {
+  it("drops a waiting write when a link or a table row is pressed, not for a new tab or a button", async () => {
+    vi.useFakeTimers();
     const setQ = vi.fn();
     const { wrapper } = setup();
-    render(<SearchField q={null} setQ={setQ} />, { wrapper });
+    render(
+      <>
+        <SearchField q={null} setQ={setQ} />
+        <a href="#x">Link</a>
+        <a href="#x" target="_blank" rel="noopener">
+          New tab
+        </a>
+        <button type="button">Button</button>
+        <table>
+          <tbody>
+            <tr>
+              <td>Row</td>
+            </tr>
+          </tbody>
+        </table>
+      </>,
+      { wrapper },
+    );
     const box = screen.getByRole("searchbox");
-    fireEvent.change(box, { target: { value: "dune" } });
-    expect(setQ).not.toHaveBeenCalled();
-    fireEvent.blur(box);
-    expect(setQ).toHaveBeenCalledExactlyOnceWith("dune");
-    fireEvent.blur(box);
-    await new Promise((r) => setTimeout(r, 350));
-    expect(setQ).toHaveBeenCalledTimes(1);
+    const typeThenPress = (text: string, init?: MouseEventInit) => {
+      setQ.mockClear();
+      fireEvent.change(box, { target: { value: `${box.getAttribute("value")}x` } });
+      fireEvent.click(screen.getByText(text), init);
+      act(() => void vi.advanceTimersByTime(300));
+      return setQ.mock.calls.length;
+    };
+    expect(typeThenPress("Link")).toBe(0);
+    expect(typeThenPress("Row")).toBe(0);
+    expect(typeThenPress("New tab")).toBe(1);
+    expect(typeThenPress("Link", { ctrlKey: true })).toBe(1);
+    expect(typeThenPress("Button")).toBe(1);
   });
 
   it("commits at once on Enter and on clear, and drops the pending write", async () => {

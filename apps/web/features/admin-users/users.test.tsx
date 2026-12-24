@@ -73,16 +73,15 @@ describe("users list", () => {
     expect(updates.at(-1)?.searchParams.get("q")).toBe("5%_");
   });
 
-  it("searches at once when focus leaves, so a link pressed right after typing is not undone by a late write", async () => {
+  it("a link pressed right after typing is not undone by a late write of the search", async () => {
     mockUsers();
     const { updates } = renderAdmin(<UsersView />);
-    const box = screen.getByRole("searchbox");
-    box.focus();
-    fireEvent.change(box, { target: { value: "ada" } });
-    fireEvent.blur(box);
-    await waitFor(() => expect(updates.at(-1)?.searchParams.get("q")).toBe("ada"), { timeout: 200 });
+    const link = await screen.findByRole("link", { name: "Ada Listener" });
+    link.addEventListener("click", (e) => e.preventDefault()); // jsdom cannot navigate
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "ada" } });
+    fireEvent.click(link);
     await new Promise((r) => setTimeout(r, 350));
-    expect(updates).toHaveLength(1);
+    expect(updates).toHaveLength(0);
   });
 
   it("searches at once on Enter", async () => {
