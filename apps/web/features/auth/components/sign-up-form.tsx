@@ -13,7 +13,7 @@ import { authClient } from "@/lib/auth-client";
 import { qk } from "@/lib/query-keys";
 import { returnToSuffix, safeReturnTo } from "@/lib/return-to";
 import { authErrorMessage } from "../auth-error";
-import { passwordLengthError, signUpSchema,type SignUpValues } from "../schemas";
+import { passwordLengthError, signUpSchema, type SignUpValues } from "../schemas";
 import { AuthField } from "./auth-field";
 import { AuthHeading } from "./auth-heading";
 import { FormAlert } from "./form-alert";

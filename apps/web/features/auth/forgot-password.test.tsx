@@ -122,28 +122,31 @@ describe("ForgotPasswordForm form", () => {
 describe("ForgotPasswordForm success view", () => {
   it("shows the same rendered view, with no toast or console output, for an accepted request and for an unknown-email error", async () => {
     const spies = (["log", "info", "warn", "error"] as const).map((m) => vi.spyOn(console, m).mockImplementation(() => {}));
-    const consoleCalls = () => spies.map((s) => s.mock.calls.length);
-    request.mockResolvedValue({ data: { status: true }, error: null } as never);
-    const first = setup("/books/x");
-    await submit(first.user);
-    await screen.findByRole("heading", { level: 1, name: "Check your email" });
-    const okHtml = first.container.innerHTML;
-    const okConsole = consoleCalls();
-    expect(toast.error).not.toHaveBeenCalled();
-    first.unmount();
-
-    for (const status of [400, 404, 500]) {
-      spies.forEach((s) => s.mockClear());
-      request.mockResolvedValue({ data: null, error: { status, code: "USER_NOT_FOUND" } } as never);
-      const next = setup("/books/x");
-      await submit(next.user);
+    try {
+      const consoleCalls = () => spies.map((s) => s.mock.calls.length);
+      request.mockResolvedValue({ data: { status: true }, error: null } as never);
+      const first = setup("/books/x");
+      await submit(first.user);
       await screen.findByRole("heading", { level: 1, name: "Check your email" });
-      expect(next.container.innerHTML).toBe(okHtml);
+      const okHtml = first.container.innerHTML;
+      const okConsole = consoleCalls();
       expect(toast.error).not.toHaveBeenCalled();
-      expect(consoleCalls()).toEqual(okConsole);
-      next.unmount();
+      first.unmount();
+
+      for (const status of [400, 404, 500]) {
+        spies.forEach((s) => s.mockClear());
+        request.mockResolvedValue({ data: null, error: { status, code: "USER_NOT_FOUND" } } as never);
+        const next = setup("/books/x");
+        await submit(next.user);
+        await screen.findByRole("heading", { level: 1, name: "Check your email" });
+        expect(next.container.innerHTML).toBe(okHtml);
+        expect(toast.error).not.toHaveBeenCalled();
+        expect(consoleCalls()).toEqual(okConsole);
+        next.unmount();
+      }
+    } finally {
+      spies.forEach((s) => s.mockRestore());
     }
-    spies.forEach((s) => s.mockRestore());
   });
 
   it("shows the wording, moves focus to the heading and keeps the sign-in link", async () => {

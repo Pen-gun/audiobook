@@ -7,18 +7,18 @@ import { E2E_USERS } from "./helpers/users";
 const API_DOWN = `API not reachable at ${API_URL}; start it with pnpm --filter @audiobook/api dev`;
 const RESET_ENDPOINT = /\/api\/auth\/request-password-reset/;
 const SEND = "Send reset link";
-const WEB_ORIGIN = "http://localhost:3001";
 
 // The browser calls the API cross-origin, so a fulfilled response needs the CORS headers (and the preflight an answer).
-const CORS = {
-  "access-control-allow-origin": WEB_ORIGIN,
+const corsHeaders = (baseURL: string) => ({
+  "access-control-allow-origin": new URL(baseURL).origin,
   "access-control-allow-credentials": "true",
   "access-control-allow-headers": "content-type",
   "access-control-allow-methods": "POST, OPTIONS",
-};
+});
 
 /** Answers the reset request with a fixed status; the preflight is answered too. */
-async function mockReset(page: Page, status: number, body: object = { status: true }) {
+async function mockReset(page: Page, baseURL: string, status: number, body: object = { status: true }) {
+  const CORS = corsHeaders(baseURL);
   await page.route(RESET_ENDPOINT, (route) =>
     route.request().method() === "OPTIONS"
       ? route.fulfill({ status: 204, headers: CORS })
@@ -75,8 +75,8 @@ test.describe("page (no API needed)", () => {
     await expect(link).toHaveAttribute("href", "/sign-in");
   });
 
-  test("a 429 shows the rate limit alert and no success view", async ({ page }) => {
-    await mockReset(page, 429, { message: "Too many requests" });
+  test("a 429 shows the rate limit alert and no success view", async ({ page, baseURL }) => {
+    await mockReset(page, baseURL!, 429, { message: "Too many requests" });
     await page.goto("/forgot-password");
     const main = page.getByRole("main");
     await main.getByLabel("Email").fill("ada@e2e.test");
@@ -91,7 +91,7 @@ test.describe("page (no API needed)", () => {
     const main = page.getByRole("main");
     await main.getByLabel("Email").fill("ada@e2e.test");
     await main.getByRole("button", { name: SEND }).click();
-    await expect(main.getByRole("alert")).toContainText("connection");
+    await expect(main.getByRole("alert")).toHaveText("You seem to be offline. Check your connection and try again.");
     await expect(main.getByRole("heading", { name: "Check your email" })).toHaveCount(0);
   });
 
@@ -108,8 +108,8 @@ test.describe("page (no API needed)", () => {
     expect(await axeViolations(page)).toEqual([]);
   });
 
-  test("axe is clean on the success view", async ({ page }) => {
-    await mockReset(page, 200);
+  test("axe is clean on the success view", async ({ page, baseURL }) => {
+    await mockReset(page, baseURL!, 200);
     await page.goto("/forgot-password");
     await page.getByLabel("Email").fill("ada@e2e.test");
     await page.getByRole("button", { name: SEND }).click();

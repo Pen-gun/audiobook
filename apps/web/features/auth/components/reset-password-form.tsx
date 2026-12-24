@@ -7,7 +7,7 @@ import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { authErrorMessage } from "../auth-error";
-import { passwordLengthError, resetPasswordSchema,type ResetPasswordValues } from "../schemas";
+import { passwordLengthError, resetPasswordSchema, type ResetPasswordValues } from "../schemas";
 import { AuthField } from "./auth-field";
 import { AuthHeading } from "./auth-heading";
 import { FormAlert } from "./form-alert";
