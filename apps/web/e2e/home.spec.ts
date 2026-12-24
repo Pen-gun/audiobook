@@ -184,6 +184,85 @@ test.describe("listener", () => {
   });
 });
 
+// This fixture can never play a book, so it never has one to continue: signed in, and always several books in the hero.
+test.describe("signed in with nothing to continue", () => {
+  test.use({ storageState: authFile("unverified") });
+
+  test("the whole of a dot takes a mouse click", async ({ page, isMobile }) => {
+    test.skip(isMobile, "for a mouse");
+    await skipUnlessApi(page);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/");
+    await expect(main(page).getByRole("heading", { level: 1, name: "Welcome back, Una" })).toBeVisible();
+    await ready(page);
+    const dots = main(page).getByRole("group", { name: "Choose a book" }).getByRole("button");
+    await hydrated(dots.nth(2));
+    await dots.first().scrollIntoViewIfNeeded();
+    // Near the top, the middle and near the bottom of the 32px target.
+    for (const [i, y] of [[1, 2], [2, 16], [3, 30]] as const) {
+      const box = (await dots.nth(i).boundingBox())!;
+      expect(box.height).toBe(32);
+      await page.mouse.click(box.x + box.width / 2, box.y + y);
+      await expect(dots.nth(i)).toHaveAttribute("aria-current", "true");
+    }
+  });
+});
+
+test.describe("playing from the hero", () => {
+  test.use({ storageState: authFile("listener") });
+
+  test("the button pauses its book, and one book or several take the same space", async ({ page }) => {
+    await skipUnlessApi(page);
+    const { data } = await (await page.request.get(`${API_URL}/api/home`)).json();
+    const envelope = (body: object) => ({ json: { statusCode: 200, data: body, message: "OK", success: true } });
+    const several = { ...data, continueListening: [] };
+    // Pausing saves the place, then reads the home data again: that is how the hero's books change under the listener.
+    // Nothing here reaches the account's real progress.
+    let home = several;
+    await page.route(`${API_URL}/api/home`, (route) => route.fulfill(envelope(home)));
+    await page.route(`${API_URL}/api/progress/*`, (route) => route.fulfill(envelope({ progress: null })));
+    await mockChapterAudio(page);
+
+    await page.goto("/");
+    await ready(page);
+    // The hero comes before the rows.
+    const button = main(page).getByRole("button", { name: /^(Listen to|Resume|Pause) / }).first();
+    const dots = main(page).getByRole("button", { name: /^Show / });
+    const width = async () => (await button.boundingBox())!.width;
+    const playThenPause = async () => {
+      await button.click();
+      await expect(button).toHaveAccessibleName(/^Pause /);
+      await expect(button).toHaveText("Pause");
+      const playing = await width();
+      // "Pause" without the spinner: it really plays. A pause before that saves nothing, so nothing is read again.
+      const barPause = bar(page).getByRole("button", { name: "Pause", exact: true });
+      await expect(barPause).toBeVisible();
+      await expect(barPause).not.toHaveAttribute("aria-busy");
+      await button.click();
+      await expect(button).not.toHaveAccessibleName(/^Pause /);
+      await expect(button).toBeFocused();
+      return playing;
+    };
+    await hydrated(button);
+
+    await playThenPause();
+    await expect(dots).toHaveCount(5);
+    await expect(button).toHaveText("Listen");
+    // Only the hero's own height counts, not the Continue listening row under it.
+    const hero = main(page).locator("section.cover-surface");
+    const height = () => hero.evaluate((el) => el.getBoundingClientRect().height);
+    const before = { height: await height(), width: await width() };
+
+    const book = { ...data.newReleases[0], title: "Emma" };
+    home = { ...data, continueListening: [{ book, chapterId: "c1", positionSec: 30, available: true }] };
+    const playing = await playThenPause();
+    await expect(button).toHaveAccessibleName("Resume Emma");
+    await expect(dots).toHaveCount(0);
+    expect({ height: await height(), width: await width() }).toEqual(before);
+    expect(playing).toBe(before.width);
+  });
+});
+
 // The moderator fixture stands in for a listener below, on a book no other spec plays (harbor-lights; the player
 // specs use the-silent-signal), so the saved position is only ever this test's own. Never the admin account:
 // it comes from SUPER_ADMIN_* and can be a developer's real one. See the note in helpers/users.ts.

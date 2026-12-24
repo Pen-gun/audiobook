@@ -4,7 +4,8 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { http } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { HomeData, Me } from "@/lib/api-types";
+import { usePlayer } from "@/features/player/store";
+import type { BookDetail, HomeData, Me } from "@/lib/api-types";
 import { qk } from "@/lib/query-keys";
 import { bookFixture } from "@/test/fixtures/book";
 import { API, fail, ok } from "@/test/msw/envelope";
@@ -79,6 +80,7 @@ beforeEach(() => {
   h.playBook.mockReset();
   h.pendingSlug = null;
   h.perms = [];
+  usePlayer.getState().close();
 });
 const realScrollIntoView = Element.prototype.scrollIntoView;
 afterEach(() => {
@@ -253,6 +255,54 @@ describe("hero", () => {
     expect(h.playBook).toHaveBeenLastCalledWith({ slug: "book-1" }, { chapterId: "c9", positionSec: 42 }, { resume: true });
     expect(screen.queryByRole("button", { name: /^Show / })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /(Previous|Next) book/ })).not.toBeInTheDocument();
+  });
+
+  describe("while the player holds a book", () => {
+    const load = (n: number, status: "playing" | "paused") =>
+      act(() => usePlayer.setState({ book: { ...b[n - 1]!, chapters: [] } as unknown as BookDetail, status }));
+
+    it("its own book playing: the button pauses it, then resumes it, and keeps the focus", async () => {
+      renderView(ada, { ...full, continueListening: [continuing] });
+      const button = screen.getAllByRole("button", { name: "Resume Book 1" })[0]!;
+      load(1, "playing");
+      expect(button).toHaveAccessibleName("Pause Book 1");
+      expect(button).toHaveTextContent(/^Pause$/);
+
+      await userEvent.click(button);
+      expect(usePlayer.getState().status).toBe("paused");
+      expect(h.playBook).not.toHaveBeenCalled();
+      expect(button).toHaveAccessibleName("Resume Book 1");
+      expect(button).toHaveFocus();
+
+      await userEvent.click(button);
+      expect(h.playBook).toHaveBeenLastCalledWith({ slug: "book-1" }, { chapterId: "c9", positionSec: 42 }, { resume: true });
+    });
+
+    it("its own book about to play: the button already pauses", () => {
+      renderView(null, full);
+      load(1, "paused");
+      act(() => usePlayer.setState({ status: "loading", autoplay: true }));
+      expect(screen.getByRole("button", { name: "Pause Book 1" })).toBeInTheDocument();
+    });
+
+    it("another book playing: the button still plays its own", async () => {
+      renderView(null, full);
+      load(2, "playing");
+      await userEvent.click(listen("Book 1")!);
+      expect(h.playBook).toHaveBeenLastCalledWith({ slug: "book-1" });
+      expect(usePlayer.getState().status).toBe("playing");
+      // The button follows the book on show.
+      await userEvent.click(dot(2));
+      expect(screen.getByRole("button", { name: "Pause Book 2" })).toBeInTheDocument();
+    });
+
+    it("its own book paused: Listen continues it", async () => {
+      renderView(null, full);
+      load(1, "paused");
+      expect(listen("Book 1")).toHaveTextContent(/^Listen$/);
+      await userEvent.click(listen("Book 1")!);
+      expect(h.playBook).toHaveBeenLastCalledWith({ slug: "book-1" });
+    });
   });
 
   it("only the hero button shows loading when it was the one pressed", async () => {

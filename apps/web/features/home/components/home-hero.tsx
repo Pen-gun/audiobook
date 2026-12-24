@@ -1,12 +1,13 @@
 "use client";
 
-import { Loader2, Play } from "lucide-react";
+import { Loader2, Pause, Play } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type MouseEvent } from "react";
 import { CoverBackdrop } from "@/components/book/cover-backdrop";
 import { Container } from "@/components/container";
 import { Button } from "@/components/ui/button";
 import type { CarouselApi } from "@/components/ui/carousel";
+import { usePlayer, wantsPlayback } from "@/features/player/store";
 import type { HomeData, Me } from "@/lib/api-types";
 import { cn } from "@/lib/utils";
 import { featuredBooks, type Featured } from "../featured";
@@ -75,7 +76,7 @@ export function HomeHero({ me, data, pending, play }: HomeHeroProps) {
         {/* Without books only a visitor's buttons are left, and phones hide those. */}
         {hasBooks || !me ? (
           <div className={cn("min-w-0 flex-col gap-4 md:flex md:gap-6 md:self-start", hasBooks ? "flex" : "hidden")}>
-            {hasBooks ? <Details featured={featured} reserve={several || pending} fade={chosenId !== null} /> : null}
+            {hasBooks ? <Details featured={featured} fade={chosenId !== null} /> : null}
             <Actions me={me} featured={featured} pending={pending} play={play} />
           </div>
         ) : null}
@@ -84,7 +85,12 @@ export function HomeHero({ me, data, pending, play }: HomeHeroProps) {
           {featured && featured.book.id === chosenId ? `${featured.book.title} by ${featured.book.authorName}` : null}
         </p>
         {several ? (
-          <div role="group" aria-label="Choose a book" className="flex justify-center md:col-start-2 md:-mt-6">
+          // Above the carousel, whose box reaches 40px below the covers for their shadows and would take the clicks.
+          <div
+            role="group"
+            aria-label="Choose a book"
+            className="relative z-10 flex justify-center md:col-start-2 md:-mt-6"
+          >
             {items.map(({ book }, i) => (
               <button
                 key={book.id}
@@ -98,7 +104,8 @@ export function HomeHero({ me, data, pending, play }: HomeHeroProps) {
               </button>
             ))}
           </div>
-        ) : pending ? (
+        ) : hasBooks ? (
+          // The dots' space stays: a pause can turn several books into one, and that must not move the page.
           <div className="h-8 md:col-start-2 md:-mt-6" />
         ) : null}
       </Container>
@@ -176,13 +183,13 @@ function Headline({ me, className }: { me: Me | null; className?: string }) {
   );
 }
 
-/** The current book's title and author. `reserve` keeps room for two title lines, so a swipe never moves the page. */
-function Details({ featured, reserve, fade }: { featured?: Featured; reserve: boolean; fade: boolean }) {
+/** The current book's title and author, with room for two title lines, so a change of book never moves the page. */
+function Details({ featured, fade }: { featured?: Featured; fade: boolean }) {
   return (
     <div
       data-testid="hero-details"
       // Two title lines (lh is this element's own), the gap, and the author's 24px line.
-      className={cn("text-h2", reserve && "min-h-[calc(2lh+1.75rem)] md:flex md:flex-col md:justify-end")}
+      className="text-h2 min-h-[calc(2lh+1.75rem)] md:flex md:flex-col md:justify-end"
     >
       {featured ? (
         <div key={featured.book.id} className={cn(fade && "animate-in duration-slow fade-in-0")}>
@@ -214,21 +221,27 @@ function Actions({ me, featured, pending, play }: Omit<HomeHeroProps, "data"> & 
   );
 }
 
+/** Listen or Resume. While the player plays this book it is Pause, like every other play button. */
 function ListenButton({ featured: { book, start }, play }: { featured: Featured; play: PlayControl }) {
   const loading = play.isLoading(book.slug, HERO_ROW);
+  // One boolean, so the position ticking in the store renders nothing here.
+  const playing = usePlayer((s) => s.book?.id === book.id && wantsPlayback(s));
+  const toggle = usePlayer((s) => s.toggle);
+  const Icon = playing ? Pause : Play;
   return (
     <Button
       type="button"
       size="lg"
-      aria-label={start ? `Resume ${book.title}` : `Listen to ${book.title}`}
+      aria-label={playing ? `Pause ${book.title}` : start ? `Resume ${book.title}` : `Listen to ${book.title}`}
       // Not `loading`, which disables: a disabled button would lose the focus.
       aria-busy={loading || undefined}
-      onClick={() => play.press(book.slug, HERO_ROW, start)}
-      className="min-w-40 md:min-w-0"
+      onClick={playing ? toggle : () => play.press(book.slug, HERO_ROW, start)}
+      // Wider than any of the three labels, so a change of label moves nothing next to it.
+      className="min-w-40 md:min-w-36"
     >
       {loading ? <Loader2 aria-hidden data-slot="spinner" className="motion-safe:animate-spin" /> : null}
-      <Play aria-hidden fill="currentColor" />
-      {start ? "Resume" : "Listen"}
+      <Icon aria-hidden fill="currentColor" />
+      {playing ? "Pause" : start ? "Resume" : "Listen"}
     </Button>
   );
 }
