@@ -5,8 +5,8 @@ import { authFile, isApiReachable } from "./helpers/auth";
 import { axeViolations } from "./helpers/axe";
 
 const API_DOWN = `API not reachable at ${API_URL}; start it with pnpm --filter @audiobook/api dev`;
-const BOOK = "the-silent-signal";
-const BOOK_TITLE = "The Silent Signal";
+const BOOK = "harbor-lights";
+const BOOK_TITLE = "Harbor Lights";
 
 async function skipUnlessApi(page: Page) {
   test.skip(!(await isApiReachable(page)) && !process.env.CI, API_DOWN);
@@ -80,10 +80,13 @@ test.describe("listener", () => {
   });
 });
 
-// The admin account stands in for a listener below: no other spec plays or saves progress as admin, so the
-// saved position is only ever this test's own. (The listener's progress is written by player.spec.ts in parallel.)
+// The moderator fixture stands in for a listener below, on a book no other spec plays (harbor-lights; the player
+// specs use the-silent-signal), so the saved position is only ever this test's own. Never the admin account:
+// it comes from SUPER_ADMIN_* and can be a developer's real one. See the note in helpers/users.ts.
 test.describe("continue listening", () => {
-  test.use({ storageState: authFile("admin") });
+  // Both tests save progress for the same user and book: they must not run in parallel.
+  test.describe.configure({ mode: "serial" });
+  test.use({ storageState: authFile("moderator") });
   test.beforeEach(({}, testInfo) => {
     test.skip(testInfo.project.name !== "chromium", "desktop project only: both projects would share one saved position");
   });
@@ -111,8 +114,10 @@ test.describe("continue listening", () => {
     expect((await put(page, baseURL!, bookId, chapters[0]!.id, 0)).ok()).toBe(true);
 
     await mockChapterAudio(page);
-    await page.goto("/e2e-fixtures/player");
-    await page.getByRole("button", { name: "Play book" }).click();
+    // The fixture page only plays the-silent-signal, which other specs save progress for as this user:
+    // play from the home tile instead, which is the flow under test anyway.
+    await page.goto("/");
+    await row(page, "New releases").getByRole("button", { name: `Play ${BOOK_TITLE}` }).click();
     await expect(bar(page).getByRole("button", { name: "Pause", exact: true })).toBeVisible({ timeout: 10_000 });
     // A forward skip and a pause save at once (SaveReason "seek"/"pause"), so the test need not wait for the 15 s interval.
     await bar(page).getByRole("button", { name: "Forward 30 seconds" }).click();

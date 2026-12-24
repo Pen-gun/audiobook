@@ -8,6 +8,12 @@ function requireEnv(name: string): string {
   return value;
 }
 
+// Who writes listening progress (PUT /api/progress), so a spec that asserts on saved progress picks a user and book
+// nobody else touches:
+//   listener   the-silent-signal  player.spec.ts (resets it, then asserts it grows)
+//   moderator  the-silent-signal  player-engine.spec.ts, player-layout.spec.ts, sign-out.spec.ts (fresh session)
+//   moderator  harbor-lights      home.spec.ts "continue listening" only
+//   admin      nothing: SUPER_ADMIN_* can be a developer's own account, so no spec may change its listening history.
 export const E2E_USERS = {
   listener: { email: "listener@e2e.test", password: PASSWORD, name: "Ada Listener" },
   unverified: { email: "unverified@e2e.test", password: PASSWORD, name: "Una Verified" },

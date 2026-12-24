@@ -126,7 +126,8 @@ test.describe("desktop menus", () => {
   test("axe is clean with the theme menu open", async ({ page }) => {
     await signedOut(page);
     await page.goto("/");
-    await page.getByRole("button", { name: "Theme" }).click();
+    // The real trigger has aria-haspopup="menu"; the pre-hydration placeholder does not, and a click on it does nothing.
+    await page.locator('button[aria-label="Theme"][aria-haspopup="menu"]').click();
     await expect(page.getByRole("menu")).toBeVisible();
     await settle(page);
     const results = await new AxeBuilder({ page }).disableRules(MODAL_MENU_RULES).analyze();
