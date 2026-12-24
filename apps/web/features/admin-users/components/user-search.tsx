@@ -53,6 +53,9 @@ export function UserSearch({ q, setQ }: { q: string | null; setQ: (value: string
           setText(event.target.value);
           writeSoon(event.target.value);
         }}
+        // Leaving the field ends the typing. A write still waiting would land after a link pressed next, and
+        // changing the URL then cancels that navigation.
+        onBlur={writeSoon.flush}
         className="pl-10"
       />
     </form>

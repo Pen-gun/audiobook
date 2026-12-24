@@ -73,6 +73,18 @@ describe("users list", () => {
     expect(updates.at(-1)?.searchParams.get("q")).toBe("5%_");
   });
 
+  it("searches at once when focus leaves, so a link pressed right after typing is not undone by a late write", async () => {
+    mockUsers();
+    const { updates } = renderAdmin(<UsersView />);
+    const box = screen.getByRole("searchbox");
+    box.focus();
+    fireEvent.change(box, { target: { value: "ada" } });
+    fireEvent.blur(box);
+    await waitFor(() => expect(updates.at(-1)?.searchParams.get("q")).toBe("ada"), { timeout: 200 });
+    await new Promise((r) => setTimeout(r, 350));
+    expect(updates).toHaveLength(1);
+  });
+
   it("searches at once on Enter", async () => {
     const queries = mockUsers();
     renderAdmin(<UsersView />);

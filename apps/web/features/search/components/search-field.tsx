@@ -89,6 +89,9 @@ export function SearchField({
           setText(event.target.value);
           writeSoon(event.target.value);
         }}
+        // Leaving the field ends the typing. A write still waiting would land after a link pressed next, and
+        // changing the URL then cancels that navigation.
+        onBlur={writeSoon.flush}
         className={cn("h-12 pr-12 pl-11 [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-cancel-button]:appearance-none", className)}
       />
       {text ? (

@@ -405,6 +405,20 @@ describe("BrowseView", () => {
     expect(updates.at(-1)?.options.history).toBe("replace");
   });
 
+  it("commits at once when focus leaves the field, once", async () => {
+    const setQ = vi.fn();
+    const { wrapper } = setup();
+    render(<SearchField q={null} setQ={setQ} />, { wrapper });
+    const box = screen.getByRole("searchbox");
+    fireEvent.change(box, { target: { value: "dune" } });
+    expect(setQ).not.toHaveBeenCalled();
+    fireEvent.blur(box);
+    expect(setQ).toHaveBeenCalledExactlyOnceWith("dune");
+    fireEvent.blur(box);
+    await new Promise((r) => setTimeout(r, 350));
+    expect(setQ).toHaveBeenCalledTimes(1);
+  });
+
   it("commits at once on Enter and on clear, and drops the pending write", async () => {
     vi.useFakeTimers();
     serve(() => ok(listOf([])));
