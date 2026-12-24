@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 
 import { BookCover } from "@/components/book/book-cover";
 import { CoverBackdrop } from "@/components/book/cover-backdrop";
+import { coverPalette, coverPalettes } from "@/components/book/cover-palette";
 import { MetadataStrip } from "@/components/book/metadata-strip";
 import { Rating } from "@/components/book/rating";
 import { StatusBadge } from "@/components/book/status-badge";
@@ -16,6 +17,13 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { Chips, ErrorSample, Overlays, PlayButtons, Rows, TabsDemo } from "./demos";
 import { sampleBooks } from "./sample-books";
 import { swatches } from "./swatches";
+
+/** One title per cover palette. The palette comes from the title, so this looks for one that lands on each. */
+const paletteTitles = coverPalettes.map((palette) => {
+  let n = 1;
+  while (coverPalette(`Book ${n}`) !== palette) n++;
+  return `Book ${n}`;
+});
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   const id = `s-${title.toLowerCase().replace(/[^a-z]+/g, "-")}`;
@@ -224,6 +232,18 @@ export default function DesignPage() {
             </div>
           ))}
         </div>
+        <ul role="list" className="grid grid-cols-2 gap-4 md:grid-cols-4">
+          {paletteTitles.map((title) => (
+            <li
+              key={title}
+              data-testid="backdrop-palette-sample"
+              className="cover-surface relative isolate h-32 overflow-hidden rounded-lg p-4"
+            >
+              <CoverBackdrop book={{ title, authorName: "", coverUrl: null }} />
+              <p className="text-small">{title}</p>
+            </li>
+          ))}
+        </ul>
       </Section>
 
       <Section title="Overlays">

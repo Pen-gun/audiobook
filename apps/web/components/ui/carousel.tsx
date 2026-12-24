@@ -9,8 +9,8 @@ import { ArrowLeft, ArrowRight } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 
-// Changed after `shadcn add`: arrow keys with a modifier are left alone (Alt+Left is the browser's Back), canScroll*
-// is read with useSyncExternalStore (the lint rules forbid setState in an effect), and the previous/next buttons use
+// Changed after `shadcn add`: the arrow keys are not handled, because they are the player's skip shortcuts; canScroll*
+// is read with useSyncExternalStore (the lint rules forbid setState in an effect); and the previous/next buttons use
 // our Button's variants and sizes.
 
 type CarouselApi = UseEmblaCarouselType[1]
@@ -90,20 +90,6 @@ function Carousel({
     api?.scrollNext()
   }, [api])
 
-  const handleKeyDown = React.useCallback(
-    (event: React.KeyboardEvent<HTMLDivElement>) => {
-      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
-      if (event.key === "ArrowLeft") {
-        event.preventDefault()
-        scrollPrev()
-      } else if (event.key === "ArrowRight") {
-        event.preventDefault()
-        scrollNext()
-      }
-    },
-    [scrollPrev, scrollNext]
-  )
-
   React.useEffect(() => {
     if (!api || !setApi) return
     setApi(api)
@@ -124,7 +110,6 @@ function Carousel({
       }}
     >
       <div
-        onKeyDownCapture={handleKeyDown}
         className={cn("relative", className)}
         role="region"
         aria-roledescription="carousel"

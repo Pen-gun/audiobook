@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contrast } from "@/test/helpers/contrast";
@@ -103,12 +103,12 @@ describe("CoverBackdrop", () => {
     render(<CoverBackdrop book={{ ...book("A"), coverUrl: null }} />);
     const layer = screen.getByTestId("backdrop-layer");
     expect(layer.querySelector("img")).toBeNull();
-    expect(layer).toHaveStyle({ backgroundColor: coverPalette("A").background });
+    expect(within(layer).getByTestId("backdrop-palette")).toHaveStyle({ backgroundColor: coverPalette("A").background });
   });
 });
 
 describe("cover-surface tokens", () => {
-  // White under the 70% scrim: the lightest a backdrop can get.
+  // The lightest a backdrop may get. e2e/design.spec.ts measures the real one.
   const lightest = "#4d4d4d";
   const css = readFileSync("app/globals.css", "utf8");
   const block = /\.cover-surface \{([^}]*)\}/.exec(css)?.[1] ?? "";

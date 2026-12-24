@@ -2,7 +2,7 @@
 
 import { Loader2, Play } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type MouseEvent } from "react";
 import { CoverBackdrop } from "@/components/book/cover-backdrop";
 import { Container } from "@/components/container";
 import { Button } from "@/components/ui/button";
@@ -31,12 +31,13 @@ type HomeHeroProps = {
  * covers, details and dots; from md the covers move to the right. The order in the page is the same.
  */
 export function HomeHero({ me, data, pending, play }: HomeHeroProps) {
-  const items = featuredBooks(data, !!me);
-  const { setApi, index, moved, show } = useCarouselIndex();
+  const signedIn = !!me;
+  const items = useMemo(() => featuredBooks(data, signedIn), [data, signedIn]);
+  const several = items.length > 1;
+  const { setApi, index, chosenId, show } = useCarouselIndex(items);
   // The list can get shorter when the page refetches.
   const current = Math.min(index, items.length - 1);
   const featured = items[current];
-  const several = items.length > 1;
   const hasBooks = pending || !!featured;
 
   return (
@@ -74,10 +75,14 @@ export function HomeHero({ me, data, pending, play }: HomeHeroProps) {
         {/* Without books only a visitor's buttons are left, and phones hide those. */}
         {hasBooks || !me ? (
           <div className={cn("min-w-0 flex-col gap-4 md:flex md:gap-6 md:self-start", hasBooks ? "flex" : "hidden")}>
-            {hasBooks ? <Details featured={featured} reserve={several || pending} fade={moved} /> : null}
+            {hasBooks ? <Details featured={featured} reserve={several || pending} fade={chosenId !== null} /> : null}
             <Actions me={me} featured={featured} pending={pending} play={play} />
           </div>
         ) : null}
+        {/* Says only what the listener chose: not the first book, nor one that a refetch brings. */}
+        <p aria-live="polite" className="sr-only">
+          {featured && featured.book.id === chosenId ? `${featured.book.title} by ${featured.book.authorName}` : null}
+        </p>
         {several ? (
           <div role="group" aria-label="Choose a book" className="flex justify-center md:col-start-2 md:-mt-6">
             {items.map(({ book }, i) => (
@@ -101,24 +106,44 @@ export function HomeHero({ me, data, pending, play }: HomeHeroProps) {
   );
 }
 
+/** `chosenId`: the book the listener last moved to, or null before the first move. */
+type Position = { index: number; chosenId: string | null };
+const START: Position = { index: 0, chosenId: null };
+
 /**
  * Which book is on show. The index lives here and the carousel is told to match it, so a press that comes before the
- * carousel is ready still counts. `moved`: it has left the first book once, so later changes may fade.
+ * carousel is ready still counts.
  */
-function useCarouselIndex() {
+function useCarouselIndex(items: Featured[]) {
   const [api, setApi] = useState<CarouselApi>();
-  const [{ index, moved }, setPosition] = useState({ index: 0, moved: false });
+  const [position, setPosition] = useState(START);
+  const { index } = position;
 
-  const show = useCallback((next: number) => {
-    setPosition((was) => (was.index === next ? was : { index: next, moved: true }));
-  }, []);
+  // No carousel is on the page: the next one starts afresh, not where the last one stopped.
+  if (items.length < 2 && (api || position !== START)) {
+    setApi(undefined);
+    setPosition(START);
+  }
+
+  const show = useCallback(
+    (next: number) => {
+      const chosenId = items[next]?.book.id ?? null;
+      setPosition((was) => (was.index === next ? was : { index: next, chosenId }));
+    },
+    [items],
+  );
 
   useEffect(() => {
     if (!api) return;
-    const follow = () => show(api.selectedScrollSnap());
-    api.on("select", follow).on("reInit", follow);
+    const onSelect = () => show(api.selectedScrollSnap());
+    // The books changed and the carousel measured itself again: nobody moved it.
+    const onReInit = () => {
+      const next = api.selectedScrollSnap();
+      setPosition((was) => (was.index === next ? was : { ...was, index: next }));
+    };
+    api.on("select", onSelect).on("reInit", onReInit);
     return () => {
-      api.off("select", follow).off("reInit", follow);
+      api.off("select", onSelect).off("reInit", onReInit);
     };
   }, [api, show]);
 
@@ -126,7 +151,7 @@ function useCarouselIndex() {
     if (api && api.selectedScrollSnap() !== index) api.scrollTo(index);
   }, [api, index]);
 
-  return { setApi, index, moved, show };
+  return { setApi, show, ...position };
 }
 
 function Headline({ me, className }: { me: Me | null; className?: string }) {
@@ -156,7 +181,6 @@ function Details({ featured, reserve, fade }: { featured?: Featured; reserve: bo
   return (
     <div
       data-testid="hero-details"
-      aria-live="polite"
       // Two title lines (lh is this element's own), the gap, and the author's 24px line.
       className={cn("text-h2", reserve && "min-h-[calc(2lh+1.75rem)] md:flex md:flex-col md:justify-end")}
     >

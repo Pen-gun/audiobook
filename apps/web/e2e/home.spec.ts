@@ -78,6 +78,75 @@ test.describe("signed out", () => {
     expect(await top()).toBe(before);
   });
 
+  test("focus on a cover follows a swipe to the new cover", async ({ page }) => {
+    await page.goto("/");
+    await ready(page);
+    const cover = main(page).getByRole("region", { name: "Featured books" }).getByRole("link");
+    await hydrated(cover);
+    const first = await cover.getAttribute("href");
+    await cover.focus();
+    const box = (await cover.boundingBox())!;
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x - box.width * 0.7, y, { steps: 10 });
+    await page.mouse.up();
+    await expect(cover).not.toHaveAttribute("href", first!);
+    await expect(cover).toBeFocused();
+  });
+
+  test("the arrow buttons keep the focus, and the arrow keys change nothing", async ({ page, isMobile }) => {
+    test.skip(isMobile, "the arrow buttons are for a mouse");
+    await page.goto("/");
+    await ready(page);
+    const next = main(page).getByRole("button", { name: "Next book" });
+    const cover = main(page).getByRole("region", { name: "Featured books" }).getByRole("link");
+    await hydrated(next);
+    const first = await cover.getAttribute("href");
+    await next.focus();
+    await page.keyboard.press("Enter");
+    await expect(cover).not.toHaveAttribute("href", first!);
+    await expect(next).toBeFocused();
+    const second = await cover.getAttribute("href");
+    await page.keyboard.press("ArrowRight");
+    await cover.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(cover).toHaveAttribute("href", second!);
+  });
+
+  for (const [name, title] of [
+    ["200-character title", "The long and winding title of a book ".repeat(6).slice(0, 200).trim()],
+    ["60-character word", "x".repeat(60)],
+  ] as const) {
+    test(`a ${name} fits the hero at 320`, async ({ page }) => {
+      const home = await (await page.request.get(`${API_URL}/api/home`)).json();
+      const first: string = home.data.newReleases[0].title;
+      const inHtml = first
+        .replaceAll("&", "&amp;")
+        .replaceAll("'", "&#x27;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;");
+      // The server renders the page, so the title is swapped in its HTML. In dev such a page does not hydrate (Chrome
+      // blocks the dev socket of a page that did not come from the network), and layout does not need it to.
+      await page.route((url) => url.pathname === "/", async (route) => {
+        const response = await route.fetch();
+        await route.fulfill({ response, body: (await response.text()).replaceAll(inHtml, title) });
+      });
+      await page.setViewportSize({ width: 320, height: 700 });
+      await page.goto("/");
+      await ready(page);
+      await expect(main(page).getByRole("button", { name: `Listen to ${title}`, exact: true })).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+      // The hero clips what sticks out of it, so the page's width alone would not show a title that is too wide.
+      const line = page.getByTestId("hero-details").getByText(title);
+      const box = (await line.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(320);
+      expect(await line.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    });
+  }
+
   test("Browse books moves focus to the first row heading", async ({ page, isMobile }) => {
     test.skip(isMobile, "phones have no Browse books button: the books are right there");
     await page.goto("/");

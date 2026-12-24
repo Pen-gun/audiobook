@@ -62,9 +62,10 @@
 }
 
 /*
- * The parent of a CoverBackdrop, in both themes. The backdrop's scrim is at least 70% black, so the lightest it gets
- * is #4d4d4d (a white cover): text here is at least 4.5:1 on that, controls 3:1. The solid background only shows
- * until a cover has loaded. Menus and dialogs opened from here are portals and keep the page theme.
+ * The parent of a CoverBackdrop, in both themes. The backdrop is toned so that no pixel is lighter than #4d4d4d, not
+ * even for a white cover (e2e/design.spec.ts measures it): text here is at least 4.5:1 on that, controls 3:1. The
+ * solid background only shows until a cover has loaded. Menus and dialogs opened from here are portals and keep the
+ * page theme.
  */
 @layer components {
   .cover-surface {

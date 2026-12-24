@@ -1,6 +1,6 @@
 import type { BookCard, ProgressItem } from "@audiobook/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -298,15 +298,36 @@ describe("hero", () => {
     expect(cover(2)).toHaveAttribute("href", "/books/book-2");
   });
 
-  it("the arrow keys change the book and keep focus on the current cover", async () => {
+  it("leaves the arrow keys to the player's shortcuts", () => {
+    renderView(null, full);
+    for (const target of [cover(1), screen.getByRole("button", { name: "Next book" })]) {
+      target.focus();
+      for (const key of ["ArrowRight", "ArrowLeft"]) {
+        // fireEvent returns false when the event was defaultPrevented.
+        expect(fireEvent.keyDown(target, { key })).toBe(true);
+        expect(listen("Book 1")).toBeInTheDocument();
+      }
+    }
+  });
+
+  it("focus on a cover moves to the new one when the book changes", () => {
     renderView(null, full);
     cover(1).focus();
-    await userEvent.keyboard("{ArrowRight}");
-    expect(listen("Book 2")).toBeInTheDocument();
+    // Like a swipe: the book changes and the focus stays on the old cover.
+    fireEvent.click(dot(2));
     expect(cover(2)).toHaveFocus();
-    // Alt+arrow belongs to the browser.
-    await userEvent.keyboard("{Alt>}{ArrowRight}{/Alt}");
-    expect(listen("Book 2")).toBeInTheDocument();
+  });
+
+  it("announces only the changes the listener makes", async () => {
+    const { qc } = renderView(null, full);
+    const live = () => document.querySelector("[aria-live]")!;
+    expect(live()).toBeEmptyDOMElement();
+    await userEvent.click(dot(2));
+    expect(live()).toHaveTextContent("Book 2 by Author 2");
+    // A refetch puts another book in the same place.
+    act(() => qc.setQueryData(qk.home, { ...full, newReleases: b.slice(2) }));
+    expect(await screen.findByRole("button", { name: "Listen to Book 4" })).toBeInTheDocument();
+    expect(live()).toBeEmptyDOMElement();
   });
 
   it("the arrow buttons step through the books and keep focus at the ends", async () => {
@@ -332,6 +353,19 @@ describe("hero", () => {
     await userEvent.click(dot(5));
     act(() => qc.setQueryData(qk.home, { ...full, newReleases: b.slice(0, 2) }));
     expect(await screen.findByRole("button", { name: "Listen to Book 2" })).toBeInTheDocument();
+  });
+
+  it("starts at the first book again when the carousel comes back", async () => {
+    const { qc } = renderView(null, full);
+    const setReleases = (n: number) => act(() => qc.setQueryData(qk.home, { ...full, newReleases: b.slice(0, n) }));
+    await userEvent.click(dot(4));
+    setReleases(1);
+    await waitFor(() => expect(screen.queryByRole("button", { name: /^Show / })).not.toBeInTheDocument());
+    setReleases(5);
+    expect(await screen.findByRole("button", { name: "Show Book 1" })).toHaveAttribute("aria-current", "true");
+    expect(listen("Book 1")).toBeInTheDocument();
+    await userEvent.click(dot(3));
+    expect(listen("Book 3")).toBeInTheDocument();
   });
 
   it("a very long title is clamped and may break inside a word", () => {

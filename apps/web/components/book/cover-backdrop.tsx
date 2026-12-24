@@ -11,6 +11,16 @@ import { coverPalette } from "./cover-palette";
 /** A little over the 600ms fade, so the old layer goes only when it is fully covered. */
 const FADE_DONE_MS = 650;
 
+/**
+ * Keeps a cover's colour while limiting how light it gets. Saturating first lifts muted covers, and leaves neon ones as
+ * they are, since a channel cannot pass full. Then brighter, for the dark ones, and flatter: contrast(0.65) puts every
+ * channel between 17.5% and 82.5%, whatever the cover. The scrim takes at least 64% off that, so a white cover ends
+ * just under #4d4d4d, the lightest that the `cover-surface` colours are checked against. e2e/design.spec.ts measures it.
+ */
+const TONE =
+  "scale-125 [--blur:2.5rem] [filter:saturate(3)_brightness(1.3)_contrast(0.65)_blur(var(--blur))] md:[--blur:6rem]";
+const SCRIM = "bg-linear-to-b from-black/64 to-black/72";
+
 /** `ready`: the image has loaded or failed, or there is none, so the layer can fade in. */
 type Layer = { id: number; book: CoverSource; ready: boolean };
 
@@ -47,8 +57,7 @@ export function CoverBackdrop({ book, className }: { book: CoverSource; classNam
       {layers.map((layer, i) => (
         <BackdropLayer key={layer.id} layer={layer} onTop={i > 0} onReady={markReady} />
       ))}
-      {/* At least 70% black everywhere: `cover-surface` text is AA over a white cover only because of this. */}
-      <div className="absolute inset-0 bg-linear-to-b from-black/70 to-black/80" />
+      <div className={cn("absolute inset-0", SCRIM)} />
     </div>
   );
 }
@@ -66,14 +75,9 @@ function BackdropLayer({ layer: { id, book, ready }, onTop, onReady }: BackdropL
         "absolute inset-0 bg-background",
         onTop && (ready ? "animate-in duration-600 ease-standard fade-in-0" : "opacity-0"),
       )}
-      style={
-        book.coverUrl
-          ? undefined
-          : { backgroundColor: background, backgroundImage: `radial-gradient(circle at 75% 30%, ${accent}, transparent 65%)` }
-      }
     >
+      {/* Scaled past the edges, where a blur turns transparent. */}
       {book.coverUrl ? (
-        // Scaled past the edges, where a blur turns transparent.
         <Image
           src={book.coverUrl}
           alt=""
@@ -83,9 +87,19 @@ function BackdropLayer({ layer: { id, book, ready }, onTop, onReady }: BackdropL
           loading="eager"
           onLoad={settle}
           onError={settle}
-          className="scale-150 object-cover blur-2xl saturate-125"
+          // Stretched, not cropped: a wide hero would lose the colour at the cover's edges.
+          className={cn("object-fill", TONE)}
         />
-      ) : null}
+      ) : (
+        <div
+          data-testid="backdrop-palette"
+          className={cn("absolute inset-0", TONE)}
+          style={{
+            backgroundColor: background,
+            backgroundImage: `radial-gradient(circle at 75% 30%, color-mix(in srgb, ${accent} 25%, transparent), transparent 65%)`,
+          }}
+        />
+      )}
     </div>
   );
 }
