@@ -2,7 +2,7 @@
 
 **Piece id:** P7 · **Needs:** S3, P5 (`AuthHeading`) · **Route:** `app/(auth)/verify-email/page.tsx`
 **Read with:**
-- [S2](../shared/s2-api-auth.md): `authClient`, `refreshAuthState`, `useMe`
+- [S2](../shared/s2-api-auth.md): `authClient`, `adoptSession`, `useMe`
 - [S3](../shared/s3-layout.md): `useResendVerification`
 - API: `apps/api/src/lib/authHelper/auth.ts`. The email link is `{WEB_URL}/verify-email?token=…`, and `autoSignInAfterVerification: true`.
 
@@ -41,7 +41,7 @@ This is where the link in the verification email lands. The page confirms the em
 **Flow:**
 1. A client effect runs once per token. A `useRef` guard stops the React dev double effect from using the token twice.
 2. Call `authClient.verifyEmail({ query: { token } })`.
-3. Success → `refreshAuthState(qc)` → success view, with focus on the h1.
+3. Success → `adoptSession(qc)` (the link may belong to another account than the signed-in one) → success view, with focus on the h1.
 
 ## Data
 

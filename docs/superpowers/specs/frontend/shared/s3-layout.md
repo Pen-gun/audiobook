@@ -113,7 +113,7 @@ Buttons:
 - Shown when `useMe().data?.user.emailVerified === false`.
 - `--muted` background, `--warning` icon (`MailWarning`), `small` text **Verify your email to start listening.**
 - Link-button **Resend email**, with the same behaviour as the dialog.
-- Close `×` (`aria-label="Dismiss"`) hides the banner for the session (`sessionStorage` key `earmark.verifyBanner.dismissed`).
+- Close `×` (`aria-label="Dismiss"`) hides the banner for the session (`sessionStorage` key `earmark.verifyBanner.dismissed.{userId}`, so the next account in the tab still sees its own).
 - Not shown on `(auth)` pages.
 
 ## Data

@@ -3,7 +3,7 @@
 **Piece id:** P6 · **Needs:** S3, P5 (shared auth parts) · **Route:** `app/(auth)/sign-up/page.tsx`
 **Read with:**
 - [Design system](../2026-12-24-design-system.md) §8.2, §11.8
-- [S2](../shared/s2-api-auth.md): `authClient`, `refreshAuthState`, `safeReturnTo`
+- [S2](../shared/s2-api-auth.md): `authClient`, `adoptSession`, `safeReturnTo`
 - [S3](../shared/s3-layout.md): `useResendVerification`
 - [P5](p5-sign-in.md): `AuthHeading`, `FormAlert`, `PasswordInput`, `GoogleButton`, `OrDivider`, `authErrorMessage`
 - [Platform spec](../../2026-12-22-audiobook-platform-design.md) §9 Auth
@@ -60,7 +60,7 @@ Signed-out visitors create a free account with name, email and password, or Goog
 
 **Flow:**
 1. `authClient.signUp.email({ name, email, password })`.
-2. Then `refreshAuthState(qc)`.
+2. Then `adoptSession(qc)`. If it fails the panel still shows: the account exists.
 3. Show the success panel and move focus to its h1.
 
 ## Data

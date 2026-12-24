@@ -21,10 +21,11 @@ The player plays a book's chapters in order and stays on screen across pages. It
 │ ┌──┐ The Count of Monte Cristo     ↺15  ⏮  ( ▶ )  ⏭  30↻      1.0×  ☾  🔖  🔊━━  ☰  ⌃  × │
 │ └──┘ Ch. 4 · Alexandre Dumas      0:12:04 ━━━━━━●──────────── 0:45:00                    │
 └──────────────────────────────────────────────────────────────────────────────────────────┘
- left (min 240px): 48px cover · title (small 500, 1 line) · "Ch. {n} · {author}" (caption, muted)
- centre: control row (icon-md buttons, PlayButton md 40px) over the seek row (clock caption · Slider · clock caption)
- right: speed · sleep · bookmark · volume (slider 96px, ≥ lg only) · chapters · expand · close
+ left (min 240px, takes the spare width): 48px cover · title (small 500, 1 line) · "Ch. {n} · {author}" (caption, muted)
+ centre (max 560px, shrinks first): control row (icon-md buttons, PlayButton md 40px) over the seek row (clock caption · Slider · clock caption)
+ right (as wide as its controls): speed · sleep (both ≥ lg) · bookmark · volume (mute + 96px slider, ≥ xl) · chapters · expand · close
 ```
+Controls never overlap or leave the bar from 768px up. The tools a narrower bar leaves out are in the expanded player.
 
 **Phone mini-bar (< md), 64px**
 ```
@@ -39,7 +40,7 @@ The player plays a book's chapters in order and stays on screen across pages. It
 **Expanded player** (full-height bottom Sheet on phone; on desktop, a right Sheet 420px wide opened by ⌃)
 ```
 ┌───────────────────────────────────┐
-│ ⌄                         Chapters│
+│ ⌄                      Chapters  ×│  × closes the player (stops it and hides the bar)
 │        ┌───────────────┐          │
 │        │               │          │  cover: min(80vw, 320px), radius 4, book-page shadow
 │        │     cover     │          │
@@ -51,6 +52,7 @@ The player plays a book's chapters in order and stays on screen across pages. It
 │ 12:04                       −32:56 │  caption, tabular (remaining with minus)
 │    ↺15    ⏮    ( ▶ )    ⏭   30↻   │  PlayButton lg 56px, others 48px targets
 │  1.0×        ☾ Sleep      🔖 Mark  │  tools row, 44px targets
+│            🔊 ━━━━━━               │  volume, desktop sheet only (phones have volume keys)
 └───────────────────────────────────┘
 ```
 
@@ -77,10 +79,10 @@ Chapters                                   ×
 | Speed | ghost button showing **1.0×** | Opens a menu: **0.75×, 1.0×, 1.25×, 1.5×, 1.75×, 2.0×** (`role="menuitemradio"`). Name: **Playback speed, 1.0×** |
 | Sleep | `Moon` icon. When active, shows the remaining time **14:59** or **End of chapter** | Menu: **Off, 15 minutes, 30 minutes, 45 minutes, 60 minutes, End of chapter**. Name: **Sleep timer** |
 | Bookmark | `Bookmark` icon | **Add bookmark** |
-| Volume | `Volume2`/`VolumeX` toggle + Slider (≥ lg) | **Mute** / **Unmute**, slider **Volume** |
+| Volume | `Volume2`/`VolumeX` toggle + Slider (bar from xl, expanded player on desktop) | **Mute** / **Unmute**, slider **Volume** |
 | Chapters | `ListOrdered` | **Chapters** |
 | Expand / collapse | `ChevronUp` / `ChevronDown` | **Open player** / **Close full player** |
-| Close | `X` | **Close player** |
+| Close | `X`, in the desktop bar and in the expanded player (on phone the only one: the mini-bar has no room) | **Close player** |
 
 **Bookmark flow**
 1. Click **Add bookmark**.
@@ -123,6 +125,7 @@ Chapters                                   ×
 | `muted` | boolean |
 | `sleep` | `{ kind: "off" } \| { kind: "timer"; endsAt: number; minutes: 15 \| 30 \| 45 \| 60 } \| { kind: "chapterEnd" }` |
 | `expanded` | boolean |
+| `buffering` | boolean. The stream ran dry, or its URL is being refreshed, while `status` stays `playing`. Read through `isLoading(state)`; `wantsPlayback(state)` says whether the button reads **Pause**. |
 | `autoplay` | boolean. Intent to start playback once the stream is ready; set by `play()` while `loading`, cleared by `pause()` and `load()`. |
 
 **Starting playback.** `usePlayBook().playBook(target, opts?)`:
@@ -134,12 +137,14 @@ Chapters                                   ×
    - If that progress is completed or empty, start at chapter 1, 0:00.
 4. Load the book and play.
 
-If the same book is already loaded, `playBook` only seeks and plays.
+If the same book is already loaded, `playBook` does not reload it. A start in the loaded chapter only seeks (and the seek is saved as any other); a start in another chapter goes to that chapter.
+
+**The latest press wins.** The hook returns `{ playBook, pending, pendingSlug }`. The pending press is shared by every component that uses the hook: a new press supersedes the one before, which then loads nothing and shows no error. `pendingSlug` is the slug of the book being fetched, so one tile shows loading: `pendingSlug === book.slug`. Closing the player or a change of user drops a pending press.
 
 **Stream URLs**
 - On each chapter load, call `GET /api/chapters/:id/stream` → `{ url, expiresAt }`.
 - Before `play()` or a seek, if `expiresAt` is within 60s of now, fetch a new URL and restore `currentTime`.
-- On a `MEDIA_ERR_NETWORK` or `MEDIA_ERR_SRC_NOT_SUPPORTED` error, refresh the URL **once**, then show the error state.
+- On a `MEDIA_ERR_NETWORK` or `MEDIA_ERR_SRC_NOT_SUPPORTED` error, refresh the URL **once** and resume in place, then show the error state. A further refresh is allowed only after playback has moved 1s past the failure point, after a user action (play, seek) or on another chapter. Loading metadata does not count: a broken file can do that every time.
 - `expiresAt: null` (external LibriVox URLs) never expires.
 
 **Progress sync.** `PUT /api/progress/:bookId` with `{ chapterId, positionSec: Math.floor(position) }`:
@@ -151,6 +156,12 @@ If the same book is already loaded, `playBook` only seeks and plays.
 - on `pagehide`, using `keepalivePut`
 
 After saves triggered by pause, chapter change or close, invalidate `qk.progress.book(bookId)`, `qk.home` and `qk.progress.list("in_progress")`. A `BOOK_UNAVAILABLE` (404) response stops syncing for that book with no message.
+
+**Pauses from outside.** The browser can pause the audio itself: headphones unplugged, another app taking the audio focus, a media control. The store follows to `paused` (which saves progress), and back to `playing` when the browser resumes it. The engine's own pauses (chapter switch, URL refresh, end of a chapter) do not change the state.
+
+**Seeks during a load** are kept: they replace the position to restore. Playback never starts before a non-zero position is restored.
+
+**A finished book.** Play on an untouched `ended` book restarts it from chapter 1. Any seek, skip or **Previous chapter** that moves the position leaves `ended` for `paused` at the new place, and Play continues there.
 
 **Previous chapter.**
 - If more than 3s into the current chapter, **Previous chapter** restarts it at 0:00. Otherwise it goes to the previous chapter.
@@ -188,9 +199,11 @@ The listener ignores events when the target is an `input`, `textarea`, `select` 
 - handlers: `play`, `pause`, `seekbackward` (15), `seekforward` (30), `previoustrack`, `nexttrack`, `seekto`
 - `setPositionState` on `timeupdate`, throttled to once per second
 
-**Layout coupling.** `PlayerHost` sets `document.body.style.setProperty("--player-h", visible ? (isDesktop ? "80px" : "64px") : "0px")`.
+**Layout coupling.** On unmount `--player-h` goes back to `0px`. `PlayerHost` sets `document.body.style.setProperty("--player-h", visible ? (isDesktop ? "80px" : "64px") : "0px")`.
 
 **Close.** Pause, save progress, reset the store to `idle` with `book: null`, hide the bar.
+
+**Sign-out and bans.** Sign-out saves progress before the session ends, then the player closes (S4). A ban, or any other change of user, closes it without saving, because the old session can no longer save. If signing out fails, the player carries on.
 
 ## Data
 
@@ -208,7 +221,8 @@ The listener ignores events when the target is an `input`, `textarea`, `select` 
 | State | Bar shows |
 |---|---|
 | Hidden | Nothing. `--player-h: 0px`. |
-| Loading (stream URL or buffering) | The PlayButton shows a spinner (`aria-busy`). The seek bar is disabled. Title and chapter are already shown. |
+| Loading (stream URL) | The PlayButton shows a spinner (`aria-busy`) and stays pressable: it reads **Pause** and cancels the pending play. The seek bar is disabled; skip buttons work. Title and chapter are already shown. |
+| Buffering | The same spinner, and **Pause** works. The seek bar stays enabled: disabling it would take the keyboard focus away in the middle of seeking. |
 | Playing / paused | As in the wireframe. |
 | Ended | **Finished** caption. Play restarts the book. |
 | Error | `CircleAlert` before the chapter line, which reads **Couldn't play · Try again**. Pressing the PlayButton retries. |
@@ -226,14 +240,17 @@ The listener ignores events when the target is an `input`, `textarea`, `select` 
    - progress PUT every 15s while playing and on pause
    - `keepalivePut` called on `pagehide`
    - URL refresh when within 60s of `expiresAt`
-   - only one refresh retry
+   - only one refresh retry, also when metadata loads in between
+   - pauses from outside, buffering, seeks during a load, seeks from `ended`
+   - the latest Play press wins
 2. Playwright (real API, `E2E_USERS.listener`, a seeded demo book with audio):
    - play from the book page → the bar appears
    - wait 16s → reload → the book page shows **Resume** with a non-zero time
    - keyboard Space toggles play
    - `E2E_USERS.unverified` pressing Play sees **Verify your email to listen**
 3. At 390px the mini-bar → the expanded sheet works, and all targets are ≥ 44px.
-4. axe is clean with the expanded player and the chapters sheet open. Chapter changes are announced once.
+4. At 768, 1024, 1280 and 1440 every bar control is inside the viewport and none overlap. A toast sits above the bar at 390 and 1280.
+5. axe is clean with the expanded player and the chapters sheet open. Chapter changes are announced once.
 
 ## Open questions
 

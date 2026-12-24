@@ -36,7 +36,7 @@ Many recordings are public-domain readings from LibriVox volunteers.     ← cap
 | Tagline | **Audiobooks, free to stream.** `small`, `--muted-foreground`. |
 | Column headings | **Listen**, **Account**. `label` style, `--subtle-foreground`, as `<h2>` elements with the `label` visual style (one `h1` per page stays on the page). |
 | Listen links | **Home** `/` · **Browse** `/browse` · **Library** `/library` (signed in). `small`, `--foreground`, underline on hover. 8px apart. |
-| Account (signed out) | **Sign in** `/sign-in` · **Sign up** `/sign-up` |
+| Account (signed out) | **Sign in** `/sign-in?returnTo={current}` · **Sign up** `/sign-up?returnTo={current}` (`useReturnTo` from S2, as in the navbar) |
 | Account (signed in) | **Your library** `/library` · **Sign out** (a button styled as a link, same behaviour as the navbar's) |
 | Credit | **Many recordings are public-domain readings from LibriVox volunteers.** The word **LibriVox** links to `https://librivox.org` (`rel="noopener"`, opens in the same tab). This is a factual credit: LibriVox imports link to LibriVox audio (platform spec §9). |
 | Copyright | **© {current year} Earmark**. The year comes from `new Date().getFullYear()` at render. |

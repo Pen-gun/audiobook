@@ -1,7 +1,7 @@
 # S4 Navbar
 
 **Piece id:** S4 · **Needs:** S3 · **Used by:** every `(main)` page
-**Read with:** [Design system](../2026-12-24-design-system.md) §4 (64px chrome), §8.1, §8.2, §11 · [S2](s2-api-auth.md) (`useMe`, `usePermissions`, `authClient`, `refreshAuthState`) · [S3](s3-layout.md) (stub to replace: `components/navbar/navbar.tsx`, export `Navbar`, no props)
+**Read with:** [Design system](../2026-12-24-design-system.md) §4 (64px chrome), §8.1, §8.2, §11 · [S2](s2-api-auth.md) (`useMe`, `usePermissions`, `authClient`, `applyIdentity`, `useReturnTo`) · [S3](s3-layout.md) (stub to replace: `components/navbar/navbar.tsx`, export `Navbar`, no props)
 
 ## Purpose and audience
 
@@ -68,8 +68,16 @@ The navbar is the one header across the listener app. It gets people to Home, Br
 | Theme | `<ThemeToggle/>` from S1 (≥ md). On phone it is a segmented control inside the menu sheet. |
 | Signed out | **Sign in** (ghost, sm) → `/sign-in?returnTo={current}`. **Sign up** (primary, sm) → `/sign-up?returnTo={current}`. On phone only **Sign in** shows in the bar, and **Sign up free** is in the sheet. |
 | Account button | Avatar 32px: `user.image` or initials (up to 2 letters of `user.name`) on `--muted`. `aria-label="Account menu"`. |
-| Menu items | **Your library** → `/library`. **Admin** → `/admin` (redirects to the first allowed section), shown when `canAny(...ADMIN_PERMISSIONS)`. **Sign out** → `authClient.signOut()` → `refreshAuthState(qc)` → `router.push("/")`. |
+| Menu items | **Your library** → `/library`. **Admin** → `/admin` (redirects to the first allowed section), shown when `canAny(...ADMIN_PERMISSIONS)`. **Sign out** → `useSignOut()` (below). |
 | Phone menu button | `aria-label="Menu"`, `Menu` icon. |
+
+**Container.** The navbar and the footer both put their content in `<Container>` (`components/container.tsx`: max width 1280px, gutters 16 / 24 / 32px, design system §4), so their edges line up at every width.
+
+**Sign out** (`features/auth/hooks/use-sign-out.ts`, shared by the navbar, phone menu, footer and admin sidebar):
+1. Save the player's position and wait for it (3s at most). The save needs the session, so it comes first, and no further progress is sent from here on.
+2. `authClient.signOut()`. If it fails: toast, stay on the page, and the player carries on.
+3. `applyIdentity(qc, null)`, which also closes the player.
+4. `leaveTo("/")`: a full page load, not `router.push`. Back then cannot show a page rendered for the old user, such as the admin shell. With `router.push` plus `router.refresh()` the admin shell was gone too, but the old document's memory lived on and an earlier page came back signed in from the browser's HTTP cache.
 
 `ADMIN_PERMISSIONS = ["book:create","book:update:own","book:update:any","book:publish","book:import","genre:manage","user:read","role:manage"]` lives in `features/access-control/admin-permissions.ts`. S7 uses the same constant for its guard.
 
@@ -90,7 +98,7 @@ The navbar is the one header across the listener app. It gets people to Home, Br
 | Loading (`useMe` pending) | The right-hand area shows one 32px round `--muted` skeleton where the account button or sign-in buttons go. The links render immediately, except Library, which appears once `me` is known. |
 | Signed out | As in the wireframe. |
 | Error (`useMe` error other than 401) | Treat as signed out. Don't show an error in the navbar. |
-| Sign-out success | Navigate home. No toast. |
+| Sign-out success | Full page load of `/`. No toast. |
 | Sign-out failure | Toast with the error message from S2's mutation handling. |
 
 ## Done when
@@ -104,6 +112,9 @@ The navbar is the one header across the listener app. It gets people to Home, Br
    - Search is hidden on `/browse`.
 2. Playwright:
    - Signing out from the menu lands on `/` with Sign in visible.
+   - Signing out while playing: progress is saved before the sign-out request, the bar is gone, the audio stopped, and no progress request follows.
+   - Back after signing out of `/admin` goes to sign-in, never to the rendered admin shell.
+   - Navbar and footer content share their left and right edges at 390, 768, 1280 and 1440.
    - At 390px, the menu sheet opens, shows the links, and closes on `Esc`.
 3. axe is clean with the menu and the sheet open. Keyboard: Tab reaches every link, Enter opens the menu, arrow keys move through items.
 4. At 320px there is no horizontal scroll, and the wordmark and the buttons don't overlap.

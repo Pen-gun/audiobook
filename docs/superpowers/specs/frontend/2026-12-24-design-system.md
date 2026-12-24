@@ -129,7 +129,7 @@ Sizes in rem (1rem = 16px). The phone size applies below `md` (768px).
 | Between rows or sections | 48 (phone), 64 (≥ lg) |
 | Landing hero top and bottom | 64 (phone), 96 (≥ lg) |
 
-**Container:** `max-width: 1280px`, centred. Side gutters are 16px on phone, 24px from `md`, 32px from `lg`. The admin area may go full width with a 240px sidebar.
+**Container** (`components/container.tsx`): `max-width: 1280px`, centred. Side gutters are 16px on phone, 24px from `md`, 32px from `lg`. The admin area may go full width with a 240px sidebar.
 
 **Grid:** 4 columns on phone, 8 from `md`, 12 from `lg`, with a 24px gap. Book pages use 12 columns: cover in 4, details in 8 (≥ lg). Below `lg` it becomes one column with the cover centred.
 
@@ -177,13 +177,13 @@ Sizes: `sm` 32px tall, 12px x-padding, 14px text. `md` 40px, 16px, 16px. `lg` 48
 
 States: hover (fill or text darkens to `-hover`), focus-visible (see §10), pressed (`scale(0.98)`, 80ms), disabled (opacity .5, `cursor-not-allowed`, no hover), loading (spinner replaces the leading icon, label kept, `aria-busy="true"`, the button stays the same width).
 
-**PlayButton:** the one round button. 56px (`lg`, book page and expanded player), 40px (`md`, player bar), 32px (`sm`, tile overlay). `--primary` fill and a `Play`/`Pause` icon. Its `aria-label` changes between "Play {title}" and "Pause".
+**PlayButton:** the one round button. 56px (`lg`, book page and expanded player), 40px (`md`, player bar), 32px (`sm`, tile overlay). `--primary` fill and a `Play`/`Pause` icon. Its `aria-label` changes between "Play {title}" and "Pause". Unlike other buttons it stays pressable while loading (spinner, `aria-busy`), so a pending or stalled play can be cancelled.
 
 ### 8.2 Inputs (Input, Textarea, Select, Checkbox, Switch, Slider)
 
 - Height 40px, `--radius`, 1px `--border`. Hover border `--input`. Focus: 2px `--ring` outline, no glow.
 - **Label above** the field (`small`, weight 500), always visible. No placeholder used as a label (P13).
-- Helper text sits under the field (`caption`, `--muted-foreground`). The error message replaces the helper in `--destructive` with a `CircleAlert` icon. The field gets `aria-invalid` and is linked with `aria-describedby`.
+- Helper text sits under the field (`caption`, `--muted-foreground`). The error message replaces the helper in `--destructive` with a `CircleAlert` icon. The field gets `aria-invalid` and is linked with `aria-describedby`. `FormField` (`components/form/form-field.tsx`) does all of this; every form uses it.
 - Gap between fields is 16px. A form's submit button is full width on phone and auto width from `md`.
 - The search input has a leading `Search` icon and the placeholder "Search by title, author or narrator" (P10).
 - Slider (seek, volume): 4px track in `--input`, fill in `--primary`, and a 14px thumb that grows to 18px on hover and focus.
@@ -246,7 +246,7 @@ Text tabs with a 2px `--primary` underline on the active tab and `--muted-foregr
 
 - Dialog: `--card`, `--radius-lg`, max width 480px, 24px padding, `h3` title. Overlay is `rgb(0 0 0 / .4)`, with no blur.
 - Sheet: slides from the right on desktop and from the bottom on phone. Used for mobile nav and the player's chapter list.
-- Toast: `sonner`, bottom-centre, placed above the player bar. Success messages are plain. Error messages carry a `CircleAlert` icon and a "Try again" action when a retry makes sense.
+- Toast: `sonner`, bottom-centre, placed above the player bar (its offsets add `var(--player-h)`). Success messages are plain. Error messages carry a `CircleAlert` icon and a "Try again" action when a retry makes sense.
 
 ### 8.10 Table (admin)
 

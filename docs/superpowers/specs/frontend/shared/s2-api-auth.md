@@ -21,7 +21,9 @@ Users don't see S2. Its visible parts are the error toasts and the "account susp
 | File | Responsibility |
 |---|---|
 | `lib/env.ts` | Reads `NEXT_PUBLIC_API_URL` (default `http://localhost:3000`) and `NEXT_PUBLIC_GOOGLE_AUTH` (`"1"` → true). Exports `API_URL` and `GOOGLE_AUTH_ENABLED`. |
-| `lib/rpc.ts` | `client = hc<AppType>(API_URL, { fetch: credentialed fetch })`. The **only** API entry point. |
+| `lib/rpc.ts` | `client = hc<AppType>(API_URL, { fetch: credentialed fetch })`. The **only** API entry point. Requests use `cache: "no-store"`: on Back the browser may otherwise answer a fetch from its HTTP cache and bring back a signed-out user's data. |
+| `lib/navigation.ts` | `leaveTo(path)`: a full page load that also reloads if the back/forward cache restores the old page. Sign-out uses it. `reloadPage()`. |
+| `lib/use-return-to.ts` | `useReturnTo(): string`: the current path and query as `?returnTo=…`, for links to the auth pages. It reads the search params, so its component needs a `<Suspense>`. |
 | `lib/api-error.ts` | `class ApiError extends Error { status: number; code?: string }` |
 | `lib/unwrap.ts` | `unwrap<T>(res: Response \| ClientResponse): Promise<T>` and `unwrapVoid(res): Promise<void>` (for 204). |
 | `lib/keepalive.ts` | `keepalivePut(path: string, body: unknown): void`. A `fetch` with `method: "PUT"`, `keepalive: true` and `credentials: "include"`. The player uses it on `pagehide`. `sendBeacon` can't send PUT, which is why this exists. |
@@ -32,6 +34,7 @@ Users don't see S2. Its visible parts are the error toasts and the "account susp
 | `lib/server/fetch-api.ts` | `serverFetchApi<T>(path): Promise<T>`. Server-only fetch of any API path that forwards the request's `cookie` header, uses `cache: "no-store"`, unwraps the envelope and throws `ApiError` (status, code, message) on failure. Used by every server page that prefetches data. |
 | `lib/server/session.ts` | `getServerMe(): Promise<Me \| null>`. A server-only fetch of `GET /api/me` that forwards the request's `cookie` header and uses `cache: "no-store"`. A 401 or 403 returns `null`. |
 | `features/access-control/api/use-me.ts` | `useMe()`: query `GET /api/me`. A 401 resolves to `null`, not an error. |
+| `features/access-control/api/apply-identity.ts` | `applyIdentity`, `adoptSession` and `onIdentityChange` (see "Identity changes"). |
 | `features/access-control/api/use-permissions.ts` | `usePermissions()` reads `GET /api/me/permissions` (only when `useMe()` is non-null) and returns `{ isLoading, isSuperAdmin, permissions, can(key), canAny(...keys) }`. |
 | `features/access-control/components/can.tsx` | `<Can perm? anyOf? fallback?>`. Renders `children` only when allowed. |
 | `lib/return-to.ts` | `safeReturnTo(raw: string \| null \| undefined): string`. Returns `raw` only if it starts with `/` and not `//` or `/\`. Otherwise returns `"/"`. |
@@ -116,10 +119,15 @@ export type PresignResult = { key: string; uploadUrl: string; expiresAt: string 
   - `staleTime: 30_000`, `refetchOnWindowFocus: false`.
   - `retry`: up to 2 times only when `status === 0 || status >= 500`. Never on 4xx.
 - **Global error handling** (`QueryCache` and `MutationCache` `onError`):
-  - `code === "BANNED"` → `authClient.signOut()`, clear the cache, toast **Your account has been suspended.**, `router.replace("/sign-in")`. This runs once per page load.
+  - `code === "BANNED"` → `applyIdentity(qc, null)` at once, then `authClient.signOut()`, toast **Your account has been suspended.**, `router.replace("/sign-in")` and `router.refresh()`. This runs once per ban burst.
   - Mutations → toast the `ApiError.message`, unless the mutation sets `meta: { toast: false }` (forms that show errors inline).
   - Queries don't toast. Pages render `SectionError` instead.
-- **Auth state changes:** after sign-in, sign-up, sign-out or email verification, call `queryClient.invalidateQueries()` (all keys) so `me`, permissions, home and progress refetch.
+- **Identity changes.** Invalidating is not enough when the user changes: the previous user's data would stay readable until each refetch lands. So the signed-in user only ever changes through these:
+  - `applyIdentity(qc, me: Me | null)`: cancels every fetch in flight, drops the whole query cache (queries with a mounted observer are reset, so nothing keeps showing the old data), runs the `onIdentityChange` resets, then sets `qk.me`. With a user, mounted queries refetch. With `null` nothing refetches, so the caller must navigate away. Used by sign-out and the ban handler.
+  - `adoptSession(qc): Promise<Me | null>`: for sign-in, sign-up and email verification, once the API has set the new cookie. It purges first, then fetches `me` and applies it. If that fetch fails it rejects, and nobody's data is on screen.
+  - `onIdentityChange(reset)`: registers a reset for user state kept outside the query cache (a module-level store or `Set`). The player and the sign-up gate use it. New module-level user state must too.
+- **Prefetched user data** goes through `HydrationBoundary`, never `initialData`: a mounted query with `initialData` would seed the old user's data again after a purge.
+- **Back/forward cache:** when the browser restores a page from it, `QueryProvider` checks `me` and reloads the page if the user is no longer the one it shows.
 - **Server components:**
   - `getServerMe()` is the only way a server component learns who is signed in.
   - It is used in P1 (landing vs home) and S7 (admin guard).
@@ -142,6 +150,8 @@ export type PresignResult = { key: string; uploadUrl: string; expiresAt: string 
    - `usePermissions().can` returns true for a super admin with no permissions.
    - `<Can perm="book:publish">` hides its children for a listener.
    - A `BANNED` error from any query triggers `signOut` once.
+   - After `applyIdentity`, the previous user's permissions and bookmarks are gone from the cache and from mounted components, and a late response does not bring them back.
+   - A failed `me` fetch in `adoptSession` leaves nobody's data on screen.
 2. Typecheck: `client.api.books[":slug"].$get({ param: { slug } })` typechecks in `apps/web`, and an invalid param name fails `tsc`. This proves `AppType` resolves across packages.
 3. With the API running, a throwaway check in `/dev/design` (removed before merge) shows `useMe()` returning `null` signed out and the user after signing in through `authClient` in the browser console.
 
