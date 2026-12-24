@@ -56,7 +56,7 @@ export function ExpandedPlayer({ onOpenChapters }: { onOpenChapters: () => void 
         </div>
 
         <div className="flex flex-1 flex-col items-center gap-6 px-6 pb-8">
-          <PlayerCover className="aspect-square w-[min(80vw,320px)] shadow-card" />
+          <PlayerCover size="large" className="w-[min(80vw,320px)] shadow-cover" />
           <div className="w-full">
             <h2 className="text-h2 font-serif">{book?.title}</h2>
             <p className="text-small text-muted-foreground">{book?.authorName}</p>

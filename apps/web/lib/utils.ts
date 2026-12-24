@@ -5,12 +5,13 @@ import { extendTailwindMerge } from "tailwind-merge";
 // (dropping `text-primary-foreground`) and keeps conflicting duration/shadow/ease classes.
 const twMerge = extendTailwindMerge({
   extend: {
+    theme: { radius: ["cover"] },
     classGroups: {
       "font-size": [
         { text: ["display", "h1", "h2", "h3", "body-lg", "body", "small", "label", "caption"] },
       ],
       duration: [{ duration: ["fast", "base", "slow"] }],
-      shadow: [{ shadow: ["popover"] }],
+      shadow: [{ shadow: ["popover", "cover"] }],
       ease: [{ ease: ["standard", "out-slow"] }],
     },
   },

@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { Search } from "lucide-react";
 import { notFound } from "next/navigation";
 
+import { BookCover } from "@/components/book/book-cover";
+import { CoverBackdrop } from "@/components/book/cover-backdrop";
 import { MetadataStrip } from "@/components/book/metadata-strip";
 import { Rating } from "@/components/book/rating";
 import { StatusBadge } from "@/components/book/status-badge";
@@ -12,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 import { Chips, ErrorSample, Overlays, PlayButtons, Rows, TabsDemo } from "./demos";
+import { sampleBooks } from "./sample-books";
 import { swatches } from "./swatches";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -82,9 +85,10 @@ export default function DesignPage() {
           <div data-testid="radius-sm" className="rounded-sm size-8 border" />
           <div data-testid="radius-md" className="rounded-md size-8 border" />
           <div data-testid="radius-lg" className="rounded-lg size-8 border" />
+          <div className="rounded-cover size-8 border" />
           <div data-testid="shadow-popover" className="shadow-popover size-8 rounded-md bg-popover" />
         </div>
-        <p className="text-caption text-muted-foreground">sm 4px, md 8px, lg 12px, popover shadow.</p>
+        <p className="text-caption text-muted-foreground">sm 6px, md 10px, lg 14px, cover 12px, popover shadow.</p>
       </Section>
 
       <Section title="Buttons">
@@ -178,6 +182,48 @@ export default function DesignPage() {
             { label: "Released", value: "1851" },
           ]}
         />
+      </Section>
+
+      <Section title="Covers">
+        <ul className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+          {sampleBooks.map((book) => (
+            <li key={book.id}>
+              <BookCover book={book} size="tile" sizes="240px" />
+            </li>
+          ))}
+        </ul>
+        <ul className="flex flex-wrap gap-3">
+          {sampleBooks.map((book) => (
+            <li key={book.id}>
+              <BookCover book={book} size="thumb" sizes="48px" className="size-12" />
+            </li>
+          ))}
+        </ul>
+      </Section>
+
+      <Section title="Cover backdrop">
+        <div className="grid gap-4 md:grid-cols-2">
+          {sampleBooks.slice(0, 2).map((book) => (
+            <div
+              key={book.id}
+              className="cover-surface relative isolate flex flex-col items-start gap-4 overflow-hidden rounded-lg p-6"
+            >
+              <CoverBackdrop book={book} />
+              <BookCover book={book} size="large" sizes="240px" className="w-60 max-w-full shadow-cover" />
+              <p className="text-h2">{book.title}</p>
+              <p className="text-small text-muted-foreground">{book.authorName}</p>
+              <p className="text-small text-subtle-foreground">Subtle text</p>
+              <p className="text-small text-destructive">Couldn&apos;t play</p>
+              <div className="flex flex-wrap gap-3">
+                <Button>Listen</Button>
+                <Button variant="secondary">Browse</Button>
+                <Button variant="ghost">Ghost</Button>
+                <Button variant="link">Link</Button>
+                <Button variant="destructive">Remove</Button>
+              </div>
+            </div>
+          ))}
+        </div>
       </Section>
 
       <Section title="Overlays">

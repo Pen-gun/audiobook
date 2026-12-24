@@ -1,8 +1,8 @@
 "use client";
 
 import { CircleAlert, RotateCcw, RotateCw, SkipBack, SkipForward } from "lucide-react";
-import Image from "next/image";
 import { useState } from "react";
+import { BookCover } from "@/components/book/book-cover";
 import { PlayButton } from "@/components/book/play-button";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
@@ -12,20 +12,12 @@ import { currentChapter, effectiveDuration, isLoading, usePlayer, wantsPlayback 
 
 const UNKNOWN = "--:--";
 
-/** Square cover with a title fallback. `className` sets the size. */
-export function PlayerCover({ className }: { className?: string }) {
+/** The current book's cover. `className` sets the width. */
+export function PlayerCover({ size = "thumb", className }: { size?: "thumb" | "large"; className?: string }) {
   const book = usePlayer((s) => s.book);
   if (!book) return null;
   return (
-    <div className={cn("relative shrink-0 overflow-hidden rounded-sm bg-placeholder", className)}>
-      {book.coverUrl ? (
-        <Image src={book.coverUrl} alt="" fill sizes="320px" className="object-cover" />
-      ) : (
-        <div aria-hidden className="flex size-full items-center justify-center p-1">
-          <span className="text-caption line-clamp-2 text-center font-serif break-words">{book.title}</span>
-        </div>
-      )}
-    </div>
+    <BookCover book={book} size={size} sizes={size === "thumb" ? "48px" : "320px"} className={cn("shrink-0", className)} />
   );
 }
 

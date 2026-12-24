@@ -1,8 +1,8 @@
 "use client";
 
-import Image from "next/image";
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
+import { BookCover } from "@/components/book/book-cover";
 import { BookTile } from "@/components/book/book-tile";
 import { Button } from "@/components/ui/button";
 import { usePlayBook } from "@/features/player/api/use-play-book";
@@ -22,15 +22,12 @@ function UnavailableTile({ item }: { item: ShelfItem }) {
   const { book } = item;
   return (
     <div className="w-full">
-      <div className="relative aspect-square overflow-hidden rounded-sm bg-placeholder opacity-40 grayscale">
-        {book.coverUrl ? (
-          <Image src={book.coverUrl} alt="" fill sizes="(min-width:1280px) 176px, (min-width:768px) 152px, 128px" className="object-cover" />
-        ) : (
-          <div data-testid="cover-fallback" aria-hidden className="flex size-full flex-col justify-between gap-2 p-3">
-            <span className="text-h3 line-clamp-3 font-serif break-words">{book.title}</span>
-          </div>
-        )}
-      </div>
+      <BookCover
+        book={book}
+        size="tile"
+        sizes="(min-width:1280px) 176px, (min-width:768px) 152px, 128px"
+        className="opacity-40 grayscale"
+      />
       <p className="text-small mt-2 line-clamp-2 font-medium break-words text-muted-foreground">{book.title}</p>
       <p className="text-small line-clamp-1 text-muted-foreground">{book.authorName}</p>
       <p className="text-caption text-muted-foreground">No longer available</p>

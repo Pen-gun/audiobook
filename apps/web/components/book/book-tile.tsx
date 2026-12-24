@@ -1,7 +1,7 @@
 import type { BookCard } from "@audiobook/shared";
-import Image from "next/image";
 import Link from "next/link";
 
+import { BookCover } from "@/components/book/book-cover";
 import { PlayButton } from "@/components/book/play-button";
 import { cn } from "@/lib/utils";
 
@@ -32,34 +32,20 @@ const widthClass = {
 const textLine = "text-small";
 
 const lift =
-  "transition-transform duration-base ease-standard motion-safe:pointer-fine:group-hover:-translate-y-0.5";
+  "transition-[translate,box-shadow] duration-base ease-standard motion-safe:pointer-fine:group-hover:-translate-y-0.5";
 
 export function BookTile({ book, progress, onPlay, playLabel, playLoading, size = "row" }: BookTileProps) {
   const percent = progress === undefined ? undefined : Math.round(Math.min(Math.max(progress, 0), 1) * 100);
 
   return (
     <div className={cn("group relative", widthClass[size])}>
-      <Link href={`/books/${book.slug}`} className="block rounded-sm">
-        <div className={cn("relative aspect-square overflow-hidden rounded-sm bg-placeholder", lift)}>
-          {book.coverUrl ? (
-            <Image
-              src={book.coverUrl}
-              alt=""
-              fill
-              sizes="(min-width:1024px) 176px, (min-width:768px) 152px, 128px"
-              className="object-cover"
-            />
-          ) : (
-            <div
-              data-testid="cover-fallback"
-              aria-hidden
-              className="flex size-full flex-col justify-between gap-2 p-3"
-            >
-              <span className="text-h3 line-clamp-3 font-serif break-words">{book.title}</span>
-              <span className="text-caption line-clamp-1 text-muted-foreground">{book.authorName}</span>
-            </div>
-          )}
-        </div>
+      <Link href={`/books/${book.slug}`} className="block rounded-cover">
+        <BookCover
+          book={book}
+          size="tile"
+          sizes="(min-width:1024px) 176px, (min-width:768px) 152px, 128px"
+          className={cn(lift, "pointer-fine:group-hover:shadow-popover")}
+        />
         {percent !== undefined ? (
           <div
             role="progressbar"
@@ -104,7 +90,7 @@ export function BookTileSkeleton({ size = "row" }: { size?: "row" | "grid" }) {
       aria-hidden
       className={cn("motion-safe:animate-pulse motion-safe:[animation-duration:1.5s]", widthClass[size])}
     >
-      <div className="aspect-square w-full rounded-sm bg-placeholder" />
+      <div className="aspect-square w-full rounded-cover bg-placeholder" />
       <div className="mt-2">
         {["w-11/12", "w-3/4", "w-2/3"].map((width) => (
           <div key={width} data-testid="skeleton-line" className={textLine}>

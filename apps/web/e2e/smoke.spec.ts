@@ -35,9 +35,9 @@ test("tokens resolve (radius, shadow, fonts)", async ({ page }) => {
   await page.goto("/dev/design");
   const style = (testid: string, prop: string) =>
     page.getByTestId(testid).evaluate((el, p) => getComputedStyle(el).getPropertyValue(p), prop);
-  expect(await style("radius-sm", "border-top-left-radius")).toBe("4px");
-  expect(await style("radius-md", "border-top-left-radius")).toBe("8px");
-  expect(await style("radius-lg", "border-top-left-radius")).toBe("12px");
+  expect(await style("radius-sm", "border-top-left-radius")).toBe("6px");
+  expect(await style("radius-md", "border-top-left-radius")).toBe("10px");
+  expect(await style("radius-lg", "border-top-left-radius")).toBe("14px");
   expect(await style("shadow-popover", "box-shadow")).toContain("24px -8px");
   const bodyFont = await page.evaluate(() => getComputedStyle(document.body).fontFamily);
   expect(bodyFont).toContain("Geist");

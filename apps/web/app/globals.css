@@ -1,7 +1,8 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-@custom-variant dark (&:is(.dark *));
+/* `cover-surface` is dark in both themes, so `dark:` classes apply inside it too. */
+@custom-variant dark (&:is(.dark *, .cover-surface *));
 
 /* Design tokens: colour, radius, motion. */
 :root {
@@ -60,6 +61,40 @@
   --ring: #6cc3a8;
 }
 
+/*
+ * The parent of a CoverBackdrop, in both themes. The backdrop's scrim is at least 70% black, so the lightest it gets
+ * is #4d4d4d (a white cover): text here is at least 4.5:1 on that, controls 3:1. The solid background only shows
+ * until a cover has loaded. Menus and dialogs opened from here are portals and keep the page theme.
+ */
+@layer components {
+  .cover-surface {
+    --background: #1c1a17;
+    --foreground: #faf8f5;
+    --card: #1c1a17;
+    --card-foreground: #faf8f5;
+    --primary: #8fd8c0;
+    --primary-hover: #a9e4d0;
+    --primary-foreground: #0b1f19;
+    --secondary: rgb(255 255 255 / 0.1);
+    --secondary-foreground: #faf8f5;
+    --muted: rgb(255 255 255 / 0.1);
+    --placeholder: rgb(255 255 255 / 0.16);
+    --muted-foreground: #e3dfd8;
+    --subtle-foreground: #d0cbc3;
+    --accent: rgb(143 216 192 / 0.2);
+    --accent-foreground: #d5f5ea;
+    --destructive: #ffb4ab;
+    --warning: #f2c879;
+    --border: rgb(255 255 255 / 0.18);
+    --input: #a8a39b;
+    --ring: #8fd8c0;
+
+    background-color: var(--background);
+    color: var(--foreground);
+    color-scheme: dark;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root {
     --duration-fast: 0ms;
@@ -99,9 +134,10 @@
 
 /* Static tokens: literal values, so Tailwind emits real variables (no self-reference). */
 @theme {
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-cover: 12px;
 
   --shadow-popover: 0 8px 24px -8px rgb(0 0 0 / 0.18);
   --shadow-cover: 0 12px 32px -12px rgb(0 0 0 / 0.35);

@@ -16,4 +16,10 @@ describe("cn", () => {
     expect(cn("shadow-sm", "shadow-popover")).toBe("shadow-popover");
     expect(cn("ease-in", "ease-standard")).toBe("ease-standard");
   });
+
+  it("merges the cover radius and shadow", () => {
+    expect(cn("rounded-sm", "rounded-cover")).toBe("rounded-cover");
+    expect(cn("rounded-cover", "rounded-lg")).toBe("rounded-lg");
+    expect(cn("shadow-popover", "shadow-cover")).toBe("shadow-cover");
+  });
 });
