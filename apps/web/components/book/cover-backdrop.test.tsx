@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contrast } from "@/test/helpers/contrast";
@@ -19,6 +19,11 @@ const layers = () =>
     return /covers\/(\w+)\.jpg/.exec(src)?.[1];
   });
 
+const topLayer = () => screen.getAllByTestId("backdrop-layer").at(-1)!;
+/** The top layer's image loads or fails. next/image reports a load only after a promise, hence the async act. */
+const finish = (event: "load" | "error") =>
+  act(async () => void fireEvent[event](topLayer().querySelector("img")!));
+
 describe("CoverBackdrop", () => {
   beforeEach(() => void vi.useFakeTimers());
   afterEach(() => void vi.useRealTimers());
@@ -30,27 +35,62 @@ describe("CoverBackdrop", () => {
     expect(container.querySelector("img")).toHaveAttribute("sizes", "64px");
   });
 
-  it("ends on the last book after quick changes, with no stuck layers", () => {
+  it("ends on the last book after quick changes, with no stuck layers", async () => {
     const { rerender } = render(<CoverBackdrop book={book("A")} />);
     expect(layers()).toEqual(["A"]);
     rerender(<CoverBackdrop book={book("B")} />);
     expect(layers()).toEqual(["A", "B"]);
+    await finish("load");
     act(() => void vi.advanceTimersByTime(100));
     rerender(<CoverBackdrop book={book("C")} />);
     expect(layers()).toEqual(["B", "C"]);
+    await finish("load");
     act(() => void vi.advanceTimersByTime(550));
     expect(layers()).toEqual(["B", "C"]); // still fading
     act(() => void vi.advanceTimersByTime(150));
     expect(layers()).toEqual(["C"]);
   });
 
-  it("goes back to the first book when the change is undone mid-fade", () => {
+  it("skips a book whose image never loaded before the next change", async () => {
     const { rerender } = render(<CoverBackdrop book={book("A")} />);
     rerender(<CoverBackdrop book={book("B")} />);
+    rerender(<CoverBackdrop book={book("C")} />);
+    expect(layers()).toEqual(["A", "C"]);
+    await finish("load");
+    act(() => void vi.advanceTimersByTime(700));
+    expect(layers()).toEqual(["C"]);
+  });
+
+  it("goes back to the first book when the change is undone mid-fade", async () => {
+    const { rerender } = render(<CoverBackdrop book={book("A")} />);
+    rerender(<CoverBackdrop book={book("B")} />);
+    await finish("load");
     rerender(<CoverBackdrop book={book("A")} />);
     expect(layers()).toEqual(["B", "A"]);
+    await finish("load");
     act(() => void vi.advanceTimersByTime(700));
     expect(layers()).toEqual(["A"]);
+  });
+
+  it.each(["load", "error"] as const)("keeps the old cover until a slow image ends with %s", async (event) => {
+    const { rerender } = render(<CoverBackdrop book={book("A")} />);
+    rerender(<CoverBackdrop book={book("B")} />);
+    act(() => void vi.advanceTimersByTime(5000));
+    expect(layers()).toEqual(["A", "B"]);
+    expect(topLayer()).toHaveClass("opacity-0");
+    await finish(event);
+    expect(topLayer()).toHaveClass("animate-in");
+    expect(topLayer()).not.toHaveClass("opacity-0");
+    act(() => void vi.advanceTimersByTime(700));
+    expect(layers()).toEqual(["B"]);
+  });
+
+  it("fades straight to a book without art, which has nothing to load", () => {
+    const { rerender } = render(<CoverBackdrop book={book("A")} />);
+    rerender(<CoverBackdrop book={{ ...book("B"), coverUrl: null }} />);
+    expect(topLayer()).toHaveClass("animate-in");
+    act(() => void vi.advanceTimersByTime(700));
+    expect(screen.getAllByTestId("backdrop-layer")).toHaveLength(1);
   });
 
   it("does not fade when the same book comes as a new object", () => {
@@ -86,6 +126,8 @@ describe("cover-surface tokens", () => {
   it.each([
     ["foreground", "muted"],
     ["muted-foreground", "muted"],
+    ["subtle-foreground", "muted"],
+    ["subtle-foreground", "secondary"],
     ["secondary-foreground", "secondary"],
     ["accent-foreground", "accent"],
     ["primary-foreground", "primary"],

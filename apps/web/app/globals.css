@@ -75,12 +75,12 @@
     --primary: #8fd8c0;
     --primary-hover: #a9e4d0;
     --primary-foreground: #0b1f19;
-    --secondary: rgb(255 255 255 / 0.1);
+    --secondary: rgb(255 255 255 / 0.08);
     --secondary-foreground: #faf8f5;
-    --muted: rgb(255 255 255 / 0.1);
+    --muted: rgb(255 255 255 / 0.08);
     --placeholder: rgb(255 255 255 / 0.16);
-    --muted-foreground: #e3dfd8;
-    --subtle-foreground: #d0cbc3;
+    --muted-foreground: #e9e5de;
+    --subtle-foreground: #d8d3cb;
     --accent: rgb(143 216 192 / 0.2);
     --accent-foreground: #d5f5ea;
     --destructive: #ffb4ab;
