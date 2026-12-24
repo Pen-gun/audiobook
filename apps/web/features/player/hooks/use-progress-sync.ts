@@ -95,6 +95,8 @@ export function saveProgressNow(reason: SaveReason): void {
       void qc.invalidateQueries({ queryKey: qk.progress.book(bookId) });
       void qc.invalidateQueries({ queryKey: qk.home });
       void qc.invalidateQueries({ queryKey: qk.progress.list("in_progress") });
+      // The library's In progress and Finished shelves read the same progress.
+      void qc.invalidateQueries({ queryKey: ["library"] });
       if (reason === "ended") void qc.invalidateQueries({ queryKey: qk.progress.list("finished") });
     },
   })
