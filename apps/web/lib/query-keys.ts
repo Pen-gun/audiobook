@@ -1,9 +1,20 @@
+/** Params as a stable key part: null, undefined and empty entries dropped, keys sorted. */
+function stableParams(params: unknown): unknown {
+  if (params === null || typeof params !== "object" || Array.isArray(params)) return params;
+  return Object.fromEntries(
+    Object.entries(params)
+      .filter(([, v]) => v !== null && v !== undefined && v !== "")
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+  );
+}
+
 export const qk = {
   me: ["me"] as const,
   permissions: ["me", "permissions"] as const,
   home: ["home"] as const,
   books: {
-    list: (params: unknown) => ["books", "list", params] as const,
+    // Plain list queries only: an infinite query holds a different data shape and appends its own key part.
+    list: (params: unknown) => ["books", "list", stableParams(params)] as const,
     detail: (slug: string) => ["books", "detail", slug] as const,
   },
   genres: (all: boolean) => ["genres", { all }] as const,
