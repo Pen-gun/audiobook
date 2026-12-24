@@ -23,6 +23,11 @@ export function invalidateBookLists(qc: QueryClient, { publicToo }: { publicToo:
   if (publicToo) for (const queryKey of PUBLIC) void qc.invalidateQueries({ queryKey });
 }
 
+/** Listeners can no longer open the book. Dropped, not invalidated: a refetch that fails would keep showing it. */
+export function forgetPublicBook(qc: QueryClient, slug: string): void {
+  qc.removeQueries({ queryKey: qk.books.detail(slug) });
+}
+
 /** Stores the book an API write answered with. A refetch already running is older than it, so it is cancelled. */
 export async function storeBook(qc: QueryClient, book: AdminBook): Promise<void> {
   const queryKey = qk.admin.books.detail(book.id);
