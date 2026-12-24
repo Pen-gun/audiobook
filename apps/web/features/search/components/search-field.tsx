@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { useDebounceCallback } from "usehooks-ts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 import { clean, Q_MAX } from "../browse-query";
 
 const TYPING_DELAY_MS = 300;
@@ -15,7 +16,18 @@ const TYPING_DELAY_MS = 300;
  * a trim never eats a typed space. `q` follows the URL when something else changes it (Back, Clear all, a shared
  * link), but never replaces text the user is typing.
  */
-export function SearchField({ q, setQ }: { q: string | null; setQ: (value: string | null) => unknown }) {
+export function SearchField({
+  q,
+  setQ,
+  placeholder = "Search by title, author or narrator",
+  className,
+}: {
+  q: string | null;
+  setQ: (value: string | null) => unknown;
+  placeholder?: string;
+  /** Classes for the input. */
+  className?: string;
+}) {
   const [text, setText] = useState(q ?? "");
   const inputRef = useRef<HTMLInputElement>(null);
   // The last value this field put into the URL: `q` equal to it is our own write coming back.
@@ -71,13 +83,13 @@ export function SearchField({ q, setQ }: { q: string | null; setQ: (value: strin
         ref={inputRef}
         type="search"
         aria-label="Search books"
-        placeholder="Search by title, author or narrator"
+        placeholder={placeholder}
         value={text}
         onChange={(event) => {
           setText(event.target.value);
           writeSoon(event.target.value);
         }}
-        className="h-12 pr-12 pl-11 [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-cancel-button]:appearance-none"
+        className={cn("h-12 pr-12 pl-11 [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-cancel-button]:appearance-none", className)}
       />
       {text ? (
         <Button
