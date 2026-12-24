@@ -86,6 +86,7 @@ This map lives in `features/admin/sections.ts` as `ADMIN_SECTIONS: { key, label,
 - Each section page calls `await requireSection("books" | "imports" | "genres" | "users" | "roles")` at its top. It calls `notFound()` when the user lacks that section's `anyOf`.
 - `getServerPermissions(): Promise<Permissions | null>` is a server-only fetch of `GET /api/me/permissions`, forwarding cookies. It lives in `lib/server/session.ts` next to `getServerMe`.
 - The client sidebar uses `usePermissions()`, so it updates live if roles change. The server guard is the real gate. The API checks every call anyway.
+- `SectionGate` is the live half of `requireSection`. When the open section is lost, it hides the content and goes to the first section still allowed, else `/`. A `FORBIDDEN` answer rereads the permissions. When the session has ended, the server page is asked again and redirects to sign-in. Permissions that could not be read change nothing.
 
 ## Data
 

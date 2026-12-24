@@ -206,6 +206,8 @@ The listener ignores events when the target is an `input`, `textarea`, `select` 
 
 **Sign-out and bans.** Sign-out saves progress before the session ends, then the player closes (S4). A ban, or any other change of user, closes it without saving, because the old session can no longer save. If signing out fails, the player carries on.
 
+**An expired session.** A 401 on a progress request stays silent and does not end the session in the app, so the player is not closed under the listener. The next stream request opens the sign-up gate. A 401 on any other request ends the session (S2), which closes the player as a change of user.
+
 ## Data
 
 | Endpoint | Fields used |

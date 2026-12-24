@@ -29,7 +29,7 @@ Create roles, choose their permissions, rename them, and delete them. Needs `rol
                            │                   [Delete role]  [Save changes] │
                            └─────────────────────────────────────────────────┘
 ```
-The left list shows `{n} permissions · {userCount} people`. The selected role is in the URL (`?role={id}`, nuqs). Phone: the list is shown first, and choosing a role opens the editor full-screen with a back link **← Roles**.
+The left list shows `{n} permissions · {userCount} people`. The selected role is in the URL (`?role={id}`, nuqs). Phone: the list is shown first, and choosing a role opens the editor in place of the list with a back link **← Roles**; the page header stays. Focus goes to the editor's heading, and on return to the role in the list. `?role=new` is the empty editor.
 
 ## Components and copy
 
@@ -40,12 +40,15 @@ The left list shows `{n} permissions · {userCount} people`. The selected role i
 | Editor: Name | Label **Name**, 1–50 characters after trimming → **Enter a name.** / **Use 50 characters or fewer.** Disabled for system roles, with the helper **Built-in roles can't be renamed.** |
 | Editor: permissions | The checkbox groups below. Each row shows the `key` in mono `caption` and the `description` from `GET /api/admin/permissions` as the label. |
 | Groups (by key prefix) | **BOOKS** (`book:*`) · **GENRES** (`genre:*`) · **REVIEWS** (`review:*`) · **PEOPLE** (`user:*`, `role:*`) |
-| Warning | When `role:manage` is checked: helper **People with this permission can give themselves any permission.** (`--warning`) |
+| Warning | When `role:manage` is checked: helper **People with this permission can give themselves any permission.** (`--warning`). On the Listener role it goes on: **Every new account gets this role, so that would be everyone who signs up.** |
+| Permission that no longer exists | A key the role has but the catalogue lacks shows under **OTHER** as **Unknown permission**. While ticked: **This permission no longer exists. Untick it to save.** |
+| Stale edits | Ticks are kept as changes over the latest version of the role. Save sends only what was changed (`name`, `permissionKeys` or both) and, for permissions, reads the roles again first and makes the changes to that. A write between that read and the PATCH can still be lost; only the API could prevent it. |
+| Removing your own access | Unticking `role:manage` on the role that gives it to you, when no other role of yours does, asks first. Copy as in A5, with **Save changes**. Super admins are not asked. |
 | Save | **Save changes** (disabled until dirty) → `PATCH { name?, permissionKeys }` → toast **Role saved.** |
 | New role | Opens the editor empty (title **New role**). **Create role** → `POST { name, permissionKeys }` → selects it, toast **Role created.** |
 | Delete | **Delete role** (destructive ghost; hidden for system roles) → dialog **Delete the {name} role?** / **{userCount} people will lose the permissions it gives. This can't be undone.** (0 people: **No one has this role.**) / **Delete role** + **Cancel** → toast **Role deleted.** |
-| Errors | `ROLE_EXISTS` → under Name **A role with this name already exists.** · `SYSTEM_ROLE` → toast with the API message · `ROLE_NOT_FOUND` → toast **This role was deleted elsewhere.**, refetch, clear the selection |
-| Unsaved switch | Choosing another role while dirty → dialog **Discard changes to {name}?** / **Discard** + **Keep editing** |
+| Errors | `ROLE_EXISTS` → under Name **A role with this name already exists.** · `SYSTEM_ROLE` → toast with the API message · `ROLE_NOT_FOUND` → toast **This role was deleted elsewhere.**, refetch, clear the selection · 400 without a code → **That couldn't be saved. Check your changes and try again.** |
+| Unsaved switch | Choosing another role while dirty → dialog **Discard changes to {name}?** / **Discard** + **Keep editing**. **Discard** is disabled while the changes are being saved; the dialog then closes and the chosen role opens. Links out of the page and reloading are not guarded. |
 
 After a save or delete: invalidate `qk.admin.roles`, `["admin","users"]` and `qk.permissions` (the admin's own permissions may have changed).
 

@@ -120,6 +120,7 @@ export type PresignResult = { key: string; uploadUrl: string; expiresAt: string 
   - `retry`: up to 2 times only when `status === 0 || status >= 500`. Never on 4xx.
 - **Global error handling** (`QueryCache` and `MutationCache` `onError`):
   - `code === "BANNED"` → `applyIdentity(qc, null)` at once, then `authClient.signOut()`, toast **Your account has been suspended.**, `router.replace("/sign-in")` and `router.refresh()`. This runs once per ban burst.
+  - a plain 401 while `me` is a user (the session expired, or a ban deleted it) → `qk.me` is read again, once per burst. When it is `null`, the previous user's data is purged. Not for `["me", …]` (no loop), not for `["progress", …]` queries and mutations (S6), and not while a sign-out or a ban is already leaving the page (`lib/session-end.ts`). Pages that need a user (`/admin/*`, `/library`) then call `router.refresh()`, so their server part redirects to sign-in with `returnTo` (`useSignedOutRedirect`).
   - Mutations → toast the `ApiError.message`, unless the mutation sets `meta: { toast: false }` (forms that show errors inline).
   - Queries don't toast. Pages render `SectionError` instead.
 - **Identity changes.** Invalidating is not enough when the user changes: the previous user's data would stay readable until each refetch lands. So every change of user purges first. The app changes it on purpose through `applyIdentity` and `adoptSession`; `watchIdentity` catches the rest:
