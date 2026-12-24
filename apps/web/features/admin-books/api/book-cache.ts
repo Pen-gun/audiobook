@@ -1,5 +1,6 @@
 import type { AdminBook } from "@audiobook/shared";
 import type { QueryClient } from "@tanstack/react-query";
+import { ApiError } from "@/lib/api-error";
 import type { Me } from "@/lib/api-types";
 import { qk } from "@/lib/query-keys";
 
@@ -21,6 +22,15 @@ export function sameUser(qc: QueryClient): () => boolean {
 export function invalidateBookLists(qc: QueryClient, { publicToo }: { publicToo: boolean }): void {
   void qc.invalidateQueries({ queryKey: ADMIN_LISTS });
   if (publicToo) for (const queryKey of PUBLIC) void qc.invalidateQueries({ queryKey });
+}
+
+/**
+ * After a failed write. The change may have reached the server although its answer did not, or the book changed
+ * elsewhere, so it is fetched again. A 403 means the permissions on screen are old.
+ */
+export function refreshAfterError(qc: QueryClient, error: unknown, bookId?: string): void {
+  if (bookId) void qc.invalidateQueries({ queryKey: qk.admin.books.detail(bookId) });
+  if (error instanceof ApiError && error.status === 403) void qc.invalidateQueries({ queryKey: qk.permissions });
 }
 
 /** Listeners can no longer open the book. Dropped, not invalidated: a refetch that fails would keep showing it. */

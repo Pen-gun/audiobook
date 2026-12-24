@@ -4,7 +4,7 @@ import type { AdminBook, AdminChapter } from "@audiobook/shared";
 import { notifyManager, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { sameUser } from "@/features/admin-books/api/book-cache";
+import { refreshAfterError, sameUser } from "@/features/admin-books/api/book-cache";
 import { ApiError } from "@/lib/api-error";
 import { qk } from "@/lib/query-keys";
 import { client } from "@/lib/rpc";
@@ -55,7 +55,7 @@ export function useReorderChapters(bookId: string, chapters: AdminChapter[]) {
     onError: (error, _vars, context) => {
       latest.current = null;
       setWanted(null);
-      void qc.invalidateQueries({ queryKey });
+      refreshAfterError(qc, error, bookId);
       if (context && !context.stillSameUser()) return;
       toast.error(
         error instanceof ApiError && error.code === "ORDER_MISMATCH"

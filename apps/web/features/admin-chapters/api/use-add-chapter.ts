@@ -2,8 +2,7 @@
 
 import type { CreateChapterBody } from "@audiobook/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { sameUser } from "@/features/admin-books/api/book-cache";
-import { qk } from "@/lib/query-keys";
+import { refreshAfterError, sameUser } from "@/features/admin-books/api/book-cache";
 import { client } from "@/lib/rpc";
 import { unwrap } from "@/lib/unwrap";
 import { chapterScope, writeChapters } from "./chapter-cache";
@@ -22,6 +21,6 @@ export function useAddChapter(bookId: string) {
       await writeChapters(qc, bookId, (all) => [...all.filter((c) => c.id !== chapter.id), chapter]);
     },
     // The chapter may have been added although the answer did not arrive.
-    onError: () => void qc.invalidateQueries({ queryKey: qk.admin.books.detail(bookId) }),
+    onError: (error) => refreshAfterError(qc, error, bookId),
   });
 }

@@ -2,6 +2,7 @@
 
 import type { AdminChapter } from "@audiobook/shared";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useQueryClient } from "@tanstack/react-query";
 import { Check, CircleAlert } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
@@ -12,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { refreshAfterError } from "@/features/admin-books/api/book-cache";
 import { UnsavedGuard } from "@/features/admin-books/components/unsaved-guard";
 import { FormAlert } from "@/features/auth/components/form-alert";
 import { useFileUpload } from "@/features/uploads/api/use-file-upload";
@@ -57,6 +59,7 @@ export function AddChapterPanel({
   onClose: () => void;
 }) {
   const id = useId();
+  const qc = useQueryClient();
   const add = useAddChapter(bookId);
   const { upload, cancel, progress } = useFileUpload("audio", bookId);
   const [file, setFile] = useState<File | null>(null);
@@ -116,6 +119,7 @@ export function AddChapterPanel({
       const key = await upload(next);
       if (key !== null) setAudioKey(key); // null when it was cancelled or replaced
     } catch (err) {
+      refreshAfterError(qc, err);
       setFileError({ message: (err as Error).message, retry: true });
     }
   }

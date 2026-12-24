@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
+import { useIsMounted } from "usehooks-ts";
 import { FormField } from "@/components/form/form-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -44,6 +45,7 @@ export function DetailsCard({ book, canEdit }: { book?: AdminBook; canEdit: bool
 function NewDetails() {
   const router = useRouter();
   const create = useCreateBook();
+  const isMounted = useIsMounted();
   return (
     <DetailsForm
       saved={EMPTY_FORM}
@@ -52,7 +54,7 @@ function NewDetails() {
       onSubmit={async (values) => {
         const book = await create.mutateAsync(toCreateBody(values));
         toast("Book created. Add chapters next.");
-        router.replace(`/admin/books/${book.id}`);
+        if (isMounted()) router.replace(`/admin/books/${book.id}`); // not away from a page opened meanwhile
         return null;
       }}
     />

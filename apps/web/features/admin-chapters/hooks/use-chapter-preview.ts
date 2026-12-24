@@ -1,6 +1,8 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { refreshAfterError } from "@/features/admin-books/api/book-cache";
 import { ApiError } from "@/lib/api-error";
 import { client } from "@/lib/rpc";
 import { unwrap } from "@/lib/unwrap";
@@ -17,6 +19,7 @@ function messageFor(err: unknown): string {
  * touches neither the listener's player nor their progress. Leaving the page stops it.
  */
 export function useChapterPreview() {
+  const qc = useQueryClient();
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [error, setError] = useState<{ id: string; message: string } | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
@@ -47,6 +50,7 @@ export function useChapterPreview() {
       const failed = (err: unknown) => {
         if (run.current !== mine) return;
         stop();
+        refreshAfterError(qc, err);
         setError({ id, message: messageFor(err) });
       };
       setPlayingId(id);
@@ -64,7 +68,7 @@ export function useChapterPreview() {
         failed(err);
       }
     },
-    [playingId, stop],
+    [playingId, qc, stop],
   );
 
   return { playingId, error, toggle, stop };

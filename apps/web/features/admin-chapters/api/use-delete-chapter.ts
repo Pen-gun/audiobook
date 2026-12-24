@@ -1,8 +1,7 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { sameUser } from "@/features/admin-books/api/book-cache";
-import { qk } from "@/lib/query-keys";
+import { refreshAfterError, sameUser } from "@/features/admin-books/api/book-cache";
 import { client } from "@/lib/rpc";
 import { unwrapVoid } from "@/lib/unwrap";
 import { chapterScope, writeChapters } from "./chapter-cache";
@@ -20,6 +19,6 @@ export function useDeleteChapter(bookId: string) {
       if (!stillSameUser()) return;
       await writeChapters(qc, bookId, (all) => all.filter((c) => c.id !== chapterId));
     },
-    onError: () => void qc.invalidateQueries({ queryKey: qk.admin.books.detail(bookId) }),
+    onError: (error) => refreshAfterError(qc, error, bookId),
   });
 }

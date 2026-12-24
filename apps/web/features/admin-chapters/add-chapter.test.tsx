@@ -129,6 +129,7 @@ describe("AddChapterPanel", () => {
     qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } });
     qc.setQueryData(qk.admin.books.detail("b1"), stored);
     qc.setQueryData(qk.admin.books.list({}), {});
+    qc.setQueryData(qk.permissions, { isSuperAdmin: true, permissions: [] });
     const view = render(
       <QueryClientProvider client={qc}>
         <Live />
@@ -310,6 +311,7 @@ describe("AddChapterPanel", () => {
     await user.type(length(), "1:00");
     await user.click(submit());
     expect(await screen.findByRole("alert")).toHaveTextContent("Forbidden");
+    expect(qc.getQueryState(qk.permissions)?.isInvalidated).toBe(true);
     expect(screen.getByLabelText("Audio URL")).toHaveValue("https://x.test/a.mp3");
     expect(screen.getByText("3 chapters · 1 h 12 min")).toBeInTheDocument();
   });

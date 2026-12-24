@@ -136,6 +136,9 @@ describe("toPatch", () => {
 describe("DetailsCard, new book", () => {
   function renderNew(posts: unknown[] = []) {
     server.use(
+      http.get(`${API}/me`, () => ok({ user: { id: "u1", name: "Ada" }, roles: [] })),
+      http.get(`${API}/me/permissions`, () => ok(SUPER)),
+      http.get(`${API}/genres`, () => ok({ genres: [] })),
       http.post(`${API}/admin/books`, async ({ request }) => {
         posts.push(await request.json());
         return ok({ book: { ...adminBookFixture, id: "new-id" } }, 201);
@@ -178,6 +181,28 @@ describe("DetailsCard, new book", () => {
     fireEvent.change(screen.getByLabelText("Title"), { target: { value: "x".repeat(201) } });
     expect(await screen.findByText("Use 200 characters or fewer.")).toBeInTheDocument();
     expect(posts).toHaveLength(0);
+  });
+
+  it("a create that finishes after the page was left does not navigate", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    let asked = false;
+    const { user, unmount } = renderNew();
+    server.use(
+      http.post(`${API}/admin/books`, async () => {
+        asked = true;
+        await gate;
+        return ok({ book: { ...adminBookFixture, id: "new-id" } }, 201);
+      }),
+    );
+    await user.type(screen.getByLabelText("Title"), "Walden");
+    await user.type(screen.getByLabelText("Author"), "Thoreau");
+    await user.click(screen.getByRole("button", { name: "Create book" }));
+    await waitFor(() => expect(asked).toBe(true));
+    unmount();
+    release();
+    await waitFor(() => expect(h.toast).toHaveBeenCalled());
+    expect(h.replace).not.toHaveBeenCalled();
   });
 
   it("a refused create says so and keeps what was typed", async () => {
@@ -294,6 +319,42 @@ describe("BookEditor details", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull());
     expect(screen.queryByRole("button", { name: "Archive book" })).toBeNull();
     expect(screen.getByLabelText("Title")).toBeDisabled();
+  });
+
+  it.each([403, 404])("a refetch answered with %i hides the cached book", async (status) => {
+    setup();
+    server.use(http.get(`${API}/admin/books/b1`, () => fail(status, "x")));
+    await qc.invalidateQueries({ queryKey: qk.admin.books.detail("b1") });
+    expect(await screen.findByRole("heading", { name: "Page not found" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Title")).toBeNull();
+  });
+
+  it("any other refetch error keeps the book", async () => {
+    setup();
+    server.use(http.get(`${API}/admin/books/b1`, () => fail(500, "x")));
+    await qc.invalidateQueries({ queryKey: qk.admin.books.detail("b1") });
+    await waitFor(() => expect(qc.getQueryState(qk.admin.books.detail("b1"))?.status).toBe("error"));
+    expect(screen.getByLabelText("Title")).toBeInTheDocument();
+  });
+
+  it("keeps the server's permissions when the live ones cannot be read", async () => {
+    setup({}, SUPER, "u1", () => server.use(http.get(`${API}/me/permissions`, () => fail(500, "x"))));
+    await waitFor(() => expect(qc.getQueryState(qk.permissions)?.status).toBe("error"));
+    await waitFor(() => expect(qc.isFetching()).toBe(0));
+    expect(save()).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Archive book" })).toBeInTheDocument();
+  });
+
+  it("a refused save reads the permissions again", async () => {
+    const { user } = setup();
+    await waitFor(() => expect(qc.getQueryData(qk.permissions)).toBeDefined());
+    server.use(
+      http.patch(`${API}/admin/books/b1`, () => fail(403, "Forbidden", "FORBIDDEN")),
+      http.get(`${API}/me/permissions`, () => ok(holder("book:publish"))),
+    );
+    await user.type(screen.getByLabelText("Title"), "!");
+    await user.click(save());
+    expect(await screen.findByText("You can review and publish this book, but not edit it.")).toBeInTheDocument();
   });
 
   it("shows not found when the API stops serving the book", async () => {

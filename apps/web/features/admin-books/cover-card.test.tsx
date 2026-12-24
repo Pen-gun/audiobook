@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { http } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { qk } from "@/lib/query-keys";
 import { FakeXhr, fileOf } from "@/test/fake-xhr";
 import { adminBookFixture } from "@/test/fixtures/admin-book";
 import { API, fail, ok } from "@/test/msw/envelope";
@@ -39,7 +40,7 @@ function setup(over: Partial<AdminBook> = {}, canEdit = true) {
       <CoverCard book={book} canEdit={canEdit} />
     </QueryClientProvider>,
   );
-  return { user: userEvent.setup({ applyAccept: false }), ...view };
+  return { user: userEvent.setup({ applyAccept: false }), qc, ...view };
 }
 const input = () => screen.getByLabelText("Cover image");
 const png = () => fileOf("cover.png", "image/png");
@@ -120,6 +121,15 @@ describe("CoverCard", () => {
     await (await put(2)).finish();
     await waitFor(() => expect(patches).toEqual([{ coverKey: "covers/b1/2.png" }]));
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("a refused upload reads the permissions again", async () => {
+    const { user, qc } = setup();
+    qc.setQueryData(qk.permissions, { isSuperAdmin: false, permissions: [] });
+    server.use(http.post(`${API}/admin/uploads/presign`, () => fail(403, "Forbidden", "FORBIDDEN")));
+    await user.upload(input(), png());
+    expect(await screen.findByRole("alert")).toHaveTextContent("Forbidden");
+    expect(qc.getQueryState(qk.permissions)?.isInvalidated).toBe(true);
   });
 
   it("leaving during the upload aborts it and sends no PATCH", async () => {

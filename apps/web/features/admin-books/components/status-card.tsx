@@ -7,6 +7,7 @@ import { StatusBadge } from "@/components/book/status-badge";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api-error";
 import type { BookAbilities } from "../abilities";
+import { StatusChangedError } from "../api/check-status";
 import { useSetStatus } from "../api/use-set-status";
 import { statusActions, type StatusAction } from "../status-actions";
 import { EditorCard } from "./editor-card";
@@ -27,7 +28,7 @@ const DONE: Record<StatusAction["key"], string> = {
 };
 
 export function StatusCard({ book, abilities }: { book: AdminBook; abilities: BookAbilities }) {
-  const setStatus = useSetStatus(book.id);
+  const setStatus = useSetStatus(book);
   const hintId = useId();
   const state = useRef<HTMLDivElement>(null);
   const actions = statusActions(book, abilities);
@@ -45,6 +46,7 @@ export function StatusCard({ book, abilities }: { book: AdminBook; abilities: Bo
             ? err.message
             : "Something went wrong. Try again.",
       );
+      if (err instanceof StatusChangedError) state.current?.focus(); // other actions took the button's place
       return;
     }
     toast(DONE[action.key]);
