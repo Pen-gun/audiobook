@@ -1,0 +1,83 @@
+"use client";
+
+import type { AdminBook, AdminChapter } from "@audiobook/shared";
+import { useState } from "react";
+import { toast } from "sonner";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { EmptyState } from "@/components/states/empty-state";
+import { EditorCard } from "@/features/admin-books/components/editor-card";
+import { ApiError } from "@/lib/api-error";
+import { formatDuration } from "@/lib/format";
+import { useDeleteChapter } from "../api/use-delete-chapter";
+import { useRenameChapter } from "../api/use-rename-chapter";
+import { useChapterPreview } from "../hooks/use-chapter-preview";
+import { ChapterRow } from "./chapter-row";
+
+/** The Chapters card of the book editor. Without `canEdit` it is a list with previews. */
+export function ChapterManager({ book, canEdit }: { book: AdminBook; canEdit: boolean }) {
+  const { chapters } = book;
+  const rename = useRenameChapter(book.id);
+  const remove = useDeleteChapter(book.id);
+  const preview = useChapterPreview();
+  // Kept after the dialog closes, so its title does not change while it fades out.
+  const [deleting, setDeleting] = useState<AdminChapter | null>(null);
+  const [asking, setAsking] = useState(false);
+  const total = chapters.reduce((sum, c) => sum + c.durationSec, 0);
+
+  async function confirmDelete(chapter: AdminChapter) {
+    try {
+      await remove.mutateAsync(chapter.id);
+    } catch (err) {
+      if (!(err instanceof ApiError) || err.code !== "LAST_CHAPTER") throw err;
+      toast.error("A published book must keep at least one chapter. Unpublish it first.");
+      return;
+    }
+    if (preview.playingId === chapter.id) preview.stop();
+    toast("Chapter deleted.");
+  }
+
+  return (
+    <EditorCard
+      title="Chapters"
+      aside={
+        chapters.length > 0 ? (
+          <p className="text-small text-muted-foreground">
+            {`${chapters.length} ${chapters.length === 1 ? "chapter" : "chapters"} · ${formatDuration(total)}`}
+          </p>
+        ) : null
+      }
+    >
+      {chapters.length === 0 ? (
+        <EmptyState title="No chapters yet" body="Add the first chapter to make this book playable." />
+      ) : (
+        <ul role="list" aria-label="Chapters">
+          {chapters.map((chapter, i) => (
+            <ChapterRow
+              key={chapter.id}
+              chapter={chapter}
+              position={i + 1}
+              canEdit={canEdit}
+              previewing={preview.playingId === chapter.id}
+              previewError={preview.error?.id === chapter.id ? preview.error.message : null}
+              onPreview={() => void preview.toggle(chapter.id)}
+              onRename={async (title) => void (await rename.mutateAsync({ chapterId: chapter.id, title }))}
+              onDelete={() => {
+                setDeleting(chapter);
+                setAsking(true);
+              }}
+            />
+          ))}
+        </ul>
+      )}
+      <ConfirmDialog
+        open={asking && deleting !== null}
+        onOpenChange={setAsking}
+        title={`Delete "${deleting?.title}"?`}
+        body="The audio file will be removed too. Anyone part-way through it will resume at the start of the next chapter. This can't be undone."
+        confirmLabel="Delete chapter"
+        destructive
+        onConfirm={() => (deleting ? confirmDelete(deleting) : Promise.resolve())}
+      />
+    </EditorCard>
+  );
+}

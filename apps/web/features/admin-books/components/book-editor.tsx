@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMe } from "@/features/access-control/api/use-me";
 import { usePermissions } from "@/features/access-control/api/use-permissions";
+import { ChapterManager } from "@/features/admin-chapters/components/chapter-manager";
 import { ApiError } from "@/lib/api-error";
 import { bookAbilities } from "../abilities";
 import { useAdminBook } from "../api/use-admin-book";
@@ -76,7 +77,10 @@ function Editor({ book, access }: { book: AdminBook; access: EditorAccess }) {
         <div className="min-w-0 lg:col-span-8 lg:col-start-1 lg:row-span-3 lg:row-start-1">
           <DetailsCard book={book} canEdit={abilities.canEdit} />
         </div>
-        <div className="min-w-0 empty:hidden lg:col-span-4 lg:col-start-9 lg:row-start-3">
+        <div className="min-w-0 lg:col-span-8 lg:col-start-1 lg:row-start-4">
+          <ChapterManager book={book} canEdit={abilities.canEdit} />
+        </div>
+        <div className="min-w-0 empty:hiddenlg:col-span-4 lg:col-start-9 lg:row-start-3">
           <DangerZone book={book} abilities={abilities} />
         </div>
       </div>
