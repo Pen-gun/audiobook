@@ -110,3 +110,10 @@ export async function mockChapterAudio(page: Page): Promise<void> {
     });
   });
 }
+
+/** Silence as a real MP3: MPEG-1 layer III frames of 128 kbps at 44.1 kHz with nothing in them. */
+export function silentMp3(seconds: number): Buffer {
+  const frame = Buffer.alloc(417); // 144 * 128000 / 44100
+  frame.set([0xff, 0xfb, 0x90, 0x00]);
+  return Buffer.concat(Array.from({ length: Math.round((seconds * 44100) / 1152) }, () => frame));
+}
