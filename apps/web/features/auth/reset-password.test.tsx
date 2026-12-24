@@ -104,7 +104,7 @@ describe("ResetPasswordForm", () => {
     const { user } = setup("tok123");
     await submit(user, GOOD, GOOD + " ");
     expect(await screen.findByText("The passwords don't match.")).toBeInTheDocument();
-    expect(screen.getByLabelText("Confirm new password")).toHaveFocus();
+    await waitFor(() => expect(screen.getByLabelText("Confirm new password")).toHaveFocus());
     expect(reset).not.toHaveBeenCalled();
   });
 
@@ -112,7 +112,7 @@ describe("ResetPasswordForm", () => {
     const { user } = setup("tok123");
     await submit(user, "short");
     expect(await screen.findByText("Use at least 8 characters.")).toBeInTheDocument();
-    expect(screen.getByLabelText("New password")).toHaveFocus();
+    await waitFor(() => expect(screen.getByLabelText("New password")).toHaveFocus());
     expect(reset).not.toHaveBeenCalled();
   });
 
@@ -137,7 +137,8 @@ describe("ResetPasswordForm", () => {
     reset.mockResolvedValue({ data: { status: true }, error: null } as never);
     const { user } = setup("tok123");
     await submit(user);
-    expect(await screen.findByRole("heading", { level: 1, name: "Your password has been changed" })).toHaveFocus();
+    const heading_ = await screen.findByRole("heading", { level: 1, name: "Your password has been changed" });
+    await waitFor(() => expect(heading_).toHaveFocus());
     expect(reset).toHaveBeenCalledWith({ newPassword: GOOD, token: "tok123" });
     expect(screen.getByText("Sign in with your new password.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/sign-in");
@@ -171,7 +172,8 @@ describe("ResetPasswordForm", () => {
     reset.mockResolvedValue({ data: null, error: { code, status } } as never);
     const { user } = setup("tok123");
     await submit(user);
-    expect(await screen.findByRole("heading", { level: 1, name: EXPIRED })).toHaveFocus();
+    const heading_ = await screen.findByRole("heading", { level: 1, name: EXPIRED });
+    await waitFor(() => expect(heading_).toHaveFocus());
     expect(screen.queryByLabelText("New password")).toBeNull();
   });
 
@@ -183,7 +185,7 @@ describe("ResetPasswordForm", () => {
     const { user } = setup("tok123");
     await submit(user);
     expect(await screen.findByText(message)).toBeInTheDocument();
-    expect(screen.getByLabelText("New password")).toHaveFocus();
+    await waitFor(() => expect(screen.getByLabelText("New password")).toHaveFocus());
     expect(screen.queryByRole("heading", { name: EXPIRED })).toBeNull();
   });
 

@@ -65,7 +65,7 @@ test.describe("listener", () => {
       bookId = book.id;
       chapters = book.chapters;
       await setSaved(request, baseURL!, bookId, false);
-      await putProgress(request, baseURL!, bookId, chapters[0].id, 0);
+      await putProgress(request, baseURL!, bookId, chapters[0]!.id, 0);
     } catch (error) {
       if (!String(error).includes("ECONNREFUSED")) throw error;
     } finally {
@@ -79,7 +79,7 @@ test.describe("listener", () => {
       if (!bookId) return;
       await setSaved(request, baseURL!, bookId, false);
       // The API cannot delete progress: put it back at the start so the book is not left Finished.
-      await putProgress(request, baseURL!, bookId, chapters[0].id, 0);
+      await putProgress(request, baseURL!, bookId, chapters[0]!.id, 0);
     } finally {
       await request.dispose();
     }

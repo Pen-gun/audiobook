@@ -117,18 +117,18 @@ describe("FormAlert", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("focuses when a message appears, and again after being cleared and re-shown", () => {
+  it("focuses when a message appears, and again after being cleared and re-shown", async () => {
     const { rerender } = render(<FormAlert message={null} />);
     rerender(<FormAlert message="Nope" />);
     const alert = screen.getByRole("alert");
     expect(alert).toHaveTextContent("Nope");
     expect(alert).toHaveAttribute("tabindex", "-1");
-    expect(alert).toHaveFocus();
+    await waitFor(() => expect(alert).toHaveFocus());
 
     alert.blur();
     rerender(<FormAlert message={null} />);
     rerender(<FormAlert message="Nope" />);
-    expect(screen.getByRole("alert")).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveFocus());
   });
 });
 

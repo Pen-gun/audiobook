@@ -77,7 +77,7 @@ describe("SignInForm validation", () => {
     const email = screen.getByLabelText("Email");
     expect(await screen.findByText("Enter your email.")).toBeInTheDocument();
     expect(screen.getByText("Enter your password.")).toBeInTheDocument();
-    expect(email).toHaveFocus();
+    await waitFor(() => expect(email).toHaveFocus());
     expect(email).toHaveAttribute("aria-invalid", "true");
     expect(email).toHaveAccessibleDescription("Enter your email.");
     expect(screen.getByLabelText("Password")).toHaveAccessibleDescription("Enter your password.");
@@ -96,7 +96,7 @@ describe("SignInForm validation", () => {
     await user.type(screen.getByLabelText("Email"), "ada@e2e.test");
     await user.click(screen.getByRole("button", { name: "Sign in" }));
     await screen.findByText("Enter your password.");
-    expect(screen.getByLabelText("Password")).toHaveFocus();
+    await waitFor(() => expect(screen.getByLabelText("Password")).toHaveFocus());
   });
 
   it("is a post form that skips native validation", () => {
@@ -138,7 +138,7 @@ describe("SignInForm submit", () => {
     await fillAndSubmit(user);
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent(MISMATCH);
-    expect(alert).toHaveFocus();
+    await waitFor(() => expect(alert).toHaveFocus());
     expect(screen.getByRole("button", { name: "Sign in" })).not.toHaveAttribute("aria-busy");
     expect(h.replace).not.toHaveBeenCalled();
   });
@@ -151,7 +151,7 @@ describe("SignInForm submit", () => {
     const { user } = setup();
     await fillAndSubmit(user);
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveFocus();
+    await waitFor(() => expect(alert).toHaveFocus());
     await user.click(screen.getByLabelText("Email"));
     await user.click(screen.getByRole("button", { name: "Sign in" }));
     await waitFor(() => expect(signInEmail).toHaveBeenCalledTimes(2));

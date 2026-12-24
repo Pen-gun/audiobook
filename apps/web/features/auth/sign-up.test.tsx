@@ -48,9 +48,12 @@ async function fill(
   user: ReturnType<typeof userEvent.setup>,
   v: { name?: string; email?: string; password?: string } = {},
 ) {
-  await user.type(screen.getByLabelText("Name"), v.name ?? "Ada");
-  await user.type(screen.getByLabelText("Email"), v.email ?? "ada@example.com");
-  await user.type(screen.getByLabelText("Password"), v.password ?? "pw-123456");
+  await user.click(screen.getByLabelText("Name"));
+  await user.paste(v.name ?? "Ada");
+  await user.click(screen.getByLabelText("Email"));
+  await user.paste(v.email ?? "ada@example.com");
+  await user.click(screen.getByLabelText("Password"));
+  await user.paste(v.password ?? "pw-123456");
 }
 async function fillAndSubmit(user: ReturnType<typeof userEvent.setup>, v: Parameters<typeof fill>[1] = {}) {
   await fill(user, v);
@@ -74,7 +77,7 @@ describe("SignUpForm validation", () => {
     expect(await screen.findByText("Enter your name.")).toBeInTheDocument();
     expect(screen.getByText("Enter your email.")).toBeInTheDocument();
     expect(screen.getByText("Use at least 8 characters.")).toBeInTheDocument();
-    expect(screen.getByLabelText("Name")).toHaveFocus();
+    await waitFor(() => expect(screen.getByLabelText("Name")).toHaveFocus());
     expect(screen.getByLabelText("Name")).toHaveAccessibleDescription("Enter your name.");
     expect(signUpEmail).not.toHaveBeenCalled();
   });
@@ -151,7 +154,7 @@ describe("SignUpForm submit", () => {
       const link = screen.getByRole("link", { name: "Sign in instead" });
       expect(link).toHaveAttribute("href", `/sign-in?returnTo=${encodeURIComponent("/books/x")}`);
       const email = screen.getByLabelText("Email");
-      expect(email).toHaveFocus();
+      await waitFor(() => expect(email).toHaveFocus());
       expect(email).toHaveAttribute("aria-invalid", "true");
       expect(email).toHaveAccessibleDescription("An account with this email already exists. Sign in instead");
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
@@ -171,7 +174,7 @@ describe("SignUpForm submit", () => {
     const { user } = setup();
     await fillAndSubmit(user);
     expect(await screen.findByText("Use at least 8 characters.")).toBeInTheDocument();
-    expect(screen.getByLabelText("Password")).toHaveFocus();
+    await waitFor(() => expect(screen.getByLabelText("Password")).toHaveFocus());
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 
     signUpEmail.mockResolvedValueOnce({ data: null, error: { status: 400, code: "PASSWORD_TOO_LONG" } } as never);
@@ -238,7 +241,7 @@ describe("sign-up success panel", () => {
 
   it("replaces the form, shows the submitted email, focuses the heading and seeds me", async () => {
     await succeed();
-    expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveFocus());
     expect(
       screen.getByText(
         "We sent a link to ada@example.com. Open it to verify your account. You can browse while you wait.",

@@ -45,7 +45,7 @@ describe("ForgotPasswordForm form", () => {
     const { user } = setup();
     await user.click(screen.getByRole("button", { name: SUBMIT }));
     expect(await screen.findByText("Enter your email.")).toBeInTheDocument();
-    expect(screen.getByLabelText("Email")).toHaveFocus();
+    await waitFor(() => expect(screen.getByLabelText("Email")).toHaveFocus());
     await user.type(screen.getByLabelText("Email"), "nope");
     await user.click(screen.getByRole("button", { name: SUBMIT }));
     expect(await screen.findByText("Enter a valid email address.")).toBeInTheDocument();
@@ -154,7 +154,7 @@ describe("ForgotPasswordForm success view", () => {
     const { user } = setup("/books/x");
     await submit(user);
     const h1 = await screen.findByRole("heading", { level: 1, name: "Check your email" });
-    expect(h1).toHaveFocus();
+    await waitFor(() => expect(h1).toHaveFocus());
     expect(
       screen.getByText(
         "If an account exists for ada@example.com, we've sent a link to reset your password. It may take a minute to arrive.",
@@ -220,7 +220,7 @@ describe("ForgotPasswordForm success view", () => {
       request.mockResolvedValue({ data: null, error: { status: 429 } } as never);
       await user.click(screen.getByRole("button", { name: "Send again" }));
       expect(await screen.findByRole("alert")).toHaveTextContent("Too many attempts. Wait a minute and try again.");
-      expect(screen.getByRole("alert")).toHaveFocus();
+      await waitFor(() => expect(screen.getByRole("alert")).toHaveFocus());
       expect(screen.getByRole("button", { name: "Send again" })).toBeEnabled();
     });
 

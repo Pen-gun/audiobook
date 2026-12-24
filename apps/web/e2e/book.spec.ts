@@ -101,7 +101,7 @@ test.describe("listener", () => {
       await setSaved(request, baseURL!, bookId, false);
       await deleteOwnReview(request, baseURL!, bookId);
       await deleteAllBookmarks(request, baseURL!, bookId);
-      await putProgress(request, baseURL!, bookId, chapters[0].id, 0);
+      await putProgress(request, baseURL!, bookId, chapters[0]!.id, 0);
     } catch (error) {
       // The API being down is skipped per test; anything else must fail loudly.
       if (!String(error).includes("ECONNREFUSED")) throw error;
@@ -117,7 +117,7 @@ test.describe("listener", () => {
       await setSaved(request, baseURL!, bookId, false);
       await deleteOwnReview(request, baseURL!, bookId);
       await deleteAllBookmarks(request, baseURL!, bookId);
-      await putProgress(request, baseURL!, bookId, chapters[0].id, 0);
+      await putProgress(request, baseURL!, bookId, chapters[0]!.id, 0);
     } finally {
       await request.dispose();
     }
@@ -139,7 +139,7 @@ test.describe("listener", () => {
     // The position is saved on pause (not only on the 15 s tick), once playback has moved past 0:00.
     await expect(player.getByText(/^0:0[1-9]$/).first()).toBeVisible({ timeout: 15_000 });
     await player.getByRole("button", { name: "Pause", exact: true }).click();
-    await expect.poll(async () => (await getProgress(request, bookId))?.chapterId).toBe(chapters[1].id);
+    await expect.poll(async () => (await getProgress(request, bookId))?.chapterId).toBe(chapters[1]!.id);
     await page.reload();
     await hydrated(main(page).getByRole("heading", { level: 1 }));
     await expect(main(page).getByRole("button", { name: /^Resume · Ch\. 2, \d+:\d\d$/ })).toBeVisible();
