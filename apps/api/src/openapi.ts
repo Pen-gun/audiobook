@@ -171,9 +171,9 @@ const routes: RouteDoc[] = [
     path: "/admin/books",
     tag: "Admin Books",
     summary: "List books (own or all, by permission)",
-    description: "Holders of `book:update:any` or `book:publish` see every book; holders of only `book:update:own` see their own.",
+    description: "Holders of `book:update:any` or `book:publish` see every book; holders of only `book:create` or `book:update:own` see their own.",
     auth: "session",
-    permission: "book:update:any, book:update:own or book:publish",
+    permission: "book:create, book:update:any, book:update:own or book:publish",
     query: listQuery,
   },
   { method: "post", path: "/admin/books", tag: "Admin Books", summary: "Create a book", auth: "session", permission: "book:create", body: createBookBody },
@@ -183,7 +183,7 @@ const routes: RouteDoc[] = [
     tag: "Admin Books",
     summary: "Get a book with chapters",
     auth: "session",
-    permission: "book:update:own (own books), book:update:any or book:publish (read-only)",
+    permission: "book:create or book:update:own (own books), book:update:any or book:publish (read-only)",
   },
   {
     method: "patch",
@@ -191,7 +191,7 @@ const routes: RouteDoc[] = [
     tag: "Admin Books",
     summary: "Update a book",
     auth: "session",
-    permission: "book:update:own (own books) or book:update:any",
+    permission: "book:create (own drafts), book:update:own (own books) or book:update:any",
     body: updateBookBody,
   },
   {
@@ -201,7 +201,7 @@ const routes: RouteDoc[] = [
     summary: "Change book status (publish, unpublish, archive)",
     description: "Publishing needs `book:publish`; archiving needs the book:delete permission; the last chapter of a published book cannot be removed.",
     auth: "session",
-    permission: "book:publish (publish), book:delete:own / book:delete:any (archive), otherwise book:update:own / book:update:any",
+    permission: "book:publish (publish), book:delete:own / book:delete:any (archive), otherwise book:create (own drafts) / book:update:own / book:update:any",
     body: setBookStatusBody,
   },
   {
@@ -218,7 +218,7 @@ const routes: RouteDoc[] = [
     tag: "Admin Books",
     summary: "Add a chapter",
     auth: "session",
-    permission: "book:update:own (own books) or book:update:any",
+    permission: "book:create (own drafts), book:update:own (own books) or book:update:any",
     body: createChapterBody,
   },
   {
@@ -227,7 +227,7 @@ const routes: RouteDoc[] = [
     tag: "Admin Books",
     summary: "Reorder chapters",
     auth: "session",
-    permission: "book:update:own (own books) or book:update:any",
+    permission: "book:create (own drafts), book:update:own (own books) or book:update:any",
     body: reorderChaptersBody,
   },
   {
@@ -236,7 +236,7 @@ const routes: RouteDoc[] = [
     tag: "Admin Books",
     summary: "Rename a chapter",
     auth: "session",
-    permission: "book:update:own (own books) or book:update:any",
+    permission: "book:create (own drafts), book:update:own (own books) or book:update:any",
     body: chapterTitleBody,
   },
   {
@@ -245,7 +245,7 @@ const routes: RouteDoc[] = [
     tag: "Admin Books",
     summary: "Delete a chapter",
     auth: "session",
-    permission: "book:update:own (own books) or book:update:any",
+    permission: "book:create (own drafts), book:update:own (own books) or book:update:any",
   },
 
   // Admin: uploads
@@ -255,7 +255,7 @@ const routes: RouteDoc[] = [
     tag: "Admin Uploads",
     summary: "Presigned PUT URL for a cover or audio upload",
     auth: "session",
-    permission: "book:update:own (own books) or book:update:any",
+    permission: "book:create (own drafts), book:update:own (own books) or book:update:any",
     body: presignUploadBody,
   },
 
@@ -268,19 +268,19 @@ const routes: RouteDoc[] = [
     description:
       "Returns `{ url, expiresAt }` like the public stream (presigned GET, 3600 s, or the external URL with `expiresAt: null`), for DRAFT, PENDING, PUBLISHED or ARCHIVED books. 404 `CHAPTER_NOT_FOUND` for an unknown chapter.",
     auth: "session",
-    permission: "book:publish, or book:update:own (own books) / book:update:any",
+    permission: "book:publish, or book:create / book:update:own (own books) / book:update:any",
   },
   { method: "get", path: "/admin/users", tag: "Admin Users", summary: "List users", auth: "session", permission: "user:read", query: usersQuery },
   { method: "get", path: "/admin/users/{id}", tag: "Admin Users", summary: "Get a user", auth: "session", permission: "user:read" },
-  { method: "put", path: "/admin/users/{id}/roles", tag: "Admin Users", summary: "Replace a user's roles", auth: "session", permission: "role:manage", body: setUserRolesBody },
+  { method: "put", path: "/admin/users/{id}/roles", tag: "Admin Users", summary: "Replace a user's roles", description: "Roles being added may only bring permissions the caller has too (403 `CANNOT_GRANT`).", auth: "session", permission: "role:manage", body: setUserRolesBody },
   { method: "post", path: "/admin/users/{id}/ban", tag: "Admin Users", summary: "Ban a user", description: "Banning yourself or a super admin returns 403.", auth: "session", permission: "user:ban" },
   { method: "post", path: "/admin/users/{id}/unban", tag: "Admin Users", summary: "Unban a user", auth: "session", permission: "user:ban" },
 
   // Admin: roles
   { method: "get", path: "/admin/permissions", tag: "Admin Roles", summary: "List all permission keys", auth: "session", permission: "role:manage" },
   { method: "get", path: "/admin/roles", tag: "Admin Roles", summary: "List roles", auth: "session", permission: "role:manage" },
-  { method: "post", path: "/admin/roles", tag: "Admin Roles", summary: "Create a role", auth: "session", permission: "role:manage", body: roleBody },
-  { method: "patch", path: "/admin/roles/{id}", tag: "Admin Roles", summary: "Edit a role", description: "The system `Listener` role cannot be renamed, but its permissions can be edited.", auth: "session", permission: "role:manage", body: roleBody.partial() },
+  { method: "post", path: "/admin/roles", tag: "Admin Roles", summary: "Create a role", description: "Takes only permissions the caller has (403 `CANNOT_GRANT`).", auth: "session", permission: "role:manage", body: roleBody },
+  { method: "patch", path: "/admin/roles/{id}", tag: "Admin Roles", summary: "Edit a role", description: "The system `Listener` role cannot be renamed or get `role:manage`; its other permissions can be edited. Only permissions the caller has can be added (403 `CANNOT_GRANT`).", auth: "session", permission: "role:manage", body: roleBody.partial() },
   { method: "delete", path: "/admin/roles/{id}", tag: "Admin Roles", summary: "Delete a role", description: "The system `Listener` role cannot be deleted.", auth: "session", permission: "role:manage" },
 
   // Admin: imports

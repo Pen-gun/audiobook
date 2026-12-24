@@ -23,3 +23,11 @@ export function canOnResource(
   if (ctx.permissions.has(`${action}:any`)) return true;
   return ctx.permissions.has(`${action}:own`) && ownerId === ctx.userId;
 }
+
+/** Editors of the book, and the person who created it with `book:create` while it is still a draft. */
+export function canEditBook(ctx: PermissionContext, book: { ownerId: string; status: string }): boolean {
+  return (
+    canOnResource(ctx, "book:update", book.ownerId) ||
+    (ctx.permissions.has("book:create") && book.ownerId === ctx.userId && book.status === "DRAFT")
+  );
+}

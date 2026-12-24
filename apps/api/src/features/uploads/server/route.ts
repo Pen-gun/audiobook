@@ -1,4 +1,4 @@
-import { canOnResource, presignUploadBody } from "@audiobook/shared";
+import { canEditBook, presignUploadBody } from "@audiobook/shared";
 import { Hono } from "hono";
 import { accessMiddleware } from "#src/features/access-control/middleware";
 import { getBookOwner } from "#src/features/admin-books/service";
@@ -16,7 +16,7 @@ const app = new Hono().post(
     const body = c.req.valid("json");
     const owner = await getBookOwner(body.bookId);
     if (!owner) return apiJson(c, { error: "Book not found", code: "BOOK_NOT_FOUND" }, 404);
-    if (!canOnResource(c.get("access"), "book:update", owner.ownerId)) {
+    if (!canEditBook(c.get("access"), owner)) {
       return apiJson(c, { error: "Forbidden", code: "FORBIDDEN" }, 403);
     }
     try {

@@ -1,5 +1,6 @@
 import {
   bookStatusSchema,
+  canEditBook,
   canOnResource,
   createBookBody,
   createChapterBody,
@@ -46,13 +47,13 @@ const fail = (c: Parameters<typeof apiJson>[0], err: unknown) => {
   throw err;
 };
 
-const READ_PERMISSIONS: PermissionKey[] = ["book:update:any", "book:update:own", "book:publish"];
+const READ_PERMISSIONS: PermissionKey[] = ["book:create", "book:update:any", "book:update:own", "book:publish"];
 
 // Session + permission context, read once. Ownership is checked in each handler.
 const authed = [authMiddleware, accessMiddleware] as const;
 
 const app = new Hono()
-  // Read access: editors (own/any) and reviewers (book:publish, read-only, all books).
+  // Read access: creators and editors (own/any), and reviewers (book:publish, read-only, all books).
   .get("/", requirePermission(...READ_PERMISSIONS), zValidator("query", listQuery), async (c) => {
     const { q, status, cursor, limit } = c.req.valid("query");
     const access = c.get("access");
@@ -77,7 +78,7 @@ const app = new Hono()
     const id = c.req.param("id");
     const owner = await getBookOwner(id);
     if (!owner) return notFound(c);
-    if (!canOnResource(c.get("access"), "book:update", owner.ownerId)) return forbidden(c);
+    if (!canEditBook(c.get("access"), owner)) return forbidden(c);
     try {
       return apiJson(c, { book: await updateAdminBook(id, c.req.valid("json")) });
     } catch (err) {
@@ -97,7 +98,7 @@ const app = new Hono()
           ? hasPermission(access, "book:publish") || canOnResource(access, "book:update", owner.ownerId)
           : status === "ARCHIVED"
           ? canOnResource(access, "book:delete", owner.ownerId)
-          : canOnResource(access, "book:update", owner.ownerId);
+          : canEditBook(access, owner);
     if (!allowed) return forbidden(c);
     try {
       const book = await setBookStatus(id, status);
@@ -120,7 +121,7 @@ const app = new Hono()
     const id = c.req.param("id");
     const owner = await getBookOwner(id);
     if (!owner) return notFound(c);
-    if (!canOnResource(c.get("access"), "book:update", owner.ownerId)) return forbidden(c);
+    if (!canEditBook(c.get("access"), owner)) return forbidden(c);
     try {
       return apiJson(c, { chapter: await addChapter(id, c.req.valid("json")) }, 201);
     } catch (err) {
@@ -132,7 +133,7 @@ const app = new Hono()
     const id = c.req.param("id");
     const owner = await getBookOwner(id);
     if (!owner) return notFound(c);
-    if (!canOnResource(c.get("access"), "book:update", owner.ownerId)) return forbidden(c);
+    if (!canEditBook(c.get("access"), owner)) return forbidden(c);
     try {
       return apiJson(c, { chapters: await reorderChapters(id, c.req.valid("json").chapterIds) });
     } catch (err) {
@@ -143,7 +144,7 @@ const app = new Hono()
     const id = c.req.param("id");
     const owner = await getBookOwner(id);
     if (!owner) return notFound(c);
-    if (!canOnResource(c.get("access"), "book:update", owner.ownerId)) return forbidden(c);
+    if (!canEditBook(c.get("access"), owner)) return forbidden(c);
     try {
       return apiJson(c, { chapter: await renameChapter(id, c.req.param("chapterId"), c.req.valid("json").title) });
     } catch (err) {
@@ -154,7 +155,7 @@ const app = new Hono()
     const id = c.req.param("id");
     const owner = await getBookOwner(id);
     if (!owner) return notFound(c);
-    if (!canOnResource(c.get("access"), "book:update", owner.ownerId)) return forbidden(c);
+    if (!canEditBook(c.get("access"), owner)) return forbidden(c);
     try {
       await deleteChapter(id, c.req.param("chapterId"));
       auditLog(c, "chapter.deleted", { targetId: c.req.param("chapterId"), bookId: id });

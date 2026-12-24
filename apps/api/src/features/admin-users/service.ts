@@ -1,4 +1,12 @@
-import { type AdminUser, type Paginated, decodeCursor, encodeCursor } from "@audiobook/shared";
+import {
+  type AdminUser,
+  type Paginated,
+  type PermissionContext,
+  type PermissionKey,
+  decodeCursor,
+  encodeCursor,
+  hasPermission,
+} from "@audiobook/shared";
 import type { Prisma } from "#generated/prisma/client";
 import { prisma } from "#src/lib/prisma-helper";
 
@@ -67,12 +75,23 @@ export async function getUser(id: string): Promise<AdminUser | null> {
 
 const notFound = () => new UserServiceError(404, "USER_NOT_FOUND", "User not found");
 
-export async function setUserRoles(userId: string, roleIds: string[]): Promise<AdminUser> {
+/** Replaces the user's roles. A role they did not have may only bring permissions the actor has too. */
+export async function setUserRoles(
+  actor: PermissionContext,
+  userId: string,
+  roleIds: string[],
+): Promise<AdminUser> {
   const ids = [...new Set(roleIds)];
   await prisma.$transaction(async (tx) => {
     if (!(await tx.user.findUnique({ where: { id: userId }, select: { id: true } }))) throw notFound();
     const found = await tx.role.count({ where: { id: { in: ids } } });
     if (found !== ids.length) throw new UserServiceError(400, "UNKNOWN_ROLE", "One or more roles do not exist");
+    const brought = await tx.permission.findMany({
+      where: { roles: { some: { role: { id: { in: ids }, users: { none: { userId } } } } } },
+      select: { key: true },
+    });
+    if (brought.some((p) => !hasPermission(actor, p.key as PermissionKey)))
+      throw new UserServiceError(403, "CANNOT_GRANT", "You can only give roles whose permissions you have yourself");
     await tx.userRole.deleteMany({ where: { userId } });
     await tx.userRole.createMany({ data: ids.map((roleId) => ({ userId, roleId })) });
   });

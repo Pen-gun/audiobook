@@ -2,9 +2,11 @@ import {
   type AdminRole,
   PERMISSION_DESCRIPTIONS,
   PERMISSIONS,
+  type PermissionContext,
   type PermissionInfo,
   type PermissionKey,
   type RoleBody,
+  hasPermission,
 } from "@audiobook/shared";
 import { Prisma } from "#generated/prisma/client";
 import { prisma } from "#src/lib/prisma-helper";
@@ -12,7 +14,7 @@ import { slugify } from "#src/lib/slug";
 
 export class RoleServiceError extends Error {
   constructor(
-    public status: 404 | 409,
+    public status: 403 | 404 | 409,
     public code: string,
     message: string,
   ) {
@@ -68,7 +70,14 @@ async function permissionIds(tx: Prisma.TransactionClient, keys: PermissionKey[]
 
 const isUnique = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
 
-export async function createRole(body: RoleBody): Promise<AdminRole> {
+/** Nobody hands out a permission they do not have, so `role:manage` alone does not lead to the others. */
+function assertCanGrant(actor: PermissionContext, added: PermissionKey[]) {
+  if (added.some((key) => !hasPermission(actor, key)))
+    throw new RoleServiceError(403, "CANNOT_GRANT", "You can only give permissions you have yourself");
+}
+
+export async function createRole(actor: PermissionContext, body: RoleBody): Promise<AdminRole> {
+  assertCanGrant(actor, body.permissionKeys);
   const key = slugify(body.name) || "role";
   try {
     const id = await prisma.$transaction(async (tx) => {
@@ -86,10 +95,14 @@ export async function createRole(body: RoleBody): Promise<AdminRole> {
   }
 }
 
-export async function updateRole(id: string, body: Partial<RoleBody>): Promise<AdminRole> {
+export async function updateRole(
+  actor: PermissionContext,
+  id: string,
+  body: Partial<RoleBody>,
+): Promise<AdminRole> {
   try {
     await prisma.$transaction(async (tx) => {
-      const role = await tx.role.findUnique({ where: { id } });
+      const role = await tx.role.findUnique({ where: { id }, select: roleSelect });
       if (!role) throw notFound();
       const renaming = body.name !== undefined && body.name !== role.name;
       if (renaming) {
@@ -99,6 +112,13 @@ export async function updateRole(id: string, body: Partial<RoleBody>): Promise<A
         await tx.role.update({ where: { id }, data: { name: body.name } });
       }
       if (body.permissionKeys) {
+        // What the role already has may stay, whoever saves it.
+        const current = new Set<string>(role.permissions.map((p) => p.permission.key));
+        const added = body.permissionKeys.filter((key) => !current.has(key));
+        // Every new account gets the built-in role.
+        if (role.isSystem && added.includes("role:manage"))
+          throw new RoleServiceError(409, "SYSTEM_ROLE", "Built-in roles cannot manage roles");
+        assertCanGrant(actor, added);
         const ids = await permissionIds(tx, body.permissionKeys);
         await tx.rolePermission.deleteMany({ where: { roleId: id } });
         await tx.rolePermission.createMany({ data: ids.map((permissionId) => ({ roleId: id, permissionId })) });

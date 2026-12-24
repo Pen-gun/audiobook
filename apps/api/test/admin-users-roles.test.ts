@@ -122,6 +122,119 @@ describe("admin users", () => {
   });
 });
 
+describe("granting permissions", () => {
+  /** Someone with a role of just these permissions. */
+  async function createHolder(keys: string[]) {
+    const holder = await createUser();
+    const role = await prisma.role.create({
+      data: {
+        key: "holder",
+        name: "Holder",
+        permissions: { create: keys.map((key) => ({ permission: { connect: { key } } })) },
+        users: { create: { userId: holder.user.id } },
+      },
+    });
+    return { ...holder, roleId: role.id };
+  }
+  const patchRole = (id: string, cookie: string, permissionKeys: string[]) =>
+    request(`/api/admin/roles/${id}`, { method: "PATCH", cookie, json: { permissionKeys } });
+  const putRoles = (userId: string, cookie: string, roleIds: string[]) =>
+    request(`/api/admin/users/${userId}/roles`, { method: "PUT", cookie, json: { roleIds } });
+
+  it("role:manage does not let someone give their own role more", async () => {
+    const manager = await createHolder(["role:manage"]);
+    const res = await patchRole(manager.roleId, manager.cookie, ["role:manage", "user:ban"]);
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe("CANNOT_GRANT");
+    const perms = await request("/api/me/permissions", { cookie: manager.cookie });
+    expect(perms.body.data.permissions).toEqual(["role:manage"]);
+  });
+
+  it("a new role takes only permissions its creator has", async () => {
+    const manager = await createHolder(["role:manage", "user:read"]);
+    const create = (name: string, permissionKeys: string[]) =>
+      request("/api/admin/roles", { method: "POST", cookie: manager.cookie, json: { name, permissionKeys } });
+    const refused = await create("Too much", ["user:read", "book:publish"]);
+    expect(refused.status).toBe(403);
+    expect(refused.body.code).toBe("CANNOT_GRANT");
+    expect(await prisma.role.count({ where: { name: "Too much" } })).toBe(0);
+    expect((await create("Fine", ["user:read"])).status).toBe(201);
+  });
+
+  it("a role keeps permissions the editor lacks, and can lose them", async () => {
+    const manager = await createHolder(["role:manage", "user:ban"]);
+    const id = await roleId("moderator");
+    const kept = await patchRole(id, manager.cookie, ["book:publish", "review:delete:any", "user:read", "user:ban"]);
+    expect(kept.status).toBe(200);
+    expect((await patchRole(id, manager.cookie, ["user:ban"])).status).toBe(200);
+    expect((await patchRole(id, manager.cookie, ["user:ban", "book:publish"])).status).toBe(403);
+  });
+
+  it("role:manage does not let someone take a stronger role, or give one away", async () => {
+    const manager = await createHolder(["role:manage"]);
+    const other = await createUser();
+    const moderator = await roleId("moderator");
+    for (const id of [manager.user.id, other.user.id]) {
+      const res = await putRoles(id, manager.cookie, [manager.roleId, moderator]);
+      expect(res.status).toBe(403);
+      expect(res.body.code).toBe("CANNOT_GRANT");
+    }
+    expect(await prisma.userRole.count({ where: { roleId: moderator } })).toBe(0);
+    expect((await putRoles(other.user.id, manager.cookie, [manager.roleId])).status).toBe(200);
+  });
+
+  it("a stronger role the user already has can stay or go", async () => {
+    const manager = await createHolder(["role:manage"]);
+    const mod = await createUser({ roles: ["moderator"] });
+    const [moderator, listener] = [await roleId("moderator"), await roleId("listener")];
+    expect((await putRoles(mod.user.id, manager.cookie, [moderator])).status).toBe(200);
+    expect((await putRoles(mod.user.id, manager.cookie, [listener])).status).toBe(200);
+    expect((await putRoles(mod.user.id, manager.cookie, [moderator])).status).toBe(403);
+  });
+
+  it("the built-in role never gets role:manage, not even from a super admin", async () => {
+    const admin = await createUser({ superAdmin: true });
+    const res = await patchRole(await roleId("listener"), admin.cookie, ["role:manage"]);
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe("SYSTEM_ROLE");
+  });
+});
+
+describe("book:create on its own", () => {
+  it("opens and edits its own drafts, and only reads them once submitted", async () => {
+    const role = await prisma.role.create({
+      data: { key: "creator", name: "Creator", permissions: { create: { permission: { connect: { key: "book:create" } } } } },
+    });
+    const creator = await createUser();
+    await prisma.userRole.create({ data: { userId: creator.user.id, roleId: role.id } });
+    const { cookie } = creator;
+    const other = await createBook({ status: "DRAFT" });
+
+    const made = await request("/api/admin/books", {
+      method: "POST",
+      cookie,
+      json: { title: "Mine", authorName: "Me", language: "en", genreIds: [], accessLevel: "FREE" },
+    });
+    expect(made.status).toBe(201);
+    const url = `/api/admin/books/${made.body.data.book.id}`;
+    const patch = (path: string) => request(path, { method: "PATCH", cookie, json: { title: "Edited" } });
+    const setStatus = (status: string) => request(`${url}/status`, { method: "POST", cookie, json: { status } });
+
+    const list = await request("/api/admin/books", { cookie });
+    expect(list.body.data.items.map((b: any) => b.title)).toEqual(["Mine"]);
+    expect((await request(url, { cookie })).status).toBe(200);
+    expect((await patch(url)).status).toBe(200);
+    expect((await request(`/api/admin/books/${other.id}`, { cookie })).status).toBe(403);
+    expect((await patch(`/api/admin/books/${other.id}`)).status).toBe(403);
+
+    expect((await setStatus("PUBLISHED")).status).toBe(403);
+    expect((await setStatus("PENDING")).status).toBe(200);
+    expect((await request(url, { cookie })).status).toBe(200);
+    expect((await patch(url)).status).toBe(403);
+    expect((await setStatus("DRAFT")).status).toBe(403);
+  });
+});
+
 describe("admin roles", () => {
   it("GET /permissions returns every permission", async () => {
     const admin = await createUser({ superAdmin: true });

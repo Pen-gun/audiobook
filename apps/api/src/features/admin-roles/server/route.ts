@@ -17,7 +17,7 @@ const app = new Hono()
   .get("/roles", requirePermission("role:manage"), async (c) => apiJson(c, { roles: await listRoles() }))
   .post("/roles", requirePermission("role:manage"), zValidator("json", roleBody), async (c) => {
     try {
-      const role = await createRole(c.req.valid("json"));
+      const role = await createRole(c.get("access"), c.req.valid("json"));
       auditLog(c, "role.created", { targetId: role.id, name: role.name, permissionKeys: role.permissionKeys });
       return apiJson(c, { role }, 201);
     } catch (err) {
@@ -26,7 +26,7 @@ const app = new Hono()
   })
   .patch("/roles/:id", requirePermission("role:manage"), zValidator("json", roleBody.partial()), async (c) => {
     try {
-      const role = await updateRole(c.req.param("id"), c.req.valid("json"));
+      const role = await updateRole(c.get("access"), c.req.param("id"), c.req.valid("json"));
       auditLog(c, "role.updated", { targetId: role.id, name: role.name, permissionKeys: role.permissionKeys });
       return apiJson(c, { role });
     } catch (err) {

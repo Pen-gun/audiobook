@@ -25,7 +25,7 @@ const app = new Hono()
   })
   .put("/:id/roles", requirePermission("role:manage"), zValidator("json", setUserRolesBody), async (c) => {
     try {
-      const user = await setUserRoles(c.req.param("id"), c.req.valid("json").roleIds);
+      const user = await setUserRoles(c.get("access"), c.req.param("id"), c.req.valid("json").roleIds);
       auditLog(c, "user.roles_set", { targetId: user.id, roleIds: user.roles.map((r) => r.id) });
       return apiJson(c, { user });
     } catch (err) {
