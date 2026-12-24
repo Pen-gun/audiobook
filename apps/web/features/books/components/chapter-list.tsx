@@ -16,9 +16,13 @@ const SHOWN = 20;
 export function ChapterList({ book }: { book: BookDetail }) {
   const [all, setAll] = useState(false);
   const list = useRef<HTMLOListElement>(null);
-  // The button that revealed the rest is gone: focus goes to the first chapter it revealed.
+  // The button that revealed the rest is gone: focus goes to the first chapter it revealed, or to the
+  // heading when the chapters are disabled (a premium book).
+  const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (all) list.current?.querySelectorAll<HTMLElement>("button")[SHOWN]?.focus();
+    if (!all) return;
+    const revealed = list.current?.querySelectorAll<HTMLButtonElement>("button")[SHOWN];
+    (revealed && !revealed.disabled ? revealed : heading.current)?.focus();
   }, [all]);
   const me = useMe();
   const progress = useBookProgress(book.id, !!me.data).data?.progress ?? null;
@@ -35,7 +39,7 @@ export function ChapterList({ book }: { book: BookDetail }) {
 
   return (
     <section aria-labelledby="chapters-title" className="flex flex-col items-start gap-4">
-      <h2 id="chapters-title" className="text-h2">
+      <h2 ref={heading} id="chapters-title" tabIndex={-1} className="text-h2 outline-none">
         Chapters
       </h2>
       <ol ref={list} className="flex w-full flex-col">

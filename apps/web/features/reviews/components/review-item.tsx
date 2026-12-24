@@ -1,7 +1,7 @@
 "use client";
 
 import { Ellipsis } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { initials } from "@/components/navbar/initials";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -59,6 +59,8 @@ export function ReviewItem({
 function RemoveReviewMenu({ review, bookId, slug }: { review: ReviewDto; bookId: string; slug: string }) {
   const [open, setOpen] = useState(false);
   const remove = useRemoveReview(bookId, slug);
+  // The dialog opens once the menu has closed and focus is back on its button, so Cancel returns there.
+  const chosen = useRef(false);
   return (
     <>
       <DropdownMenu>
@@ -67,8 +69,14 @@ function RemoveReviewMenu({ review, bookId, slug }: { review: ReviewDto; bookId:
             <Ellipsis aria-hidden />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem variant="destructive" onSelect={() => setOpen(true)}>
+        <DropdownMenuContent
+          align="end"
+          onCloseAutoFocus={() => {
+            if (chosen.current) setOpen(true);
+            chosen.current = false;
+          }}
+        >
+          <DropdownMenuItem variant="destructive" onSelect={() => void (chosen.current = true)}>
             Remove review
           </DropdownMenuItem>
         </DropdownMenuContent>

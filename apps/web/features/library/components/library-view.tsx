@@ -2,12 +2,9 @@
 
 import { useIsMutating } from "@tanstack/react-query";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
-import { useRouter } from "next/navigation";
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import { Container } from "@/components/container";
 import { SectionError } from "@/components/states/section-error";
-import { useMe } from "@/features/access-control/api/use-me";
-import { ApiError } from "@/lib/api-error";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { LoadMore } from "@/features/search/components/load-more";
 import { ResultsGrid } from "@/features/search/components/results-grid";
@@ -26,24 +23,12 @@ const tabParser = parseAsStringLiteral(SHELVES).withDefault("saved").withOptions
 
 function ShelfPanel({ shelf }: { shelf: Shelf }) {
   const query = useLibraryShelf(shelf);
-  const router = useRouter();
-  const me = useMe();
-  // The session ended while the page was open (another tab, a ban, expiry): retrying can never work, so go and
-  // sign in again, back to this tab.
-  const sessionEnded = me.data === null || (query.error instanceof ApiError && query.error.status === 401);
-  useEffect(() => {
-    if (sessionEnded) {
-      const here = shelf === "saved" ? "/library" : `/library?tab=${shelf}`;
-      router.replace(`/sign-in?returnTo=${encodeURIComponent(here)}`);
-    }
-  }, [sessionEnded, shelf, router]);
   // A removal in flight shifts the offsets of every page after it: no new page until it has settled and the
   // pages have been read again.
   const removing = useIsMutating({ mutationKey: ["library", "toggle"] }) > 0;
   const items = useMemo(() => uniqueItems(query.data?.pages), [query.data]);
   const byId = useMemo(() => new Map(items.map((item) => [item.book.id, item])), [items]);
 
-  if (sessionEnded) return <ResultsGrid aria-label="Loading your library" aria-busy items={[]} loading />;
   if (query.isError && !query.data) {
     return <SectionError message="We couldn't load your library." onRetry={() => void query.refetch()} />;
   }

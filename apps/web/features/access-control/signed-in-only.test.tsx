@@ -2,6 +2,7 @@ import { act, screen, waitFor } from "@testing-library/react";
 import { http } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { LibraryView } from "@/features/library/components/library-view";
+import { qk } from "@/lib/query-keys";
 import { renderAdmin } from "@/test/admin";
 import { API, fail, ok } from "@/test/msw/envelope";
 import { SignedInOnly } from "./components/signed-in-only";
@@ -27,6 +28,22 @@ describe("/library when the session ends", () => {
     });
     await waitFor(() => expect(router.refresh).toHaveBeenCalledTimes(1));
     expect(screen.queryByRole("heading", { name: "Your library" })).not.toBeInTheDocument();
+  });
+
+  it("when me becomes signed-out the server page is asked again, which redirects", async () => {
+    const { qc } = renderAdmin(view, { handlers: [http.get(`${API}/library`, () => ok({ items: [], nextCursor: null }))] });
+    await screen.findByText("Your library is empty");
+    act(() => void qc.setQueryData(qk.me, null));
+    await waitFor(() => expect(router.refresh).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole("heading", { name: "Your library" })).not.toBeInTheDocument();
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it("a 401 that was only temporary leaves the listener on the page, able to retry", async () => {
+    renderAdmin(view, { handlers: [http.get(`${API}/library`, () => fail(401, "Unauthorized"))] });
+    expect(await screen.findByText("We couldn't load your library.")).toBeInTheDocument();
+    expect(router.replace).not.toHaveBeenCalled();
+    expect(router.refresh).not.toHaveBeenCalled();
   });
 
   it("stays for a signed-in user", async () => {

@@ -203,6 +203,17 @@ describe("reviews fixes", () => {
     await waitFor(() => expect(screen.getByRole("heading", { name: "Reviews" })).toHaveFocus());
   });
 
+  it("a moderator's Cancel gives focus back to the review's options button", async () => {
+    setup([http.get(`${API}/reviews`, () => ok({ items: [review()], nextCursor: null }))], {
+      permissions: ["review:delete:any"],
+    });
+    const options = await screen.findByRole("button", { name: "Review options for Bea Reader" });
+    await userEvent.click(options);
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Remove review" }));
+    await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(options).toHaveFocus());
+  });
+
   it("Show more reviews: focus goes to the first new review", async () => {
     setup([
       http.get(`${API}/reviews`, ({ request }) =>
@@ -263,6 +274,12 @@ describe("premium and chapters", () => {
     setup([], { book: { ...book, chapters: manyChapters(30) } });
     await userEvent.click(screen.getByRole("button", { name: "Show all 30 chapters" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Play chapter 21: Chapter title 21" })).toHaveFocus());
+  });
+
+  it("Show all chapters of a premium book focuses the heading: its chapters are disabled", async () => {
+    setup([], { book: { ...book, accessLevel: "PREMIUM", chapters: manyChapters(30) } });
+    await userEvent.click(screen.getByRole("button", { name: "Show all 30 chapters" }));
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Chapters" })).toHaveFocus());
   });
 });
 

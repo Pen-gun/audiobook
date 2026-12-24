@@ -1,6 +1,6 @@
 import type { BookCard } from "@audiobook/shared";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, http, type RequestHandler } from "msw";
 import { withNuqsTestingAdapter, type UrlUpdateEvent } from "nuqs/adapters/testing";
@@ -12,7 +12,7 @@ import { bookFixture } from "@/test/fixtures/book";
 import { API, fail, ok } from "@/test/msw/envelope";
 import { server } from "@/test/msw/server";
 
-const h = vi.hoisted(() => ({ me: null as unknown, playBook: vi.fn(), pendingSlug: null as string | null, redirect: vi.fn(), replace: vi.fn() }));
+const h = vi.hoisted(() => ({ me: null as unknown, playBook: vi.fn(), pendingSlug: null as string | null, redirect: vi.fn() }));
 vi.mock("server-only", () => ({}));
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ cookie: "a=1" }) }));
 vi.mock("next/navigation", () => ({
@@ -20,7 +20,7 @@ vi.mock("next/navigation", () => ({
     h.redirect(url);
     throw new Error("NEXT_REDIRECT");
   },
-  useRouter: () => ({ replace: h.replace }),
+  useRouter: () => ({}),
   usePathname: () => "/library",
 }));
 vi.mock("@/lib/server/session", () => ({ getServerMe: async () => h.me }));
@@ -86,7 +86,6 @@ beforeEach(() => {
   h.me = ada;
   h.playBook.mockReset();
   h.redirect.mockReset();
-  h.replace.mockReset();
   h.pendingSlug = null;
   vi.mocked(toast).mockClear();
   vi.mocked(toast.error).mockClear();
@@ -502,18 +501,5 @@ describe("library fixes", () => {
     await waitFor(() => expect(screen.getByRole("link", { name: /Book 2/ })).toHaveFocus());
     await userEvent.click(await removeBtn("Book 2"));
     await waitFor(() => expect(screen.getByRole("heading", { level: 1, name: "Your library" })).toHaveFocus());
-  });
-
-  it("a session that ended sends the listener to sign-in, back to this tab", async () => {
-    renderLibrary("?tab=finished", [http.get(`${API}/library`, () => fail(401, "Unauthorized"))]);
-    await waitFor(() => expect(h.replace).toHaveBeenCalledWith("/sign-in?returnTo=%2Flibrary%3Ftab%3Dfinished"));
-    expect(screen.queryByText("We couldn't load your library.")).not.toBeInTheDocument();
-  });
-
-  it("when me becomes signed-out the listener is sent to sign-in", async () => {
-    renderLibrary("", [shelf("saved", page([saved(1)]))]);
-    await screen.findByText("Moby-Dick");
-    act(() => qc.setQueryData(qk.me, null));
-    await waitFor(() => expect(h.replace).toHaveBeenCalledWith("/sign-in?returnTo=%2Flibrary"));
   });
 });

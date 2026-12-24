@@ -66,7 +66,7 @@ The hook is `useLibraryShelf(shelf)` → `useInfiniteQuery(qk.library.shelf(shel
 | Empty In progress | **Nothing in progress** / **Books you start will appear here.** / **Browse books** |
 | Empty Finished | **No finished books yet** / **Books you finish will appear here.** / no action |
 | Error | `SectionError` **We couldn't load your library.** |
-| Session ended while the page is open | Replaced by `/sign-in?returnTo=/library` (with the tab). Not an error that can never recover. |
+| Session ended while the page is open | `SignedInOnly` hides the page and asks the server page again, which redirects to `/sign-in?returnTo=/library` (with the tab). A 401 while the user is still signed in shows the Error state. |
 | Remove failure | Toast with the API message, and the tile returns |
 | Success | Grid |
 
