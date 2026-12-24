@@ -7,10 +7,17 @@ import { client } from "@/lib/rpc";
 import { unwrap } from "@/lib/unwrap";
 
 const PAGE_SIZE = "20";
+const POLL_MS = 5000;
 
 type Jobs = InfiniteData<Paginated<ImportJob>, string | undefined>;
 
-/** Import jobs, newest first. */
+export const isActive = (job: ImportJob) => job.status === "QUEUED" || job.status === "RUNNING";
+
+/**
+ * Import jobs, newest first. While a loaded one is queued or running, every loaded page is read again each
+ * 5 seconds: jobs run oldest first, so the running one can be on a later page. TanStack Query stops the
+ * interval on unmount and skips it while the tab is hidden.
+ */
 export function useImportJobs() {
   return useInfiniteQuery({
     queryKey: qk.admin.imports.list,
@@ -23,6 +30,7 @@ export function useImportJobs() {
         ),
       ),
     getNextPageParam: (last) => last.nextCursor ?? undefined,
+    refetchInterval: (query) => (query.state.data?.pages.some((p) => p.items.some(isActive)) ? POLL_MS : false),
   });
 }
 
