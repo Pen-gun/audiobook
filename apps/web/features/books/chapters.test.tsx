@@ -101,8 +101,8 @@ describe("chapters", () => {
   it("the button's visible text is inside its accessible name (label in name)", () => {
     renderBook();
     const row = screen.getByRole("button", { name: "Play chapter 2: Signal" });
-    // Duration and caption sit beside the button, so only the number and title are visible inside it.
-    expect(row.textContent).toBe("2Signal");
+    // Duration and caption sit beside the button, so only the number and title are visible inside it (a space between them: axe joins text nodes without one).
+    expect(row.textContent).toBe("2 Signal");
   });
 
   it("current chapter from progress: aria-current and Last played", async () => {

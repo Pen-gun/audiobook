@@ -51,7 +51,7 @@ export function ChapterList({ book }: { book: BookDetail }) {
                   current ? "border-primary bg-accent" : "border-transparent",
                 )}
               >
-                <span className="w-6 shrink-0 text-right text-muted-foreground tabular-nums">{chapter.order}</span>
+                <span className="w-6 shrink-0 text-right text-muted-foreground tabular-nums">{chapter.order}</span>{" "}
                 <span className="min-w-0 flex-1 break-words">{chapter.title}</span>
               </button>
               <span
