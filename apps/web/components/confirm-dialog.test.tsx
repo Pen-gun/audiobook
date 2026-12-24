@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { ConfirmDialog } from "./confirm-dialog";
 
@@ -127,5 +127,63 @@ describe("ConfirmDialog", () => {
     await user.click(screen.getByRole("button", { name: "reopen" }));
     expect(screen.getByLabelText(/Type x to confirm/)).toHaveValue("");
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+describe("ConfirmDialog focus", () => {
+  /** What an admin page does once the deleted row has left: it focuses its heading. */
+  function Refocus() {
+    useEffect(() => document.getElementById("after")?.focus(), []);
+    return null;
+  }
+
+  function Opener({ fallback, moveFocus }: { fallback?: () => HTMLElement | null; moveFocus?: boolean }) {
+    const [open, setOpen] = useState(false);
+    const [gone, setGone] = useState(false);
+    return (
+      <>
+        {gone ? null : <button onClick={() => setOpen(true)}>opener</button>}
+        <h2 id="after" tabIndex={-1}>
+          after
+        </h2>
+        <ConfirmDialog
+          open={open}
+          onOpenChange={setOpen}
+          title="Sure?"
+          body="Body"
+          confirmLabel="Go"
+          fallbackFocus={fallback}
+          onConfirm={async () => {
+            setGone(true);
+          }}
+        />
+        {moveFocus && gone && !open ? <Refocus /> : null}
+      </>
+    );
+  }
+
+  it("gives focus back to the button that opened it", async () => {
+    const user = userEvent.setup();
+    render(<Opener />);
+    await user.click(screen.getByRole("button", { name: "opener" }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "opener" })).toHaveFocus());
+  });
+
+  it("uses the fallback when the opener is gone", async () => {
+    const user = userEvent.setup();
+    render(<Opener fallback={() => document.getElementById("after")} />);
+    await user.click(screen.getByRole("button", { name: "opener" }));
+    await user.click(screen.getByRole("button", { name: "Go" }));
+    await waitFor(() => expect(screen.getByRole("heading", { name: "after" })).toHaveFocus());
+  });
+
+  it("does not override focus the caller moved on purpose", async () => {
+    const user = userEvent.setup();
+    render(<Opener moveFocus fallback={() => document.body} />);
+    await user.click(screen.getByRole("button", { name: "opener" }));
+    await user.click(screen.getByRole("button", { name: "Go" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(screen.getByRole("heading", { name: "after" })).toHaveFocus();
   });
 });

@@ -14,7 +14,7 @@ export function heroCovers(books: BookCard[]): CoverBook[] {
 
 /**
  * Four covers beside the hero text: a 2x2 grid from lg, a sideways row of 96px covers below it on phones.
- * These are likely the LCP element, so every image has priority and real `sizes`.
+ * These are likely the LCP element, so every image is preloaded and real `sizes`.
  */
 export function CoverCluster({ books }: { books: CoverBook[] }) {
   return (
@@ -34,7 +34,7 @@ export function CoverCluster({ books }: { books: CoverBook[] }) {
               src={book.coverUrl}
               alt=""
               fill
-              priority
+              preload
               sizes="(min-width:1024px) 220px, (min-width:768px) 128px, 96px"
               className="object-cover"
             />

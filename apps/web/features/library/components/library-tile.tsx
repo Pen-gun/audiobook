@@ -9,6 +9,14 @@ import { usePlayBook } from "@/features/player/api/use-play-book";
 import { useToggleSaved } from "../api/use-toggle-saved";
 import type { Shelf, ShelfItem } from "../shelves";
 
+/** The tile is about to leave: focus goes to the next tile (or the one before it), else to the page heading. */
+function focusNeighbour(from: HTMLElement) {
+  const tile = from.closest("li");
+  const sibling = tile?.nextElementSibling ?? tile?.previousElementSibling;
+  const target = sibling?.querySelector<HTMLElement>("a, button") ?? document.getElementById("library-title");
+  target?.focus();
+}
+
 /** A book that was archived or unpublished: not a link, no play, the cover faded. Its text still reads as a tile. */
 function UnavailableTile({ item }: { item: ShelfItem }) {
   const { book } = item;
@@ -40,7 +48,9 @@ export function LibraryTile({ item, shelf }: { item: ShelfItem; shelf: Shelf }) 
   // The tile is gone as soon as Remove is pressed, so the toast and its Undo belong to the mutation.
   const undo = useRef<() => void>(() => {});
   const toggle = useToggleSaved(book.id, {
-    onRemoved: () => toast("Removed from your library.", { action: { label: "Undo", onClick: () => undo.current() } }),
+    // An unavailable book cannot be saved again (the API answers 404), so it gets no Undo.
+    onRemoved: () =>
+      toast("Removed from your library.", item.available ? { action: { label: "Undo", onClick: () => undo.current() } } : undefined),
   });
   const { mutate } = toggle;
   useEffect(() => {
@@ -55,7 +65,10 @@ export function LibraryTile({ item, shelf }: { item: ShelfItem; shelf: Shelf }) 
         size="sm"
         className="h-auto px-0 py-1 text-muted-foreground"
         aria-label={`Remove ${book.title} from library`}
-        onClick={() => toggle.mutate(false)}
+        onClick={(e) => {
+          focusNeighbour(e.currentTarget);
+          toggle.mutate(false);
+        }}
       >
         Remove
       </Button>

@@ -23,9 +23,11 @@ export function primaryActionState(input: {
   if (loaded && (player.status === "playing" || (player.status === "loading" && player.autoplay))) {
     return { kind: "pause", label: "Pause" };
   }
-  // A finished book offers a fresh start even while it is still loaded.
-  if (progress?.completedAt) return { kind: "again", label: "Listen again" };
+  // A loaded book is judged by the player, not by cached progress that may be older than this session: it is
+  // finished only when playback ran out ("ended"); paused, loading or failed means carry on.
+  if (loaded && player.status === "ended") return { kind: "again", label: "Listen again" };
   if (loaded && player.status !== "idle") return { kind: "continue", label: "Resume" };
+  if (progress?.completedAt) return { kind: "again", label: "Listen again" };
 
   const chapter = progress ? book.chapters.find((c) => c.id === progress.chapterId) : undefined;
   // A chapter that no longer exists means a stale position.

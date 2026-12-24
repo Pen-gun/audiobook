@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useMe } from "@/features/access-control/api/use-me";
 import { usePlayBook } from "@/features/player/api/use-play-book";
@@ -15,6 +15,11 @@ const SHOWN = 20;
 /** The chapters, each a button that plays it from the start. The current one is marked. */
 export function ChapterList({ book }: { book: BookDetail }) {
   const [all, setAll] = useState(false);
+  const list = useRef<HTMLOListElement>(null);
+  // The button that revealed the rest is gone: focus goes to the first chapter it revealed.
+  useEffect(() => {
+    if (all) list.current?.querySelectorAll<HTMLElement>("button")[SHOWN]?.focus();
+  }, [all]);
   const me = useMe();
   const progress = useBookProgress(book.id, !!me.data).data?.progress ?? null;
   const { playBook } = usePlayBook();
@@ -33,7 +38,7 @@ export function ChapterList({ book }: { book: BookDetail }) {
       <h2 id="chapters-title" className="text-h2">
         Chapters
       </h2>
-      <ol className="flex w-full flex-col">
+      <ol ref={list} className="flex w-full flex-col">
         {rows.map((chapter) => {
           const current = chapter.id === currentId;
           return (

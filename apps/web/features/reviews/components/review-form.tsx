@@ -1,7 +1,7 @@
 "use client";
 
 import { CircleAlert } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { FormField } from "@/components/form/form-field";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -18,6 +18,7 @@ export function ReviewForm({
   existing,
   onDone,
   onCancel,
+  focusOnMount,
 }: {
   bookId: string;
   slug: string;
@@ -25,6 +26,8 @@ export function ReviewForm({
   /** The review was saved. */
   onDone?: () => void;
   onCancel?: () => void;
+  /** Opened by the listener (Edit): the keyboard goes to the stars. */
+  focusOnMount?: boolean;
 }) {
   const id = useId();
   const upsert = useUpsertReview(bookId, slug);
@@ -33,11 +36,21 @@ export function ReviewForm({
   const [missingRating, setMissingRating] = useState(false);
   /** Covers the gap between a click and the mutation's pending state. */
   const sending = useRef(false);
+  const groupRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (focusOnMount) {
+      const group = groupRef.current;
+      (group?.querySelector<HTMLElement>("[role=radio][aria-checked=true]") ?? group?.querySelector<HTMLElement>("[role=radio]"))?.focus();
+    }
+  }, [focusOnMount]);
 
   function submit() {
     if (sending.current || upsert.isPending) return;
     if (rating === 0) {
       setMissingRating(true);
+      // The error sits next to the stars: take the keyboard there.
+      groupRef.current?.querySelector<HTMLElement>("[role=radio]")?.focus();
       return;
     }
     sending.current = true;
@@ -72,6 +85,7 @@ export function ReviewForm({
           }}
           describedBy={missingRating ? `${id}-rating-error` : undefined}
           invalid={missingRating}
+          groupRef={groupRef}
           disabled={upsert.isPending}
         />
         {missingRating ? (

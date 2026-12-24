@@ -54,7 +54,9 @@ export function LibraryView() {
 
   return (
     <Container className="pt-8 pb-12 md:pt-12 lg:pb-16">
-      <h1 className="text-h1">Your library</h1>
+      <h1 id="library-title" tabIndex={-1} className="text-h1 outline-none">
+        Your library
+      </h1>
       <Tabs value={tab} onValueChange={(next) => void setTab(next as Shelf)} className="mt-6 gap-6">
         <TabsList variant="line" className="w-full justify-start gap-6 border-b border-border md:w-fit md:gap-8">
           {TABS.map(({ value, label }) => (

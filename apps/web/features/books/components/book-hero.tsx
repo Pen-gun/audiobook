@@ -12,7 +12,7 @@ function Cover({ book }: { book: BookDetail }) {
     <div className="mx-auto w-60 lg:mx-0 lg:w-full lg:max-w-[360px]">
       <div className="relative aspect-square overflow-hidden rounded-sm bg-muted shadow-cover">
         {book.coverUrl ? (
-          <Image src={book.coverUrl} alt="" fill priority sizes="(min-width:1024px) 360px, 240px" className="object-cover" />
+          <Image src={book.coverUrl} alt="" fill preload sizes="(min-width:1024px) 360px, 240px" className="object-cover" />
         ) : (
           <div data-testid="cover-fallback" aria-hidden className="flex size-full flex-col justify-between gap-2 p-6">
             <span className="text-h2 line-clamp-4 break-words">{book.title}</span>

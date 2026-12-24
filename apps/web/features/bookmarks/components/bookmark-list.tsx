@@ -1,7 +1,7 @@
 "use client";
 
 import { Ellipsis } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { SectionError } from "@/components/states/section-error";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,7 +22,16 @@ import { useUpdateBookmark } from "../api/use-update-bookmark";
 
 const NOTE_MAX = 500;
 
-function BookmarkRow({ book, bookmark }: { book: BookDetail; bookmark: Bookmark }) {
+function BookmarkRow({
+  book,
+  bookmark,
+  onDeleting,
+}: {
+  book: BookDetail;
+  bookmark: Bookmark;
+  /** A delete began (`true`) or failed (`false`): the list moves focus once the row is really gone. */
+  onDeleting: (deleting: boolean) => void;
+}) {
   const { playBook } = usePlayBook();
   const update = useUpdateBookmark(book.id);
   const remove = useDeleteBookmark(book.id);
@@ -31,6 +40,9 @@ function BookmarkRow({ book, bookmark }: { book: BookDetail; bookmark: Bookmark 
   const [note, setNote] = useState("");
   /** Covers the gap between a click and the mutation's pending state. */
   const deleting = useRef(false);
+  const noteField = useRef<HTMLTextAreaElement>(null);
+  /** Edit note was chosen: when the menu has closed, focus belongs in the field, not back on the trigger. */
+  const wantsNote = useRef(false);
 
   const chapter = book.chapters.find((c) => c.id === bookmark.chapterId);
   // A chapter that no longer exists keeps its bookmark: it shows a dash and Delete still works.
@@ -39,6 +51,7 @@ function BookmarkRow({ book, bookmark }: { book: BookDetail; bookmark: Bookmark 
   function startEdit() {
     setNote(bookmark.note ?? "");
     update.reset();
+    wantsNote.current = true;
     setEditing(true);
   }
 
@@ -54,7 +67,9 @@ function BookmarkRow({ book, bookmark }: { book: BookDetail; bookmark: Bookmark 
   function del() {
     if (deleting.current || remove.isPending) return;
     deleting.current = true;
+    onDeleting(true);
     remove.mutate(bookmark.id, {
+      onError: () => onDeleting(false),
       onSettled: () => {
         deleting.current = false;
       },
@@ -66,14 +81,14 @@ function BookmarkRow({ book, bookmark }: { book: BookDetail; bookmark: Bookmark 
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
           <p className="text-small font-medium tabular-nums">{label}</p>
-          {bookmark.note && !editing ? <p className="text-small break-words text-muted-foreground">{bookmark.note}</p> : null}
+          {bookmark.note && !editing ? <p className="text-small break-words whitespace-pre-line text-muted-foreground">{bookmark.note}</p> : null}
         </div>
         <Button
           type="button"
           variant="ghost"
           size="sm"
           aria-label={`Play bookmark: ${label}`}
-          disabled={!chapter}
+          disabled={!chapter || book.accessLevel === "PREMIUM"}
           onClick={() => void playBook(book, { chapterId: bookmark.chapterId, positionSec: bookmark.positionSec })}
         >
           Play
@@ -84,7 +99,15 @@ function BookmarkRow({ book, bookmark }: { book: BookDetail; bookmark: Bookmark 
               <Ellipsis aria-hidden />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
+          <DropdownMenuContent
+            align="end"
+            onCloseAutoFocus={(e) => {
+              if (!wantsNote.current) return;
+              wantsNote.current = false;
+              e.preventDefault();
+              noteField.current?.focus();
+            }}
+          >
             <DropdownMenuItem onSelect={startEdit}>Edit note</DropdownMenuItem>
             <DropdownMenuItem variant="destructive" onSelect={del}>
               Delete bookmark
@@ -95,11 +118,12 @@ function BookmarkRow({ book, bookmark }: { book: BookDetail; bookmark: Bookmark 
       {editing ? (
         <div className="flex flex-col gap-2">
           <Textarea
+            ref={noteField}
             id={noteId}
             aria-label={`Note for ${label}`}
             value={note}
             maxLength={NOTE_MAX}
-            autoFocus
+            readOnly={update.isPending}
             aria-describedby={`${noteId}-count`}
             onChange={(e) => setNote(e.target.value.slice(0, NOTE_MAX))}
           />
@@ -129,11 +153,20 @@ function BookmarkRow({ book, bookmark }: { book: BookDetail; bookmark: Bookmark 
 export function BookmarkList({ book }: { book: BookDetail }) {
   const me = useMe();
   const bookmarks = useBookmarks(book.id, !!me.data);
+  // A deleted row takes focus with it: once it is gone, focus moves to the heading.
+  const focusAfterDelete = useRef(false);
+  const count = bookmarks.data?.length;
+  useEffect(() => {
+    if (focusAfterDelete.current && count !== undefined) {
+      focusAfterDelete.current = false;
+      document.getElementById("bookmarks-title")?.focus();
+    }
+  }, [count]);
   if (!me.data) return null;
 
   return (
     <section aria-labelledby="bookmarks-title" className="flex flex-col gap-4">
-      <h2 id="bookmarks-title" className="text-h2">
+      <h2 id="bookmarks-title" tabIndex={-1} className="text-h2 outline-none">
         Your bookmarks
       </h2>
       {bookmarks.isPending ? (
@@ -150,7 +183,7 @@ export function BookmarkList({ book }: { book: BookDetail }) {
       ) : (
         <ul>
           {bookmarks.data.map((bookmark) => (
-            <BookmarkRow key={bookmark.id} book={book} bookmark={bookmark} />
+            <BookmarkRow key={bookmark.id} book={book} bookmark={bookmark} onDeleting={(v) => (focusAfterDelete.current = v)} />
           ))}
         </ul>
       )}

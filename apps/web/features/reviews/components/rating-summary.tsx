@@ -11,10 +11,10 @@ export function RatingSummary({ avg, count }: { avg: number; count: number }) {
       </span>
       <Stars value={avg} />
       <span aria-hidden className="text-small text-muted-foreground tabular-nums">
-        {formatCount(count)} ratings
+        {formatCount(count)} {count === 1 ? "rating" : "ratings"}
       </span>
       <span className="sr-only">
-        Rated {formatRating(avg)} out of 5 from {formatCount(count)} ratings
+        Rated {formatRating(avg)} out of 5 from {formatCount(count)} {count === 1 ? "rating" : "ratings"}
       </span>
     </p>
   );

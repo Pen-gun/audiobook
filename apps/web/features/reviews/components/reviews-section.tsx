@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { EmptyState } from "@/components/states/empty-state";
 import { SectionError } from "@/components/states/section-error";
@@ -24,6 +24,26 @@ function YourReview({ book }: { book: BookDetail }) {
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
 
+  const review = mine.data?.review ?? null;
+  // Nothing to confirm or edit once the review is gone (deleted here, or removed by a moderator).
+  const [hadReview, setHadReview] = useState(!!review);
+  if (hadReview !== !!review) {
+    setHadReview(!!review);
+    if (!review) {
+      setConfirming(false);
+      setEditing(false);
+    }
+  }
+
+  // The form that was just closed or submitted is gone: focus goes to the review it became.
+  const returnToEdit = useRef(false);
+  useEffect(() => {
+    if (returnToEdit.current && review && !editing) {
+      returnToEdit.current = false;
+      document.getElementById("review-edit")?.focus();
+    }
+  }, [review, editing]);
+
   if (me.isPending) return null;
   if (!me.data) {
     return (
@@ -36,16 +56,36 @@ function YourReview({ book }: { book: BookDetail }) {
   }
   if (mine.isPending) return <Skeleton aria-hidden className="h-24 w-full" />;
 
-  const review = mine.data?.review ?? null;
-  if (!review) return <ReviewForm bookId={book.id} slug={book.slug} />;
+  // A failed request must not look like "no review": posting from a blank form would erase the old text.
+  if (mine.isError && !mine.data) {
+    return <SectionError message="We couldn't load your review." onRetry={() => void mine.refetch()} />;
+  }
+  if (!review) {
+    return (
+      <ReviewForm
+        bookId={book.id}
+        slug={book.slug}
+        onDone={() => {
+          returnToEdit.current = true;
+        }}
+      />
+    );
+  }
   if (editing) {
     return (
       <ReviewForm
         bookId={book.id}
         slug={book.slug}
         existing={review}
-        onDone={() => setEditing(false)}
-        onCancel={() => setEditing(false)}
+        focusOnMount
+        onDone={() => {
+          returnToEdit.current = true;
+          setEditing(false);
+        }}
+        onCancel={() => {
+          returnToEdit.current = true;
+          setEditing(false);
+        }}
       />
     );
   }
@@ -58,7 +98,7 @@ function YourReview({ book }: { book: BookDetail }) {
         mine
         actions={
           <div className="mt-1 flex gap-1">
-            <Button type="button" variant="ghost" size="sm" onClick={() => setEditing(true)}>
+            <Button id="review-edit" type="button" variant="ghost" size="sm" onClick={() => setEditing(true)}>
               Edit
             </Button>
             <Button type="button" variant="ghost" size="sm" onClick={() => setConfirming(true)}>
@@ -74,6 +114,10 @@ function YourReview({ book }: { book: BookDetail }) {
         body="This can't be undone."
         confirmLabel="Delete review"
         destructive
+        fallbackFocus={() =>
+          document.querySelector<HTMLElement>("[aria-label='Your rating'] [role=radio]") ??
+          document.getElementById("reviews-title")
+        }
         onConfirm={async () => {
           await remove.mutateAsync();
         }}
@@ -97,9 +141,18 @@ export function ReviewsSection({ book }: { book: BookDetail }) {
     [reviews.data, myId],
   );
 
+  // Show more reviews: the button may be gone once the last page is in, so focus moves to the first new review.
+  const focusFrom = useRef<number | null>(null);
+  const list = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    if (focusFrom.current === null || others.length <= focusFrom.current) return;
+    list.current?.querySelectorAll<HTMLElement>("article")[focusFrom.current]?.focus();
+    focusFrom.current = null;
+  }, [others.length]);
+
   return (
     <section aria-labelledby="reviews-title" className="flex flex-col gap-4">
-      <h2 id="reviews-title" className="text-h2">
+      <h2 id="reviews-title" tabIndex={-1} className="text-h2 outline-none">
         Reviews
       </h2>
       <RatingSummary avg={book.ratingAvg} count={book.ratingCount} />
@@ -116,7 +169,7 @@ export function ReviewsSection({ book }: { book: BookDetail }) {
         hasOwn ? null : <EmptyState title="No reviews yet" body="Be the first to share what you thought." />
       ) : (
         <>
-          <ul className="divide-y divide-border">
+          <ul ref={list} className="divide-y divide-border">
             {others.map((review) => (
               <li key={review.id}>
                 <ReviewItem review={review} bookId={book.id} slug={book.slug} />
@@ -129,7 +182,10 @@ export function ReviewsSection({ book }: { book: BookDetail }) {
                 type="button"
                 variant="secondary"
                 loading={reviews.isFetchingNextPage}
-                onClick={() => void reviews.fetchNextPage()}
+                onClick={() => {
+                  focusFrom.current = others.length;
+                  void reviews.fetchNextPage();
+                }}
               >
                 Show more reviews
               </Button>

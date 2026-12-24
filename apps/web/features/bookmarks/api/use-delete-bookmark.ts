@@ -16,6 +16,9 @@ export function useDeleteBookmark(bookId: string) {
     mutationFn: (id: string) => unwrapVoid(client.api.bookmarks[":id"].$delete({ param: { id } })),
     onSuccess: () => toast("Bookmark deleted."),
     // Also after a failure: a 404 means it is already gone, and the list should say so.
-    onSettled: () => queryClient.invalidateQueries({ queryKey: qk.bookmarks(bookId) }),
+    // Not returned: awaiting the refetch would delay the caller's own onSuccess until its row is already gone.
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: qk.bookmarks(bookId) });
+    },
   });
 }

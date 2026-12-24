@@ -28,7 +28,7 @@ export function ReviewItem({
   actions?: ReactNode;
 }) {
   return (
-    <article className="flex gap-3 py-4" aria-label={mine ? "Your review" : `Review by ${review.user.name}`}>
+    <article tabIndex={-1} className="flex gap-3 py-4 outline-none" aria-label={mine ? "Your review" : `Review by ${review.user.name}`}>
       <Avatar>
         {review.user.image ? <AvatarImage src={review.user.image} alt="" /> : null}
         <AvatarFallback aria-hidden className="text-xs font-medium">
@@ -80,6 +80,8 @@ function RemoveReviewMenu({ review, bookId, slug }: { review: ReviewDto; bookId:
         body="It will be deleted for everyone. This can't be undone."
         confirmLabel="Remove review"
         destructive
+        // The review is gone once removed: the section heading is the next best place.
+        fallbackFocus={() => document.getElementById("reviews-title")}
         onConfirm={async () => {
           await remove.mutateAsync(review.id);
         }}

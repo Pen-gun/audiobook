@@ -29,11 +29,11 @@ export function renderBook({ book = detailFixture, me = null, permissions = [], 
   qc.setQueryData(qk.books.detail(book.slug), book);
   qc.setQueryData(qk.me, me);
   server.use(
-    http.get(`${API}/books/:slug`, () => ok({ book })),
     http.get(`${API}/me`, () => (me ? ok(me) : fail(401, "Unauthorized"))),
     http.get(`${API}/me/permissions`, () => ok({ isSuperAdmin: false, permissions })),
     ...handlers,
     // Quiet defaults, after the test's own handlers.
+    http.get(`${API}/books/:slug`, () => ok({ book })),
     http.get(`${API}/reviews`, () => ok({ items: [], nextCursor: null })),
     http.get(`${API}/reviews/mine/:id`, () => ok({ review: null })),
   );

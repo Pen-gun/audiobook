@@ -2,6 +2,7 @@
 
 import { Star } from "lucide-react";
 import { RadioGroup as RadioGroupPrimitive } from "radix-ui";
+import type { Ref } from "react";
 import { RadioGroup } from "@/components/ui/radio-group";
 import { cn } from "@/lib/utils";
 
@@ -12,15 +13,18 @@ export function StarInput({
   describedBy,
   invalid,
   disabled,
+  groupRef,
 }: {
   value: number;
   onChange: (rating: number) => void;
   describedBy?: string;
   invalid?: boolean;
   disabled?: boolean;
+  groupRef?: Ref<HTMLDivElement>;
 }) {
   return (
     <RadioGroup
+      ref={groupRef}
       aria-label="Your rating"
       aria-describedby={describedBy}
       aria-invalid={invalid || undefined}

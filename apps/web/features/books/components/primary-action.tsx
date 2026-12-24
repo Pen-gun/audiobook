@@ -72,14 +72,14 @@ export function PrimaryAction({ book }: { book: BookDetail }) {
   const Icon = disabled ? Lock : action.kind === "pause" ? Pause : Play;
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex min-w-0 flex-col gap-2">
       <Button
         type="button"
         size="lg"
         disabled={disabled}
         aria-busy={waiting || loading || undefined}
         aria-describedby={action.kind === "premium" ? captionId : undefined}
-        className={cn("w-full justify-start gap-3 pl-2 md:w-auto", waiting && "opacity-60")}
+        className={cn("h-auto min-h-12 w-full justify-start gap-3 py-2 pl-2 text-left whitespace-normal md:w-auto", waiting && "opacity-60")}
         onClick={() => void press()}
       >
         <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary-foreground/20">

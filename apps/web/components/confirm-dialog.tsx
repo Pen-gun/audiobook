@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -18,6 +18,10 @@ import { Label } from "@/components/ui/label";
  * ignored). When it resolves the dialog closes through `onOpenChange(false)`. When it rejects the dialog
  * stays open and shows the error's message, ready for a retry. While pending the dialog cannot be dismissed.
  * `requireText` keeps Confirm disabled until the field matches it exactly.
+ *
+ * Focus: the element that had focus when the dialog opened gets it back when it closes. When that element is
+ * gone (the row it sat in was deleted, or it was a menu item), `fallbackFocus` names the target instead.
+ * Focus the caller has already moved somewhere else is left alone.
  */
 export function ConfirmDialog({
   open,
@@ -28,6 +32,7 @@ export function ConfirmDialog({
   destructive = false,
   requireText,
   onConfirm,
+  fallbackFocus,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -37,12 +42,36 @@ export function ConfirmDialog({
   destructive?: boolean;
   requireText?: string;
   onConfirm: () => Promise<void>;
+  fallbackFocus?: () => HTMLElement | null;
 }) {
   const [typed, setTyped] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const busy = useRef(false);
   const fieldId = useId();
+  const opener = useRef<HTMLElement | null>(null);
+  const content = useRef<HTMLDivElement>(null);
+
+  // Before anything inside the dialog takes focus. A menu item is about to unmount: it is no opener.
+  useLayoutEffect(() => {
+    if (!open) return;
+    const active = document.activeElement;
+    opener.current = active instanceof HTMLElement && active !== document.body && !active.closest("[role=menu]") ? active : null;
+  }, [open]);
+
+  function restoreFocus(event: Event) {
+    const active = document.activeElement;
+    // Someone moved focus on purpose (to a heading, say): leave it.
+    if (active instanceof HTMLElement && active !== document.body && !content.current?.contains(active)) {
+      event.preventDefault();
+      return;
+    }
+    const target = opener.current?.isConnected ? opener.current : (fallbackFocus?.() ?? null);
+    if (target) {
+      event.preventDefault();
+      target.focus();
+    }
+  }
 
   function handleOpenChange(next: boolean) {
     if (busy.current) return;
@@ -74,7 +103,7 @@ export function ConfirmDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent showCloseButton={false}>
+      <DialogContent ref={content} showCloseButton={false} onCloseAutoFocus={restoreFocus}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription asChild>
