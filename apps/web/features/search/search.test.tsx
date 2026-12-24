@@ -12,7 +12,8 @@ import { bookFixture } from "@/test/fixtures/book";
 import { API, fail, ok } from "@/test/msw/envelope";
 import { server } from "@/test/msw/server";
 import { useBookSearch } from "./api/use-book-search";
-import { effectiveSort, toApiQuery, useBrowseParams, type BrowseParams } from "./hooks/use-browse-params";
+import { effectiveSort, toApiQuery, type BrowseParams } from "./browse-query";
+import { useBrowseParams } from "./hooks/use-browse-params";
 
 const none: BrowseParams = { q: null, genre: null, language: null, length: null, sort: null };
 const page = (n: number, nextCursor: string | null): Paginated<BookCard> => ({
@@ -265,8 +266,26 @@ describe("useBookSearch", () => {
     await waitFor(() => expect(result.current.search.isSuccess).toBe(true));
     const keys = queryClient.getQueryCache().getAll().map((q) => q.queryKey);
     expect(keys).toHaveLength(1);
-    expect(keys[0]).not.toEqual(qk.books.list(toApiQuery(result.current.params)));
-    expect(keys[0]?.slice(0, 3)).toEqual(qk.books.list(toApiQuery(result.current.params)));
+    const listKey = qk.books.list({ ...toApiQuery(result.current.params), sort: effectiveSort(result.current.params) });
+    expect(keys[0]).not.toEqual(listKey);
+    expect(keys[0]?.slice(0, 3)).toEqual(listKey);
+  });
+
+  it("shares one cache entry between an omitted sort and the same explicit default, and leaves the URL alone", async () => {
+    server.use(http.get(`${API}/books`, () => ok(page(1, null))));
+    const { wrapper, queryClient, updates } = setup("?q=x");
+    const first = renderHook(() => useBrowse(), { wrapper });
+    await waitFor(() => expect(first.result.current.search.isSuccess).toBe(true));
+    await act(() => first.result.current.setters.setSort("relevance"));
+    await waitFor(() => expect(first.result.current.params.sort).toBe("relevance"));
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(1);
+    expect(lastUrl(updates)?.get("sort")).toBe("relevance");
+    // Relevance without a query is newest: it shares the entry of a bare browse.
+    await act(() => first.result.current.setters.setQ(null));
+    await waitFor(() => expect(first.result.current.search.isSuccess).toBe(true));
+    await act(() => first.result.current.setters.setSort(null));
+    await waitFor(() => expect(first.result.current.params.sort).toBeNull());
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(2);
   });
 
   it("surfaces a failed first page as an error", async () => {
