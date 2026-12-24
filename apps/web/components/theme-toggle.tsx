@@ -34,7 +34,7 @@ export function ThemeToggle() {
   const system = mounted && theme === "system";
 
   return (
-    <DropdownMenu>
+    <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="icon-md" aria-label="Theme">
           {system ? (

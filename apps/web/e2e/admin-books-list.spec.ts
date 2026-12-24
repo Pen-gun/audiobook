@@ -141,7 +141,7 @@ test.describe("moderator", () => {
   });
 });
 
-test("a role with only book:create sees an explanation, not an error", async ({ playwright, browser, baseURL }) => {
+test("a role with only book:create sees its own books and can work on its draft", async ({ playwright, browser, baseURL }) => {
   test.setTimeout(90_000);
   let user: Throwaway | undefined;
   const title = `${PREFIX}made by a creator`;
@@ -152,19 +152,22 @@ test("a role with only book:create sees an explanation, not an error", async ({ 
     const page = await pageAs(browser, baseURL!, user.credentials);
     try {
       await openAdmin(page, "/admin/books", "Books");
-      await expect(main(page).getByText("You can create books, but not open them")).toBeVisible();
+      await expect(main(page).getByText("No books yet")).toBeVisible();
       await expect(main(page).getByRole("alert")).toHaveCount(0);
       expect(await axeViolations(page)).toEqual([]);
 
-      await main(page).getByRole("link", { name: "New book" }).click();
+      await main(page).getByRole("link", { name: "New book" }).first().click(); // the empty list has one too
       await expect(main(page).getByRole("heading", { level: 1, name: "New book" })).toBeVisible();
       await main(page).getByLabel("Title").fill(title);
       await main(page).getByLabel("Author").fill("E2E Author");
       await main(page).getByRole("button", { name: "Create book" }).click();
-      await expect(page.getByText("Book created. An editor will continue with it.")).toBeVisible();
-      await expect(page).toHaveURL(/\/admin\/books\/new$/);
-      await expect(main(page).getByLabel("Title")).toHaveValue("");
-      await expect(main(page).getByLabel("Title")).toBeFocused();
+      await expect(page).toHaveURL(/\/admin\/books\/(?!new$)[^/]+$/);
+      await main(page).getByLabel("Author").fill("Edited Author");
+      await main(page).getByRole("button", { name: "Save changes" }).click();
+      await expect(page.getByText("Changes saved.")).toBeVisible();
+      await main(page).getByRole("button", { name: "Submit for review" }).click();
+      await expect(main(page).getByText("You can see this book, but not edit it.")).toBeVisible();
+      await expect(main(page).getByLabel("Author")).toBeDisabled();
     } finally {
       await page.context().close();
     }

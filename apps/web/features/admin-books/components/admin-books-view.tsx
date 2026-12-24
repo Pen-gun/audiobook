@@ -1,7 +1,6 @@
 "use client";
 
-import type { AdminBookListItem, Permissions } from "@audiobook/shared";
-import { useQueryClient } from "@tanstack/react-query";
+import type { AdminBookListItem } from "@audiobook/shared";
 import Link from "next/link";
 import { useMemo } from "react";
 import { EmptyState } from "@/components/states/empty-state";
@@ -9,15 +8,12 @@ import { SectionError } from "@/components/states/section-error";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { usePermissions } from "@/features/access-control/api/use-permissions";
 import { Can } from "@/features/access-control/components/can";
 import { AdminPageHeader } from "@/features/admin/components/admin-page-header";
 import { LoadMore } from "@/features/search/components/load-more";
 import { SearchField } from "@/features/search/components/search-field";
-import { qk } from "@/lib/query-keys";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { cn } from "@/lib/utils";
-import { canOpenBooks } from "../abilities";
 import { useAdminBooks } from "../api/use-admin-books";
 import { useAdminBooksParams } from "../hooks/use-admin-books-params";
 import { BOOK_STATUSES, STATUS_LABELS } from "../statuses";
@@ -43,22 +39,11 @@ function CreateActions() {
   );
 }
 
-/** `permissions` are the server's, used until the live ones have loaded. */
-export function AdminBooksView({ permissions }: { permissions: Permissions }) {
-  const qc = useQueryClient();
-  const live = usePermissions();
-  const known = !live.isLoading && qc.getQueryData(qk.permissions) !== undefined;
+export function AdminBooksView() {
   return (
     <>
       <AdminPageHeader title="Books" description="Add, edit and publish books." actions={<CreateActions />} />
-      {canOpenBooks(known ? live : permissions) ? (
-        <BooksList />
-      ) : (
-        <EmptyState
-          title="You can create books, but not open them"
-          body="An editor will continue with each book you create."
-        />
-      )}
+      <BooksList />
     </>
   );
 }

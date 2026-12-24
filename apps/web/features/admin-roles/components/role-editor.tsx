@@ -12,6 +12,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useMe } from "@/features/access-control/api/use-me";
+import { usePermissions } from "@/features/access-control/api/use-permissions";
 import { applyChanges, isOn, NO_CHANGES, withChange, type Changes } from "@/features/admin/changes";
 import { AdminCard } from "@/features/admin/components/admin-card";
 import { OwnAccessDialog } from "@/features/admin/components/own-access-dialog";
@@ -35,8 +36,8 @@ type Row = PermissionItem & { missing?: boolean };
 function warningFor(item: Row, forEveryone: boolean): string | null {
   if (item.missing) return "This permission no longer exists. Untick it to save.";
   if (item.key !== "role:manage") return null;
-  const warning = "People with this permission can give themselves any permission.";
-  return forEveryone ? `${warning} Every new account gets this role, so that would be everyone who signs up.` : warning;
+  const warning = "People with this permission can give others any permission they have themselves.";
+  return forEveryone ? `${warning} Every new account gets this role, so that is everyone who signs up.` : warning;
 }
 
 function PermissionRow({
@@ -99,6 +100,7 @@ export function RoleEditor({
   const qc = useQueryClient();
   const nameId = useId();
   const me = useMe();
+  const own = usePermissions();
   const roles = useAdminRoles(true);
   const create = useCreateRole();
   const update = useUpdateRole(role?.id ?? "");
@@ -140,6 +142,9 @@ export function RoleEditor({
     .filter((key) => !known.has(key))
     .map((key) => ({ key, description: "Unknown permission" }));
   const groups = groupPermissions(catalogue, missing);
+  // The API refuses these. What the role already has can always be unticked, and ticked again.
+  const notYours = (key: string) => !own.isLoading && !current.has(key) && !own.can(key as PermissionKey);
+  const neverBuiltIn = (key: string) => role?.isSystem === true && key === "role:manage" && !current.has(key);
 
   /** Saving takes `role:manage` away from the person saving: no other role of theirs gives it. */
   const ownKeys = new Set(me.data?.roles.map((r) => r.key));
@@ -193,6 +198,9 @@ export function RoleEditor({
             {(props) => <Input autoComplete="off" readOnly={pending} {...props} {...register("name")} />}
           </FormField>
         )}
+        {catalogue.some((p) => notYours(p.key)) ? (
+          <p className="text-small text-muted-foreground">You can only give permissions you have yourself.</p>
+        ) : null}
         {groups.map((group) => (
           <fieldset key={group.label} className="flex min-w-0 flex-col gap-3">
             <legend className="text-label mb-3 text-muted-foreground">{group.label}</legend>
@@ -201,7 +209,7 @@ export function RoleEditor({
                 key={item.key}
                 item={known.has(item.key) ? item : { ...item, missing: true }}
                 checked={isOn(changes, current, item.key)}
-                disabled={pending}
+                disabled={pending || notYours(item.key) || neverBuiltIn(item.key)}
                 forEveryone={role?.key === "listener"}
                 onToggle={(on) => setChanges(withChange(changes, item.key, on, current))}
               />

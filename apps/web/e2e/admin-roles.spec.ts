@@ -158,13 +158,17 @@ test.describe("super admin", () => {
     await item(page, b).click();
     await dialog.getByRole("button", { name: "Discard" }).click();
     await expect(editor(page, b)).toBeVisible();
+    await page.goBack();
+    await expect(editor(page, a)).toBeVisible();
+    await page.goForward();
+    await expect(editor(page, b)).toBeVisible();
     await expect(permission(page, "genre:manage")).not.toBeChecked();
     expect((await listRoles(api)).find((r) => r.id === id)!.permissionKeys).toEqual([]);
 
     // Saving works too, and the warning shows for the permission that opens everything.
     await editor(page, b).getByRole("textbox", { name: "Name" }).fill(`${b} renamed`);
     await permission(page, "role:manage").click();
-    await expect(main(page).getByText("People with this permission can give themselves any permission.")).toBeVisible();
+    await expect(main(page).getByText("People with this permission can give others any permission they have themselves.")).toBeVisible();
     await permission(page, "role:manage").click();
     await permission(page, "genre:manage").click();
     await main(page).getByRole("button", { name: "Save changes" }).click();

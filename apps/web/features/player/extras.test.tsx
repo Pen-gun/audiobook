@@ -1,4 +1,4 @@
-import { act, fireEvent, render as rtlRender, screen } from "@testing-library/react";
+import { act, fireEvent, render as rtlRender, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BookDetail } from "@/lib/api-types";
 import { initialState, usePlayer } from "./store";
@@ -194,6 +194,7 @@ describe("sleep timer", () => {
     fireEvent.keyDown(speed, { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitemradio", { name: "1.5×" }));
     expect(s().rate).toBe(1.5);
+    await waitFor(() => expect(speed).toHaveFocus()); // closed: focus is back
     fireEvent.keyDown(screen.getByRole("button", { name: "Sleep timer" }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitemradio", { name: "End of chapter" }));
     expect(s().sleep).toEqual({ kind: "chapterEnd" });

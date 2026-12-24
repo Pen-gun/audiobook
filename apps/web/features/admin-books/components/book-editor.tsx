@@ -83,7 +83,7 @@ function Editor({ book, access }: { book: AdminBook; access: EditorAccess }) {
           <CoverCard book={book} canEdit={abilities.canEdit} />
         </div>
         <div className="min-w-0 lg:col-span-8 lg:col-start-1 lg:row-span-3 lg:row-start-1">
-          <DetailsCard book={book} canEdit={abilities.canEdit} />
+          <DetailsCard book={book} canEdit={abilities.canEdit} canPublish={abilities.canPublish} />
         </div>
         <div className="min-w-0 lg:col-span-8 lg:col-start-1 lg:row-start-4">
           <ChapterManager book={book} canEdit={abilities.canEdit} />

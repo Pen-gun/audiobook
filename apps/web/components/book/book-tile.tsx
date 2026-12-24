@@ -40,7 +40,7 @@ export function BookTile({ book, progress, onPlay, playLabel, playLoading, size 
   return (
     <div className={cn("group relative", widthClass[size])}>
       <Link href={`/books/${book.slug}`} className="block rounded-sm">
-        <div className={cn("relative aspect-square overflow-hidden rounded-sm bg-muted", lift)}>
+        <div className={cn("relative aspect-square overflow-hidden rounded-sm bg-placeholder", lift)}>
           {book.coverUrl ? (
             <Image
               src={book.coverUrl}
@@ -67,7 +67,7 @@ export function BookTile({ book, progress, onPlay, playLabel, playLoading, size 
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={percent}
-            className="mt-2 h-[3px] w-full overflow-hidden rounded-full bg-muted"
+            className="mt-2 h-[3px] w-full overflow-hidden rounded-full bg-placeholder"
           >
             <div className="h-full bg-primary" style={{ width: `${percent}%` }} />
           </div>
@@ -104,11 +104,11 @@ export function BookTileSkeleton({ size = "row" }: { size?: "row" | "grid" }) {
       aria-hidden
       className={cn("motion-safe:animate-pulse motion-safe:[animation-duration:1.5s]", widthClass[size])}
     >
-      <div className="aspect-square w-full rounded-sm bg-muted" />
+      <div className="aspect-square w-full rounded-sm bg-placeholder" />
       <div className="mt-2">
         {["w-11/12", "w-3/4", "w-2/3"].map((width) => (
           <div key={width} data-testid="skeleton-line" className={textLine}>
-            <span className={cn("inline-block h-[1em] rounded-sm bg-muted align-middle", width)} />
+            <span className={cn("inline-block h-[1em] rounded-sm bg-placeholder align-middle", width)} />
           </div>
         ))}
       </div>

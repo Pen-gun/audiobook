@@ -17,7 +17,7 @@ export function PlayerCover({ className }: { className?: string }) {
   const book = usePlayer((s) => s.book);
   if (!book) return null;
   return (
-    <div className={cn("relative shrink-0 overflow-hidden rounded-sm bg-muted", className)}>
+    <div className={cn("relative shrink-0 overflow-hidden rounded-sm bg-placeholder", className)}>
       {book.coverUrl ? (
         <Image src={book.coverUrl} alt="" fill sizes="320px" className="object-cover" />
       ) : (

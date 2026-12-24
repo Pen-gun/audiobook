@@ -22,6 +22,8 @@ import { VolumeControl } from "./volume-control";
  * Desktop bar (md and up): 80px, fixed to the bottom. The right column takes the width it needs and the
  * centre gives way, so controls never overlap. Speed and sleep show from lg and volume from xl; below
  * that they are in the expanded player.
+ * `right-scroll-bar-position` is react-remove-scroll's class for fixed elements: when a sheet or dialog locks
+ * the page and its scrollbar goes, the bar keeps its width.
  */
 export function PlayerBar({ onOpenChapters }: { onOpenChapters: () => void }) {
   const setExpanded = usePlayer((s) => s.setExpanded);
@@ -29,7 +31,7 @@ export function PlayerBar({ onOpenChapters }: { onOpenChapters: () => void }) {
     <div
       role="region"
       aria-label="Audio player"
-      className="fixed inset-x-0 bottom-0 z-40 grid h-20 grid-cols-[minmax(240px,1fr)_minmax(0,560px)_auto] items-center gap-4 border-t bg-card px-4"
+      className="right-scroll-bar-position fixed inset-x-0 bottom-0 z-40 grid h-20 grid-cols-[minmax(240px,1fr)_minmax(0,560px)_auto] items-center gap-4 border-t bg-card px-4"
     >
       <div className="flex min-w-0 items-center gap-3">
         <PlayerCover className="size-12" />

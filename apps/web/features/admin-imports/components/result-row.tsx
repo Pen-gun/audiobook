@@ -26,8 +26,8 @@ export function ResultRow({
   onImport: () => void;
 }) {
   return (
-    <TableRow className={stacked.row}>
-      <TableCell className={cn(stacked.cell, "break-words")}>
+    <TableRow className={stacked.inlineRow}>
+      <TableCell className={cn(stacked.cell, stacked.lead, "break-words")}>
         <p className="font-medium">{result.title}</p>
         <p className="text-muted-foreground">{result.authors}</p>
       </TableCell>

@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Page } from "@playwright/test";
 
-export const SILENCE_URL = "http://localhost:3001/__e2e/silence.wav";
+export const SILENCE_URL = `${process.env.E2E_BASE_URL ?? "http://localhost:3001"}/__e2e/silence.wav`;
 
 /** Mono 8 kHz 8-bit PCM silence with a correct RIFF header (8-bit PCM silence is 0x80). */
 export function silenceWav(seconds = 60, sampleRate = 8000): Buffer {

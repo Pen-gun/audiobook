@@ -25,9 +25,10 @@ Every colour is a CSS variable in `apps/web/app/globals.css`. Components use onl
 |---|---|---|
 | `--background` | `#FAF8F5` | Page background (warm paper) |
 | `--card` / `--popover` | `#FFFFFF` | Raised surfaces: player bar, menus, dialogs, admin tables |
-| `--muted` | `#F2EFEA` | Sunken areas: skeletons, no-cover tiles, chip background, table header |
+| `--muted` | `#F2EFEA` | Sunken areas: chip background, table header |
+| `--placeholder` | `#E9E4DC` | Skeletons, no-cover tiles, avatar initials |
 | `--border` | `#E4DFD7` | Rules, dividers, input borders at rest |
-| `--input` | `#8F887D` | Input border on hover, and any line that must pass 3:1 (checkbox outline, slider track) |
+| `--input` | `#8F887D` | Input border, and any line that must pass 3:1 (checkbox outline, slider track) |
 | `--foreground` | `#1C1A17` | Main text (ink) |
 | `--muted-foreground` | `#5F5A52` | Secondary text: author names, metadata values, helper text |
 | `--subtle-foreground` | `#736D64` | Tertiary text: uppercase labels, timestamps. **Not on `--muted` backgrounds** (4.47:1 fails there). |
@@ -47,6 +48,7 @@ Every colour is a CSS variable in `apps/web/app/globals.css`. Components use onl
 | `--background` | `#121110` |
 | `--card` / `--popover` | `#1C1B19` |
 | `--muted` | `#0E0D0C` |
+| `--placeholder` | `#302D2A` |
 | `--border` | `#2B2926` |
 | `--input` | `#6B665F` |
 | `--foreground` | `#F2EFEA` |
@@ -181,7 +183,7 @@ States: hover (fill or text darkens to `-hover`), focus-visible (see §10), pres
 
 ### 8.2 Inputs (Input, Textarea, Select, Checkbox, Switch, Slider)
 
-- Height 40px, `--radius`, 1px `--border`. Hover border `--input`. Focus: 2px `--ring` outline, no glow.
+- Height 40px, `--radius`, 1px `--input`. Hover border `--muted-foreground`. Focus: 2px `--ring` outline, no glow.
 - **Label above** the field (`small`, weight 500), always visible. No placeholder used as a label (P13).
 - Helper text sits under the field (`caption`, `--muted-foreground`). The error message replaces the helper in `--destructive` with a `CircleAlert` icon. The field gets `aria-invalid` and is linked with `aria-describedby`. `FormField` (`components/form/form-field.tsx`) does all of this; every form uses it.
 - Gap between fields is 16px. A form's submit button is full width on phone and auto width from `md`.
@@ -206,7 +208,7 @@ Alexandre Dumas         author: small, 1 line, --muted-foreground
 
 - Widths: 128px on phone, 152px from `md`, 176px from `lg`. In grids (browse, library) it fills its column.
 - The whole tile is one link to `/books/{slug}`. The hover PlayButton is a separate button in front of it (not nested inside the link) and starts playback.
-- **No cover** (`coverUrl` is `null`): a `--muted` square with the title in the serif (`h3` size, 3 lines max) and the author in `caption`, padded 12px. This is a typographic cover, not a placeholder icon.
+- **No cover** (`coverUrl` is `null`): a `--placeholder` square with the title in the serif (`h3` size, 3 lines max) and the author in `caption`, padded 12px. This is a typographic cover, not a placeholder icon.
 - Cover `<img alt="">`, because the title is right below it and a screen reader would otherwise read it twice.
 - Fields used: `BookCard.slug`, `title`, `authorName`, `coverUrl`; plus `ProgressItem.positionSec` against `totalDurationSec` for the progress bar.
 

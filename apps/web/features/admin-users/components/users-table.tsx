@@ -20,8 +20,8 @@ function UserRow({ user }: { user: AdminUser }) {
   const roles = roleNames(user);
   return (
     // The name's link covers the whole row.
-    <TableRow className={cn("relative", stacked.row)}>
-      <TableCell className={stacked.cell}>
+    <TableRow className={cn("relative", stacked.inlineRow)}>
+      <TableCell className={cn(stacked.cell, stacked.lead)}>
         <div className="flex min-w-0 items-center gap-3">
           <UserAvatar user={user} />
           <div className="min-w-0">
@@ -59,8 +59,8 @@ export function UsersTable({ users, loading = false }: { users: AdminUser[]; loa
       <TableBody className={stacked.body}>
         {loading
           ? Array.from({ length: SKELETON_ROWS }, (_, i) => (
-              <TableRow key={i} className={stacked.row}>
-                <TableCell className={stacked.cell}>
+              <TableRow key={i} className={stacked.inlineRow}>
+                <TableCell className={cn(stacked.cell, stacked.lead)}>
                   <Skeleton className="h-9 w-52" />
                 </TableCell>
                 <TableCell className={stacked.cell}>

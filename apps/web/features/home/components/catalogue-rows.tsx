@@ -95,7 +95,7 @@ export function CatalogueSkeleton() {
       {[0, 1, 2].map((row) => (
         <div key={row} data-testid="row-skeleton" aria-hidden>
           <div className="text-h2 mb-3 flex items-center">
-            <div className="h-[1em] w-40 rounded-sm bg-muted motion-safe:animate-pulse motion-safe:[animation-duration:1.5s]" />
+            <div className="h-[1em] w-40 rounded-sm bg-placeholder motion-safe:animate-pulse motion-safe:[animation-duration:1.5s]" />
           </div>
           <ul role="list" className={ROW_LIST_CLASS}>
             {[0, 1, 2, 3, 4, 5].map((tile) => (

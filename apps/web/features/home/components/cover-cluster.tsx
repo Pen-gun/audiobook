@@ -28,7 +28,7 @@ export function CoverCluster({ books }: { books: CoverBook[] }) {
           <Link
             href={`/books/${book.slug}`}
             aria-label={`${book.title} by ${book.authorName}`}
-            className="relative block size-24 overflow-hidden rounded-sm bg-muted md:size-32 lg:size-55 lg:shadow-cover"
+            className="relative block size-24 overflow-hidden rounded-sm bg-placeholder md:size-32 lg:size-55 lg:shadow-cover"
           >
             <Image
               src={book.coverUrl}

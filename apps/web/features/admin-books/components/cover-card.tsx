@@ -78,7 +78,7 @@ export function CoverCard({ book, canEdit }: { book: AdminBook; canEdit: boolean
   return (
     <EditorCard title="Cover">
       <UnsavedGuard when={busy} />
-      <div className="relative size-40 overflow-hidden rounded-sm bg-muted">
+      <div className="relative size-40 overflow-hidden rounded-sm bg-placeholder">
         {book.coverUrl ? (
           <Image src={book.coverUrl} alt={`Cover of ${book.title}`} fill sizes="160px" className="object-cover" />
         ) : (

@@ -10,7 +10,7 @@ import { GenreLine } from "./genre-line";
 function Cover({ book }: { book: BookDetail }) {
   return (
     <div className="mx-auto w-60 lg:mx-0 lg:w-full lg:max-w-[360px]">
-      <div className="relative aspect-square overflow-hidden rounded-sm bg-muted shadow-cover">
+      <div className="relative aspect-square overflow-hidden rounded-sm bg-placeholder shadow-cover">
         {book.coverUrl ? (
           <Image src={book.coverUrl} alt="" fill preload sizes="(min-width:1024px) 360px, 240px" className="object-cover" />
         ) : (

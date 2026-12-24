@@ -22,7 +22,7 @@ function UnavailableTile({ item }: { item: ShelfItem }) {
   const { book } = item;
   return (
     <div className="w-full">
-      <div className="relative aspect-square overflow-hidden rounded-sm bg-muted opacity-40 grayscale">
+      <div className="relative aspect-square overflow-hidden rounded-sm bg-placeholder opacity-40 grayscale">
         {book.coverUrl ? (
           <Image src={book.coverUrl} alt="" fill sizes="(min-width:1280px) 176px, (min-width:768px) 152px, 128px" className="object-cover" />
         ) : (

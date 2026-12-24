@@ -16,6 +16,7 @@ import { usePlayer, type SleepOption } from "../store";
 
 const labelOf = (o: SleepOption) => (o === "off" ? "Off" : o === "chapterEnd" ? "End of chapter" : `${o} minutes`);
 
+/** The time left stands under the icon in a button of fixed width, so it moves nothing around it. */
 export function SleepMenu() {
   const sleep = usePlayer((s) => s.sleep);
   const setSleep = usePlayer((s) => s.setSleep);
@@ -24,12 +25,20 @@ export function SleepMenu() {
   const selected: SleepOption = sleep.kind === "timer" ? sleep.minutes : sleep.kind;
 
   return (
-    <DropdownMenu>
+    // Not modal: a modal menu locks the page, which takes its scrollbar away.
+    <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
-        <Button type="button" variant="ghost" size="md" aria-label="Sleep timer" className="tabular-nums">
+        <Button type="button" variant="ghost" size="md" aria-label="Sleep timer" className="w-14 flex-col gap-0.5 px-0">
           <Moon aria-hidden />
-          {sleep.kind === "timer" && remainingMs !== null ? formatClock(Math.ceil(remainingMs / 1000)) : null}
-          {sleep.kind === "chapterEnd" ? "End of chapter" : null}
+          {sleep.kind === "off" ? null : (
+            <span className="text-caption leading-none tabular-nums">
+              {sleep.kind === "chapterEnd"
+                ? "Ch. end"
+                : remainingMs !== null
+                  ? formatClock(Math.ceil(remainingMs / 1000))
+                  : null}
+            </span>
+          )}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">

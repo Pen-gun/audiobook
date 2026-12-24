@@ -18,9 +18,9 @@ export function SpeedMenu() {
   const rate = usePlayer((s) => s.rate);
   const setRate = usePlayer((s) => s.setRate);
   return (
-    <DropdownMenu>
+    <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
-        <Button type="button" variant="ghost" size="md" aria-label={`Playback speed, ${formatRate(rate)}`} className="tabular-nums">
+        <Button type="button" variant="ghost" size="md" aria-label={`Playback speed, ${formatRate(rate)}`} className="w-16 px-0 tabular-nums">
           {formatRate(rate)}
         </Button>
       </DropdownMenuTrigger>

@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AdminPageHeader } from "@/features/admin/components/admin-page-header";
 import { focusPageHeading } from "@/features/admin/focus-page-heading";
+import { UnsavedGuard } from "@/features/admin-books/components/unsaved-guard";
 import { cn } from "@/lib/utils";
 import { ROLE_WRITES } from "../api/role-cache";
 import { useAdminRoles } from "../api/use-admin-roles";
@@ -32,17 +33,26 @@ function RoleGone({ onGone }: { onGone: () => void }) {
 
 /**
  * The role list and the editor beside it (one at a time below `lg`). The URL says which role is wanted. While
- * the open one has unsaved changes, `held` keeps it on screen whatever the URL says (a click, Back), and the
- * difference between the two is what the discard dialog asks about.
+ * the open one has unsaved changes, a click on another waits in `next` for the discard dialog, so the history
+ * only gets roles that were opened. Back does change the URL: `held` keeps the edited role on screen meanwhile.
  */
 export function RolesView() {
   const [wanted, setWanted] = useQueryState("role", { history: "push" });
   const [held, setHeld] = useState<string | null>(null);
+  const next = useRef<{ role: string | null } | null>(null);
+  const [asking, setAsking] = useState(false);
+  if (asking && held === null) setAsking(false);
   const roles = useAdminRoles(true);
   const catalogue = usePermissionsCatalog();
   const saving = useIsMutating({ mutationKey: ROLE_WRITES }) > 0;
 
   const shown = held ?? wanted;
+  const choose = (id: string | null) => {
+    if (held === null) return void setWanted(id);
+    if (id === held) return;
+    next.current = { role: id };
+    setAsking(true);
+  };
   const role = roles.data?.find((r) => r.id === shown);
   const creating = shown === NEW;
   const open = creating || role !== undefined;
@@ -77,6 +87,14 @@ export function RolesView() {
     }, 0);
   }, [loaded, open, shown]);
 
+  // Nothing is unsaved any more (discarded, saved or gone): on to the role that was waiting.
+  useEffect(() => {
+    const waiting = next.current;
+    if (held !== null || !waiting) return;
+    next.current = null; // once: a repeat would undo a later click
+    void setWanted(waiting.role);
+  }, [held, setWanted]);
+
   // Leaves the role that is gone, unless the URL already asks for another one.
   const release = useCallback(() => {
     refocus.current = true;
@@ -95,7 +113,7 @@ export function RolesView() {
         title="Roles"
         description="Choose what each role can do. People get permissions from all their roles."
         actions={
-          <Button disabled={!roles.data} onClick={() => void setWanted(NEW)}>
+          <Button disabled={!roles.data} onClick={() => choose(NEW)}>
             New role
           </Button>
         }
@@ -106,7 +124,7 @@ export function RolesView() {
         <div className="grid items-start gap-6 lg:grid-cols-12">
           <div ref={listRef} className={cn("min-w-0 lg:col-span-4", open && "max-lg:hidden")}>
             {roles.data ? (
-              <RoleList roles={roles.data} selectedId={role?.id ?? null} onSelect={(id) => void setWanted(id)} />
+              <RoleList roles={roles.data} selectedId={role?.id ?? null} onSelect={choose} />
             ) : (
               <RoleListSkeleton />
             )}
@@ -114,7 +132,7 @@ export function RolesView() {
           <div ref={editorRef} className={cn("min-w-0 lg:col-span-8", !open && "max-lg:hidden")}>
             {open ? (
               <>
-                <Button variant="link" size="sm" className="mb-2 px-0 lg:hidden" onClick={() => void setWanted(null)}>
+                <Button variant="link" size="sm" className="mb-2 px-0 lg:hidden" onClick={() => choose(null)}>
                   <ArrowLeft aria-hidden />
                   Roles
                 </Button>
@@ -147,12 +165,17 @@ export function RolesView() {
       )}
       {heldGone ? <RoleGone onGone={release} /> : null}
       <DiscardDialog
-        open={held !== null && !heldGone && held !== wanted}
+        open={held !== null && !heldGone && (asking || held !== wanted)}
         name={role?.name ?? "New role"}
         saving={saving}
         onDiscard={() => setHeld(null)}
-        onKeep={() => void setWanted(held, { history: "replace" })}
+        onKeep={() => {
+          next.current = null;
+          setAsking(false);
+          if (held !== wanted) void setWanted(held, { history: "replace" });
+        }}
       />
+      <UnsavedGuard when={held !== null && !heldGone} subject="this role" />
     </>
   );
 }

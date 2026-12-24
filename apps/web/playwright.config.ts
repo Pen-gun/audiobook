@@ -8,7 +8,8 @@ export default defineConfig({
   retries: process.env.CI ? 2 : 0,
   reporter: "list",
   use: {
-    baseURL: "http://localhost:3001",
+    // Set when the reused server runs on another address (see DEV_ORIGINS in .env.example).
+    baseURL: process.env.E2E_BASE_URL ?? "http://localhost:3001",
     trace: "on-first-retry",
   },
   webServer: {

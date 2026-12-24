@@ -5,12 +5,8 @@ import { skipUnlessApi } from "./helpers/api";
 import { hydrated } from "./helpers/hydration";
 import { E2E_USERS } from "./helpers/users";
 
-// Radix modal menus mark the rest of the page aria-hidden while open (Tab is trapped inside the menu,
-// so nothing behind it is reachable). axe still flags the hidden-but-tabbable page, the hidden <main> and
-// <h1>, and the menu portal sitting outside any landmark. The phone Sheet passes the full rule set because
-// axe's isModalOpen() recognises [role=dialog]/[aria-modal=true] and waives hidden-focusable content; it
-// does not recognise role=menu. The menu itself is checked with every rule via include("[role=menu]").
-const MODAL_MENU_RULES = ["aria-hidden-focus", "landmark-one-main", "page-has-heading-one", "region"];
+// An open menu is portalled to the body, outside every landmark. Focus goes into it, so nobody has to find it.
+const MENU_RULES = ["region"];
 
 /** Let open/close animations settle so axe measures final colours. */
 async function settle(page: Page) {
@@ -130,7 +126,7 @@ test.describe("desktop menus", () => {
     await page.getByRole("button", { name: "Theme" }).click();
     await expect(page.getByRole("menu")).toBeVisible();
     await settle(page);
-    const results = await new AxeBuilder({ page }).disableRules(MODAL_MENU_RULES).analyze();
+    const results = await new AxeBuilder({ page }).disableRules(MENU_RULES).analyze();
     expect(results.violations).toEqual([]);
     const menuOnly = await new AxeBuilder({ page }).include("[role=menu]").analyze();
     expect(menuOnly.violations).toEqual([]);
@@ -161,7 +157,7 @@ test.describe("desktop menus", () => {
       await page.getByRole("button", { name: "Account menu" }).click();
       await expect(page.getByRole("menuitem", { name: "Sign out" })).toBeVisible();
       await settle(page);
-      const results = await new AxeBuilder({ page }).disableRules(MODAL_MENU_RULES).analyze();
+      const results = await new AxeBuilder({ page }).disableRules(MENU_RULES).analyze();
       expect(results.violations).toEqual([]);
       const menuOnly = await new AxeBuilder({ page }).include("[role=menu]").analyze();
       expect(menuOnly.violations).toEqual([]);

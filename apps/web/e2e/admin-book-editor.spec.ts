@@ -164,6 +164,29 @@ test.describe("super admin", () => {
     expect((await getBook(api, id)).title).toBe(title);
   });
 
+  test("unsaved changes: Back asks first too", async ({ page }) => {
+    const title = `${PREFIX}back`;
+    const { id } = await createBook(api, title);
+    await openAdmin(page, "/admin/books", "Books");
+    await main(page).getByRole("link", { name: title }).click();
+    await expect(main(page).getByLabel("Author")).toBeVisible();
+    await main(page).getByLabel("Author").fill("Somebody Else");
+    const dialog = page.getByRole("dialog", { name: "Leave without saving?" });
+    // Not page.goBack(), which waits for a navigation that does not come.
+    const back = () => page.evaluate(() => window.history.back());
+
+    await back();
+    await dialog.getByRole("button", { name: "Stay" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page).toHaveURL(new RegExp(`/admin/books/${id}$`));
+    await expect(main(page).getByLabel("Author")).toHaveValue("Somebody Else");
+
+    await back();
+    await dialog.getByRole("button", { name: "Leave" }).click();
+    await expect(page).toHaveURL(/\/admin\/books$/);
+    await expect(main(page).getByRole("heading", { level: 1, name: "Books" })).toBeVisible();
+  });
+
   test("the cards stand where they should at 1280, and nothing scrolls sideways", async ({ page }) => {
     const title = `${PREFIX}layout ${"averyveryverylongword".repeat(4)}`;
     const { id } = await createBook(api, title, { chapters: ["One"] });

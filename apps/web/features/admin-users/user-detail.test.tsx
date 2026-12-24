@@ -219,6 +219,18 @@ describe("roles card", () => {
     expect(screen.queryByText("We couldn't load roles.")).not.toBeInTheDocument();
   });
 
+  it("offers only roles whose permissions the caller has", async () => {
+    setup({
+      permissions: { isSuperAdmin: false, permissions: ["user:read", "role:manage"] },
+      user: { ...userFixture, roles: [listener] },
+      roleList: roles.map((r) => ({ ...r, permissionKeys: r.id === "r2" ? ["user:ban" as const] : ["user:read" as const] })),
+    });
+    expect(await screen.findByText("You can only give roles whose permissions you have yourself.")).toBeInTheDocument();
+    expect(box("Moderator")).toBeDisabled();
+    expect(box("Author")).toBeEnabled();
+    expect(box("Listener")).toBeEnabled();
+  });
+
   it("asks before you remove the role that lets you manage roles", async () => {
     const me: Me = { ...adminMe, user: { ...adminMe.user, id: "u1" } };
     const { sent } = setup({

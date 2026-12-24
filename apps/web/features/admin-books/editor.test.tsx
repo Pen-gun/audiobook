@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { http } from "msw";
 import type { ReactElement } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { qk } from "@/lib/query-keys";
 import { adminBookFixture } from "@/test/fixtures/admin-book";
 import { API, fail, ok } from "@/test/msw/envelope";
@@ -134,7 +134,7 @@ describe("toPatch", () => {
 });
 
 describe("DetailsCard, new book", () => {
-  function renderNew(posts: unknown[] = [], canOpen = true) {
+  function renderNew(posts: unknown[] = []) {
     server.use(
       http.get(`${API}/me`, () => ok({ user: { id: "u1", name: "Ada" }, roles: [] })),
       http.get(`${API}/me/permissions`, () => ok(SUPER)),
@@ -144,7 +144,7 @@ describe("DetailsCard, new book", () => {
         return ok({ book: { ...adminBookFixture, id: "new-id" } }, 201);
       }),
     );
-    return { posts, ...renderWith(<DetailsCard canEdit canOpen={canOpen} />) };
+    return { posts, ...renderWith(<DetailsCard canEdit />) };
   }
 
   it("create redirects", async () => {
@@ -203,24 +203,6 @@ describe("DetailsCard, new book", () => {
     release();
     await waitFor(() => expect(h.toast).toHaveBeenCalled());
     expect(h.replace).not.toHaveBeenCalled();
-  });
-
-  it("someone who may not open the book stays on an empty form", async () => {
-    const { user, posts } = renderNew([], false);
-    expect(screen.getByText("You can create books, but not open them. An editor will add the cover and chapters.")).toBeInTheDocument();
-    await user.type(screen.getByLabelText("Title"), "Walden");
-    await user.type(screen.getByLabelText("Author"), "Thoreau");
-    await user.click(screen.getByRole("button", { name: "Create book" }));
-    await waitFor(() => expect(h.toast).toHaveBeenCalledExactlyOnceWith("Book created. An editor will continue with it."));
-    await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue(""));
-    expect(screen.getByLabelText("Title")).toHaveFocus();
-    expect(h.replace).not.toHaveBeenCalled();
-    expect(fireEvent(window, new Event("beforeunload", { cancelable: true }))).toBe(true);
-    // Ready for the next one.
-    await user.type(screen.getByLabelText("Title"), "Emma");
-    await user.type(screen.getByLabelText("Author"), "Austen");
-    await user.click(screen.getByRole("button", { name: "Create book" }));
-    await waitFor(() => expect(posts).toHaveLength(2));
   });
 
   it("a refused create says so and keeps what was typed", async () => {
@@ -399,6 +381,51 @@ describe("BookEditor details", () => {
 });
 
 describe("unsaved changes", () => {
+  describe("Back", () => {
+    // jsdom has no Navigation API.
+    const navigation = Object.assign(new EventTarget(), {
+      traverseTo: vi.fn(() => ({ committed: Promise.resolve(), finished: Promise.resolve() })),
+    });
+    beforeEach(() => {
+      navigation.traverseTo.mockClear();
+      Object.defineProperty(window, "navigation", { value: navigation, configurable: true });
+    });
+    afterEach(() => {
+      Reflect.deleteProperty(window, "navigation");
+    });
+    /** False when the page stopped it. */
+    const goBack = (url = "/admin/other", navigationType = "traverse") =>
+      fireEvent(
+        navigation as unknown as Window,
+        Object.assign(new Event("navigate", { cancelable: true }), {
+          navigationType,
+          destination: { url: new URL(url, window.location.href).href, key: "previous" },
+        }),
+      );
+
+    it("asks first, then goes to the page Back was going to", async () => {
+      const { user } = setup();
+      expect(goBack()).toBe(true);
+      await user.type(screen.getByLabelText("Title"), "!");
+      expect(goBack()).toBe(false);
+      await user.click(await screen.findByRole("button", { name: "Stay" }));
+      expect(navigation.traverseTo).not.toHaveBeenCalled();
+      expect(screen.getByLabelText("Title")).toHaveValue("The Silent Signal!");
+
+      expect(goBack()).toBe(false);
+      await user.click(await screen.findByRole("button", { name: "Leave" }));
+      expect(navigation.traverseTo).toHaveBeenCalledExactlyOnceWith("previous");
+    });
+
+    it("leaves other navigation, and Back within the page, alone", async () => {
+      const { user } = setup();
+      await user.type(screen.getByLabelText("Title"), "!");
+      expect(goBack("/admin/other", "push")).toBe(true);
+      expect(goBack(`${window.location.pathname}?x=1`)).toBe(true);
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+  });
+
   it("link guard", async () => {
     const { user } = setup();
     await user.type(screen.getByLabelText("Title"), "!");

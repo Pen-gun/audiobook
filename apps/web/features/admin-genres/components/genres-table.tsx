@@ -55,7 +55,7 @@ function GenreRow({ genre, onGone }: { genre: Genre; onGone: (id: string) => voi
 
   return (
     <TableRow className={cn("relative", stacked.row)}>
-      <TableCell className={cn(stacked.cell, "break-words max-md:w-full max-md:pr-12")}>
+      <TableCell className={cn(stacked.cell, "break-words max-md:w-full max-md:pr-12", renaming && "max-md:pl-1")}>
         {renaming ? (
           <InlineTitleEdit
             value={genre.name}

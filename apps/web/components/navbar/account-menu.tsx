@@ -24,7 +24,7 @@ export function AccountMenu({ user }: { user: NonNullable<Me>["user"] }) {
   const { signOut } = useSignOut();
 
   return (
-    <DropdownMenu>
+    <DropdownMenu modal={false}>
       <DropdownMenuTrigger
         className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
       >

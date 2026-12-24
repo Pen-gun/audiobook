@@ -17,6 +17,7 @@
   --secondary: #f2efea;
   --secondary-foreground: #1c1a17;
   --muted: #f2efea;
+  --placeholder: #e9e4dc;
   --muted-foreground: #5f5a52;
   --subtle-foreground: #736d64;
   --accent: #e3efea;
@@ -47,6 +48,7 @@
   --secondary: #0e0d0c;
   --secondary-foreground: #f2efea;
   --muted: #0e0d0c;
+  --placeholder: #302d2a;
   --muted-foreground: #a8a29a;
   --subtle-foreground: #8c867d;
   --accent: #183129;
@@ -82,6 +84,7 @@
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
+  --color-placeholder: var(--placeholder);
   --color-muted-foreground: var(--muted-foreground);
   --color-subtle-foreground: var(--subtle-foreground);
   --color-accent: var(--accent);

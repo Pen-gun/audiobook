@@ -23,7 +23,7 @@ vi.mock("@tanstack/react-query", async (original) => ({
   },
 }));
 vi.mock("./components/book-editor", () => ({ BookEditor: ({ id }: { id: string }) => <p>editor {id}</p> }));
-vi.mock("./components/details-card", () => ({ DetailsCard: ({ canOpen }: { canOpen: boolean }) => <p>{canOpen ? "details" : "details, not openable"}</p> }));
+vi.mock("./components/details-card", () => ({ DetailsCard: () => <p>details</p> }));
 
 import EditBookPage from "@/app/(admin)/admin/books/[id]/page";
 import NewBookPage from "@/app/(admin)/admin/books/new/page";
@@ -45,7 +45,7 @@ describe("/admin/books/new", () => {
     as(...(who as unknown as [boolean, ...PermissionKey[]]));
     render(await NewBookPage());
     expect(screen.getByRole("heading", { name: "New book" })).toBeInTheDocument();
-    expect(screen.getByText(who[0] ? "details" : "details, not openable")).toBeInTheDocument();
+    expect(screen.getByText("details")).toBeInTheDocument();
   });
 });
 

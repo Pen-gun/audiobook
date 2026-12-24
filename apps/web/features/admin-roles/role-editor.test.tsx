@@ -86,20 +86,39 @@ describe("role editor", () => {
   it("warns about role:manage while it is checked", async () => {
     setup({ url: "?role=r2" });
     await ready();
-    const warning = "People with this permission can give themselves any permission.";
+    const warning = "People with this permission can give others any permission they have themselves.";
     expect(screen.queryByText(warning)).not.toBeInTheDocument();
     await userEvent.click(box("role:manage"));
     expect(screen.getByText(warning)).toBeInTheDocument();
     expect(box("role:manage")).toHaveAccessibleDescription(warning);
   });
 
-  it("adds that every new account is affected, on the role new accounts get", async () => {
-    setup({ url: "?role=r1" });
+  it("role:manage cannot be given to the built-in role, only taken away", async () => {
+    const { unmount } = setup({ url: "?role=r1" });
     await ready();
-    await userEvent.click(box("role:manage"));
+    expect(box("role:manage")).toBeDisabled();
+    expect(box("user:read")).toBeEnabled();
+    unmount();
+
+    setup({ url: "?role=r1", roles: [{ ...listener, permissionKeys: ["role:manage"] }] });
+    await ready();
     expect(box("role:manage")).toHaveAccessibleDescription(
-      "People with this permission can give themselves any permission. Every new account gets this role, so that would be everyone who signs up.",
+      "People with this permission can give others any permission they have themselves. Every new account gets this role, so that is everyone who signs up.",
     );
+    await userEvent.click(box("role:manage"));
+    expect(box("role:manage")).not.toBeChecked();
+    expect(box("role:manage")).toBeEnabled();
+  });
+
+  it("offers only permissions the caller has, and keeps the role's others", async () => {
+    setup({ url: "?role=r2", permissions: { isSuperAdmin: false, permissions: ["role:manage", "user:ban"] } });
+    await ready();
+    expect(await screen.findByText("You can only give permissions you have yourself.")).toBeInTheDocument();
+    expect(box("user:ban")).toBeEnabled();
+    expect(box("genre:manage")).toBeDisabled();
+    await userEvent.click(box("book:publish")); // the role's, not the caller's
+    expect(box("book:publish")).not.toBeChecked();
+    expect(box("book:publish")).toBeEnabled();
   });
 
   it("lists a permission that no longer exists under OTHER, says what to do, and can drop it", async () => {
@@ -405,7 +424,7 @@ describe("switching with unsaved changes", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(await editor("Moderator")).toBeInTheDocument();
     expect(box("genre:manage")).toBeChecked();
-    expect(updates.at(-1)?.searchParams.get("role")).toBe("r2");
+    expect(updates).toEqual([]); // so Back does not find the same role twice
     expect(await item("Author")).toHaveFocus();
   });
 

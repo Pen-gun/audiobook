@@ -44,8 +44,8 @@ function JobError({ error }: { error: string }) {
 function JobRow({ job, canOpenBooks }: { job: ImportJob; canOpenBooks: boolean }) {
   const title = job.title ?? titleMemo.get(job.externalId);
   return (
-    <TableRow className={stacked.row}>
-      <TableCell className={cn(stacked.cell, "break-words")}>
+    <TableRow className={stacked.inlineRow}>
+      <TableCell className={cn(stacked.cell, stacked.lead, "break-words")}>
         {title ? <p className="font-medium">{title}</p> : null}
         <p className="text-muted-foreground">#{job.externalId}</p>
       </TableCell>
@@ -55,7 +55,7 @@ function JobRow({ job, canOpenBooks }: { job: ImportJob; canOpenBooks: boolean }
       <TableCell className={cn(stacked.cell, "whitespace-nowrap max-md:text-muted-foreground")}>
         {startedFormat.format(new Date(job.createdAt))}
       </TableCell>
-      <TableCell className={cn(stacked.cell, "empty:max-md:hidden")}>
+      <TableCell className={cn(stacked.cell, "empty:max-md:hidden", job.status === "FAILED" && "max-md:w-full")}>
         {job.status === "DONE" && job.bookId && canOpenBooks ? (
           <Link
             href={`/admin/books/${job.bookId}`}

@@ -27,8 +27,8 @@ test("real routes are not shadowed by the catch-all", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Page not found" })).toHaveCount(0);
 });
 
-test("error boundary shows fallback and Try again recovers", async ({ page, context }) => {
-  await context.addCookies([{ name: "e2e-throw", value: "1", url: "http://localhost:3001" }]);
+test("error boundary shows fallback and Try again recovers", async ({ page, context, baseURL }) => {
+  await context.addCookies([{ name: "e2e-throw", value: "1", url: baseURL! }]);
   await page.goto("/e2e-fixtures/throw");
   await expect(page.getByRole("heading", { name: "Something went wrong" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Go to home" })).toBeVisible();
