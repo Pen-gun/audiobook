@@ -48,6 +48,7 @@ function setup({ genres = [fiction, poetry, science], handlers = [] }: { genres?
   server.use(...handlers);
   const view = renderAdmin(
     <>
+      <h1>Genres</h1>
       <GenresView />
       <Toaster />
     </>,
@@ -236,6 +237,7 @@ describe("deleting a genre", () => {
     expect(sent).toEqual([{ method: "DELETE", id: "g1" }]);
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(names()).toEqual(["poetry", "Science Fiction"]);
+    await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveFocus());
   });
 
   it("GENRE_NOT_FOUND closes the dialog and refetches", async () => {

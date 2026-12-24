@@ -25,7 +25,7 @@ import { DeleteGenreDialog } from "./delete-genre-dialog";
 const SKELETON_ROWS = 6;
 type Action = "rename" | "delete";
 
-function GenreRow({ genre }: { genre: Genre }) {
+function GenreRow({ genre, onGone }: { genre: Genre; onGone: (id: string) => void }) {
   const qc = useQueryClient();
   const rename = useRenameGenre(genre.id);
   const [renaming, setRenaming] = useState(false);
@@ -48,6 +48,7 @@ function GenreRow({ genre }: { genre: Genre }) {
         const message = nameError(error);
         throw message ? new Error(message) : error;
       }
+      onGone(genre.id);
     }
     stopRenaming();
   }
@@ -129,13 +130,27 @@ function GenreRow({ genre }: { genre: Genre }) {
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-        <DeleteGenreDialog genre={genre} open={deleting} onOpenChange={setDeleting} />
+        <DeleteGenreDialog
+          genre={genre}
+          open={deleting}
+          onOpenChange={setDeleting}
+          onGone={() => onGone(genre.id)}
+        />
       </TableCell>
     </TableRow>
   );
 }
 
-export function GenresTable({ genres, loading = false }: { genres: Genre[]; loading?: boolean }) {
+export function GenresTable({
+  genres,
+  loading = false,
+  onGone,
+}: {
+  genres: Genre[];
+  loading?: boolean;
+  /** The genre was deleted, here or elsewhere, and is about to leave the list. */
+  onGone: (id: string) => void;
+}) {
   return (
     <Table aria-label="Genres" aria-busy={loading || undefined} className={stacked.table}>
       <TableHeader className={stacked.header}>
@@ -164,7 +179,7 @@ export function GenresTable({ genres, loading = false }: { genres: Genre[]; load
                 <TableCell className="max-md:hidden" />
               </TableRow>
             ))
-          : genres.map((genre) => <GenreRow key={genre.id} genre={genre} />)}
+          : genres.map((genre) => <GenreRow key={genre.id} genre={genre} onGone={onGone} />)}
       </TableBody>
     </Table>
   );

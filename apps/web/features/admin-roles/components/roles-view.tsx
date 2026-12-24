@@ -2,12 +2,13 @@
 
 import { ArrowLeft } from "lucide-react";
 import { useQueryState } from "nuqs";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { SectionError } from "@/components/states/section-error";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AdminPageHeader } from "@/features/admin/components/admin-page-header";
+import { focusPageHeading } from "@/features/admin/focus-page-heading";
 import { cn } from "@/lib/utils";
 import { useAdminRoles } from "../api/use-admin-roles";
 import { usePermissionsCatalog } from "../api/use-permissions-catalog";
@@ -43,7 +44,16 @@ export function RolesView() {
   const creating = shown === NEW;
   const open = creating || role !== undefined;
 
+  // The editor that had focus is closed because its role is gone: focus goes to the page heading.
+  const refocus = useRef(false);
+  useEffect(() => {
+    if (open || !refocus.current) return;
+    refocus.current = false;
+    focusPageHeading();
+  }, [open]);
+
   const release = useCallback(() => {
+    refocus.current = true;
     setHeld(null);
     void setWanted(null, { history: "replace" });
   }, [setWanted]);

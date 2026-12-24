@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { EmptyState } from "@/components/states/empty-state";
 import { SectionError } from "@/components/states/section-error";
+import { focusPageHeading } from "@/features/admin/focus-page-heading";
 import { useGenres } from "@/features/genres/api/use-genres";
 import { AddGenreForm } from "./add-genre-form";
 import { GenresTable } from "./genres-table";
@@ -14,6 +15,15 @@ export function GenresView() {
     () => genres.data && [...genres.data].sort((a, b) => a.name.localeCompare(b.name)),
     [genres.data],
   );
+
+  // Once a deleted genre's row, which had focus, has left the page, focus goes to the page heading.
+  const goneId = useRef<string | null>(null);
+  useEffect(() => {
+    if (!goneId.current || genres.data?.some((g) => g.id === goneId.current)) return;
+    goneId.current = null;
+    focusPageHeading();
+  }, [genres.data]);
+
   return (
     <>
       <AddGenreForm />
@@ -23,7 +33,13 @@ export function GenresView() {
         ) : genres.data?.length === 0 ? (
           <EmptyState title="No genres yet" body="Add one above to start grouping books." />
         ) : (
-          <GenresTable genres={sorted ?? []} loading={!sorted} />
+          <GenresTable
+            genres={sorted ?? []}
+            loading={!sorted}
+            onGone={(id) => {
+              goneId.current = id;
+            }}
+          />
         )}
       </div>
     </>

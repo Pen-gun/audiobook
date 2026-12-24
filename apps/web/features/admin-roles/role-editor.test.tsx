@@ -258,6 +258,7 @@ describe("deleting a role", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.queryByText("This role was deleted elsewhere.")).not.toBeInTheDocument();
     await waitFor(() => expect(calls.permissions).toBeGreaterThan(before));
+    await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveFocus());
   });
 
   it("uses the singular for one person", async () => {

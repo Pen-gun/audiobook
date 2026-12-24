@@ -10,12 +10,14 @@ export function DeleteGenreDialog({
   genre,
   open,
   onOpenChange,
+  onGone,
 }: {
   genre: Genre;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onGone: () => void;
 }) {
-  const remove = useDeleteGenre(genre.id);
+  const remove = useDeleteGenre(genre.id, onGone);
   const books = `${formatCount(genre.bookCount)} published ${genre.bookCount === 1 ? "book" : "books"}`;
   return (
     <ConfirmDialog
