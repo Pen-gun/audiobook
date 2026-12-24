@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { API_URL } from "../lib/env";
-import { authFile, isApiReachable } from "./helpers/auth";
+import { authFile, isApiReachable, waitOutRateLimit } from "./helpers/auth";
 import { E2E_USERS } from "./helpers/users";
 
 const API_DOWN = `API not reachable at ${API_URL}; start it with pnpm --filter @audiobook/api dev`;
@@ -15,10 +15,7 @@ async function submitSignIn(page: Page, user: { email: string; password: string 
       page.waitForResponse((r) => r.url().endsWith("/api/auth/sign-in/email") && r.request().method() === "POST"),
       page.getByRole("button", { name: "Sign in" }).click(),
     ]);
-    if (res.status() !== 429 || attempt >= 4) return res;
-    // Better Auth limits sign-in to a few requests per 10 s, shared with every other spec.
-    const retryAfter = Number(res.headers()["x-retry-after"]);
-    await new Promise((r) => setTimeout(r, (Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : 10) * 1000));
+    if (attempt >= 4 || !(await waitOutRateLimit(res))) return res;
   }
 }
 
@@ -119,7 +116,7 @@ test.describe("page (no API needed)", () => {
 test.describe("signed in", () => {
   test.use({ storageState: authFile("listener") });
 
-  test("a signed-in visitor is redirected to a safe returnTo or home", async ({ page }) => {
+  test("a signed-in visitor is redirected to a safe returnTo or home", async ({ page, baseURL }) => {
     test.skip(!(await isApiReachable(page)) && !process.env.CI, API_DOWN);
     await page.goto("/sign-in");
     await expect(page).toHaveURL(/^[^?#]*\/$/);
@@ -127,7 +124,8 @@ test.describe("signed in", () => {
     await page.goto("/sign-in?returnTo=%2Flibrary");
     await expect(page).toHaveURL(/\/library$/);
     await page.goto("/sign-in?returnTo=%2F%2Fevil.com");
-    await expect(page).toHaveURL(/^http:\/\/localhost:3001\/$/);
+    await expect(page).toHaveURL(/^[^?#]*\/$/);
+    expect(new URL(page.url()).origin).toBe(new URL(baseURL!).origin);
   });
 });
 

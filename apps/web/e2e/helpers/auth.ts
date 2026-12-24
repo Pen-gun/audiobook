@@ -20,6 +20,17 @@ export async function isApiReachable(source: Page | APIRequestContext): Promise<
 }
 
 /**
+ * Better Auth limits sign-in and sign-up to a few requests per 10 s, shared with every other spec.
+ * Returns true after waiting out a 429 (so the caller can retry), false for any other response.
+ */
+export async function waitOutRateLimit(res: { status(): number; headers(): Record<string, string> }): Promise<boolean> {
+  if (res.status() !== 429) return false;
+  const retryAfter = Number(res.headers()["x-retry-after"]);
+  await new Promise((r) => setTimeout(r, (Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : 10) * 1000));
+  return true;
+}
+
+/**
  * Signs in through the API so the session cookie lands in the request context (and so in any
  * browser context built from its storage state). `baseURL` is the web app's URL: Better Auth
  * checks the Origin header against its trusted origins.
@@ -31,7 +42,6 @@ export async function signInAs(
 ): Promise<void> {
   const request = "request" in target ? target.request : target;
   let res;
-  // Better Auth limits sign-in to a few requests per 10 s, so wait out a 429 instead of failing.
   for (let attempt = 0; ; attempt++) {
     try {
       res = await request.post(`${API_URL}/api/auth/sign-in/email`, {
@@ -41,9 +51,7 @@ export async function signInAs(
     } catch {
       throw new Error(`API not reachable at ${API_URL}; start it with pnpm --filter @audiobook/api dev`);
     }
-    if (res.status() !== 429 || attempt >= 4) break;
-    const retryAfter = Number(res.headers()["x-retry-after"]);
-    await new Promise((r) => setTimeout(r, (Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : 10) * 1000));
+    if (attempt >= 4 || !(await waitOutRateLimit(res))) break;
   }
   if (!res.ok()) {
     throw new Error(`signInAs(${user.email}) failed: ${res.status()} ${await res.text()}`);
