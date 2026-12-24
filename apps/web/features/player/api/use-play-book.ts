@@ -10,7 +10,7 @@ import { qk } from "@/lib/query-keys";
 import { client } from "@/lib/rpc";
 import { unwrap } from "@/lib/unwrap";
 import { cancelPendingSeek, clearUnavailable, saveProgressNow } from "../hooks/use-progress-sync";
-import { beginPlayRequest, endPlayRequest, isCurrentPlayRequest, usePlayRequest } from "../play-request";
+import { beginPlayRequest, endPlayRequest, isCurrentPlayRequest, mayOpenGate, usePlayRequest } from "../play-request";
 import { usePlayer } from "../store";
 
 type Start = { chapterId: string; positionSec: number };
@@ -46,7 +46,7 @@ export function usePlayBook(): {
     async (target: BookDetail | { slug: string }, start?: Start): Promise<void> => {
       const request = beginPlayRequest(target.slug);
       try {
-        if (!(await requireListener("play"))) return;
+        if (!(await requireListener("play", { isCancelled: () => !mayOpenGate(request) }))) return;
         if (!isCurrentPlayRequest(request)) return;
 
         let book: BookDetail;
@@ -73,6 +73,9 @@ export function usePlayBook(): {
               const index = player.book.chapters.findIndex((c) => c.id === start.chapterId);
               if (index === player.chapterIndex) player.seek(start.positionSec);
               else if (index >= 0) player.goToChapter(index, start.positionSec);
+              // A start at the very end of a finished book moves nothing, and Play on "ended" would restart
+              // the book. From "paused" the engine ends the chapter again and the saved place stays.
+              if (index >= 0 && usePlayer.getState().status === "ended") usePlayer.getState().setStatus("paused");
             }
             if (start || player.status !== "playing") usePlayer.getState().play();
             return;

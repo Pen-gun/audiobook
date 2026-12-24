@@ -120,6 +120,21 @@ describe("useProgressSync", () => {
     expect(puts[0]!.body.positionSec).toBe(300);
   });
 
+  it.each([
+    ["the chapter changes", () => s().nextChapter(), { chapterId: "c2", positionSec: 0 }],
+    ["the book ends", () => s().onChapterEnded(), null],
+  ])("a pending seek save is dropped when %s, which saves at once", async (_name, action, saved) => {
+    mount();
+    act(() => {
+      s().load(book, { chapterId: saved ? "c1" : "c3", positionSec: 10 });
+      s().setStatus("playing");
+    });
+    act(() => s().seek(900));
+    act(() => void action());
+    await advance(2000);
+    expect(puts.map((p) => p.body)).toEqual([saved ?? { chapterId: "c3", positionSec: 1000 }]);
+  });
+
   it("does not treat timeupdate drift as a seek", async () => {
     mount();
     startPlaying(10);

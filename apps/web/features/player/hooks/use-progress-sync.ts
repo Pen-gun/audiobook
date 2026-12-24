@@ -43,10 +43,10 @@ export function clearUnavailable(bookId: string): void {
   unavailable.delete(bookId);
 }
 
-onIdentityChange(() => {
+onIdentityChange(({ signedInElsewhere }) => {
   unavailable.clear();
   cancelPendingSeek();
-  cancelPlayRequest();
+  if (!signedInElsewhere) cancelPlayRequest({ userChanged: true });
   held = false;
   // No save here: the session that could save is already gone. Sign-out saves first (holdProgressSync).
   usePlayer.getState().close();
@@ -159,15 +159,19 @@ export function useProgressSync(): void {
         stopInterval();
       }
 
+      // These two save the new place at once, so a seek save still waiting has nothing to add.
       if (sameBook && next.chapterIndex !== prev.chapterIndex) {
+        cancelPendingSeek();
         saveProgressNow("chapter");
         return;
       }
       if (!sameBook) return;
       if (prev.status === "playing" && next.status === "paused") saveProgressNow("pause");
       // Also straight from "loading": a book opened at its very end finishes without playing.
-      else if (prev.status !== "ended" && next.status === "ended") saveProgressNow("ended");
-      else if (
+      else if (prev.status !== "ended" && next.status === "ended") {
+        cancelPendingSeek();
+        saveProgressNow("ended");
+      } else if (
         // A seek keeps the status, except on a finished book: that one becomes paused.
         (next.status === prev.status || (prev.status === "ended" && next.status === "paused")) &&
         Math.abs(next.position - prev.position) > SEEK_JUMP_SEC

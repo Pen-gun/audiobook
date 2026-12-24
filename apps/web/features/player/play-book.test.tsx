@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyIdentity } from "@/features/access-control/api/apply-identity";
+import { useMe } from "@/features/access-control/api/use-me";
 import { useGate } from "@/features/auth/hooks/use-gate";
 import type { BookDetail } from "@/lib/api-types";
 import { makeQueryClient } from "@/lib/query-client";
@@ -15,6 +16,7 @@ import { server } from "@/test/msw/server";
 import { usePlayBook } from "./api/use-play-book";
 import { BookmarkButton } from "./components/bookmark-button";
 import { closePlayer, resetProgressSync, saveProgressNow, useProgressSync } from "./hooks/use-progress-sync";
+import { usePlayRequest } from "./play-request";
 import { initialState, usePlayer, wantsPlayback } from "./store";
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
@@ -250,6 +252,87 @@ describe("usePlayBook", () => {
       await press();
       expect(s().book?.id).toBe("b1");
       expect(wantsPlayback(s())).toBe(true);
+    });
+  });
+
+  describe("a press that waits for me", () => {
+    const other = { user: { ...verified.user, id: "u2", email: "b@x.com" } };
+    /** `cached` is stale, so the press refetches me and gets `answer` after a moment. */
+    function pressOn(cached: unknown, answer: () => ReturnType<typeof ok>) {
+      if (cached !== undefined) qc.setQueryData(qk.me, cached, { updatedAt: 1 });
+      server.use(
+        http.get(`${API}/me`, async () => {
+          await new Promise((r) => setTimeout(r, 40));
+          return answer();
+        }),
+        http.get(`${API}/books/:slug`, () => ok({ book: b1 })),
+      );
+      const host = render(<Host />, { wrapper });
+      const { result } = renderHook(() => usePlayBook(), { wrapper });
+      const gates: unknown[] = [];
+      const off = useGate.subscribe((g) => g.state.open && gates.push(g.state));
+      let done: Promise<void> = Promise.resolve();
+      act(() => {
+        done = result.current.playBook({ slug: b1.slug });
+      });
+      return { host, result, gates, settled: async () => {
+        await act(() => done);
+        off();
+      } };
+    }
+    const signedOut = () => fail(401, "Unauthenticated", "UNAUTHENTICATED");
+    afterEach(() => window.history.pushState({}, "", "/"));
+
+    it("signed in elsewhere: one press starts the book and shows nothing in between", async () => {
+      qc.setQueryData(qk.home, "landing");
+      const { result, gates, settled } = pressOn(null, () => ok(verified));
+      const slugs: (string | null)[] = [];
+      const off = usePlayRequest.subscribe((r) => slugs.push(r.slug));
+      renderHook(() => useMe(), { wrapper }); // as in the navbar
+      await settled();
+      off();
+      expect(s().book?.id).toBe("b1");
+      expect(wantsPlayback(s())).toBe(true);
+      expect(qc.getQueryData(qk.home)).toBeUndefined();
+      expect(slugs).toEqual([null]); // pending until the book is loaded, without a gap
+      expect(result.current.pending).toBe(false);
+      expect(gates).toEqual([]);
+      expect(toast.error).not.toHaveBeenCalled();
+    });
+
+    it("someone else signed in elsewhere: the press is dropped", async () => {
+      const { gates, settled } = pressOn(verified, () => ok(other));
+      await settled();
+      expect(s().book).toBeNull();
+      expect(gates).toEqual([]);
+    });
+
+    it("signed out elsewhere: the press ends in the sign-up gate", async () => {
+      const { gates, settled } = pressOn(verified, signedOut);
+      await settled();
+      expect(s().book).toBeNull();
+      expect(gates).toEqual([{ open: true, kind: "signup", reason: "play", returnTo: "/" }]);
+    });
+
+    it.each([
+      ["signed out", signedOut],
+      ["unverified", () => ok({ user: { ...verified.user, emailVerified: false } })],
+      ["unreachable", () => fail(404, "nope")],
+    ])("cancelled by leaving the listener pages, it opens nothing (%s)", async (_name, answer) => {
+      const { host, result, gates, settled } = pressOn(undefined, answer);
+      host.unmount();
+      await waitFor(() => expect(result.current.pending).toBe(false));
+      await settled();
+      expect(gates).toEqual([]);
+      expect(toast.error).not.toHaveBeenCalled();
+    });
+
+    it("the gate returns to the page where Play was pressed", async () => {
+      window.history.pushState({}, "", "/books/x?a=1");
+      const { gates, settled } = pressOn(undefined, signedOut);
+      window.history.pushState({}, "", "/browse");
+      await settled();
+      expect(gates).toMatchObject([{ kind: "signup", returnTo: "/books/x?a=1" }]);
     });
   });
 

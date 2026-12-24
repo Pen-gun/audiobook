@@ -46,14 +46,20 @@ onIdentityChange(() => useGate.getState().close());
 /**
  * Returns `requireListener(reason)`. It waits for `me`, resolves `true` when the
  * action may proceed, otherwise opens the sign-up or verify dialog and resolves `false`.
- * Only `play` needs a verified email.
+ * Only `play` needs a verified email. An action that can be dropped while it waits passes `isCancelled`:
+ * once that is true, nothing opens and no error shows.
  */
-export function useRequireListener(): (reason: GateReason) => Promise<boolean> {
+export function useRequireListener(): (
+  reason: GateReason,
+  opts?: { isCancelled?: () => boolean },
+) => Promise<boolean> {
   const queryClient = useQueryClient();
 
   return useCallback(
-    async (reason) => {
+    async (reason, { isCancelled = () => false } = {}) => {
       const opener = currentFocus();
+      // Where the action happened: the user may move on while `me` loads.
+      const returnTo = window.location.pathname + window.location.search;
       let me: Me | null;
       try {
         // Play needs a verified email, which may have changed in another tab, so a cached
@@ -67,13 +73,14 @@ export function useRequireListener(): (reason: GateReason) => Promise<boolean> {
         });
       } catch (error) {
         // The user signed out or changed while this waited: the action was the previous user's.
-        if (error instanceof CancelledError) return false;
+        if (error instanceof CancelledError || isCancelled()) return false;
         toast.error(error instanceof Error ? error.message : "Something went wrong. Try again.");
         return false;
       }
+      if (isCancelled()) return false;
       const { openSignup, openVerify } = useGate.getState();
       if (!me) {
-        openSignup(reason, window.location.pathname + window.location.search, opener);
+        openSignup(reason, returnTo, opener);
         return false;
       }
       if (reason === "play" && !me.user.emailVerified) {

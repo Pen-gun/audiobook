@@ -81,11 +81,12 @@ Audience: everyone.
 - `type GateReason = "play" | "save" | "bookmark" | "review"`
 - `close()`
 
-Feature code never touches the store directly. It calls the hook `useRequireListener()`, which returns `requireListener(reason): Promise<boolean>`:
+Feature code never touches the store directly. It calls the hook `useRequireListener()`, which returns `requireListener(reason, opts?): Promise<boolean>`:
 - It first waits for `me` (`queryClient.fetchQuery(qk.me)`).
 - It returns `true` when `me` is non-null and, for `reason === "play"`, `me.user.emailVerified` is also true.
 - Otherwise it opens the matching dialog and returns `false`.
-- `returnTo` is `window.location.pathname + window.location.search`.
+- `returnTo` is `window.location.pathname + window.location.search` at the moment of the call, not when `me` arrives.
+- `opts.isCancelled` is for an action that can be dropped while it waits: once it returns `true`, nothing opens, no error shows and the result is `false`.
 
 Every listener-only action calls it first, for example `if (!(await requireListener("play"))) return;`.
 

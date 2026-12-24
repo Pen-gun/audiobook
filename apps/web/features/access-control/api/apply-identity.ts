@@ -3,7 +3,15 @@ import type { Me } from "@/lib/api-types";
 import { qk } from "@/lib/query-keys";
 import { meQueryFn } from "./use-me";
 
-const resets = new Set<() => void>();
+export type IdentityChange = {
+  /**
+   * A refetch found that a signed-out tab now has a user (signed in from another tab). There is no previous
+   * user, and the action that asked for `me` is the new user's own, so it must go on.
+   */
+  signedInElsewhere: boolean;
+};
+
+const resets = new Set<(change: IdentityChange) => void>();
 /** Bumped by every identity change, so a slower, older one cannot overwrite a newer one. */
 let epoch = 0;
 const meHash = hashKey(qk.me);
@@ -15,7 +23,7 @@ const idOf = (me: Me | null) => me?.user.id ?? null;
  * Registers a reset for state that belongs to the signed-in user but lives outside the query cache
  * (a module-level store or Set). Call it next to that state, at module level. Returns an unregister function.
  */
-export function onIdentityChange(reset: () => void): () => void {
+export function onIdentityChange(reset: (change: IdentityChange) => void): () => void {
   resets.add(reset);
   return () => void resets.delete(reset);
 }
@@ -25,7 +33,7 @@ export function onIdentityChange(reset: () => void): () => void {
  * response is dropped. A query with a mounted observer is reset instead: an observer keeps showing the
  * last result of a query that was only removed.
  */
-function purge(qc: QueryClient): void {
+function purge(qc: QueryClient, change: IdentityChange = { signedInElsewhere: false }): void {
   epoch += 1;
   holder.delete(qc);
   notifyManager.batch(() => {
@@ -35,12 +43,12 @@ function purge(qc: QueryClient): void {
       else cache.remove(query);
     }
   });
-  for (const reset of resets) reset();
+  for (const reset of resets) reset(change);
 }
 
-function replaceIdentity(qc: QueryClient, me: Me | null): void {
+function replaceIdentity(qc: QueryClient, me: Me | null, change?: IdentityChange): void {
   notifyManager.batch(() => {
-    purge(qc);
+    purge(qc, change);
     holder.set(qc, idOf(me)); // before writing `me`, so watchIdentity sees nothing new in it
     qc.setQueryData(qk.me, me);
   });
@@ -78,7 +86,7 @@ export function watchIdentity(qc: QueryClient): void {
       holder.set(qc, idOf(me)); // the first `me`, or the first one after a purge
       return;
     }
-    replaceIdentity(qc, me);
+    replaceIdentity(qc, me, { signedInElsewhere: before === null });
     refetchMounted(qc);
   });
 }

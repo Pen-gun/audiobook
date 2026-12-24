@@ -8,6 +8,7 @@ import { useGate } from "@/features/auth/hooks/use-gate";
 import { qk } from "@/lib/query-keys";
 import { API, fail, ok } from "@/test/msw/envelope";
 import { server } from "@/test/msw/server";
+import { usePlayBook } from "../api/use-play-book";
 import { resetProgressSync, useProgressSync } from "../hooks/use-progress-sync";
 import { initialState, isLoading, usePlayer } from "../store";
 import { AudioEngine } from "./audio-engine";
@@ -645,8 +646,10 @@ describe("AudioEngine", () => {
     /** As in PlayerHost: the engine subscribes to the store before the progress sync does. */
     function Host() {
       useProgressSync();
+      ({ playBook } = usePlayBook());
       return <AudioEngine />;
     }
+    let playBook: ReturnType<typeof usePlayBook>["playBook"];
 
     /** A 60 s file: like a real element, seeks clamp to its length and a new source starts at 0. */
     function mount(expiresAt: string | null = null) {
@@ -657,8 +660,10 @@ describe("AudioEngine", () => {
           return ok({ progress: {} });
         }),
       );
+      const qc = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000 } } });
+      qc.setQueryData(qk.me, { user: { id: "u1", email: "ann@example.com", emailVerified: true } });
       render(
-        <QueryClientProvider client={new QueryClient()}>
+        <QueryClientProvider client={qc}>
           <Host />
         </QueryClientProvider>,
       );
@@ -746,6 +751,18 @@ describe("AudioEngine", () => {
       await waitFor(() => expect(s()).toMatchObject({ status: "ended", chapterIndex: 2, position: 60 }));
       await waitFor(() => expect(puts).toHaveLength(2));
       expect(puts).toEqual(puts.map(() => ({ chapterId: "c3", positionSec: 60 })));
+    });
+
+    it("a bookmark at the very end of the finished book finishes it again instead of restarting", async () => {
+      await pausedAt("c3", 60);
+      act(() => s().play());
+      await waitFor(() => expect(s().status).toBe("ended"));
+      await waitFor(() => expect(puts).toHaveLength(1));
+      await act(() => playBook(book, { chapterId: "c3", positionSec: 60 }));
+      await waitFor(() => expect(puts).toHaveLength(2));
+      expect(s()).toMatchObject({ status: "ended", chapterIndex: 2, position: 60 });
+      expect(puts[1]).toEqual({ chapterId: "c3", positionSec: 60 });
+      expect(play).not.toHaveBeenCalled();
     });
 
     it.each([

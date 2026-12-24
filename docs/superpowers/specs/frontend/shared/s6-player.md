@@ -139,7 +139,7 @@ Chapters                                   ×
 
 If the same book is already loaded, `playBook` does not reload it. A start in the loaded chapter only seeks (and the seek is saved as any other); a start in another chapter goes to that chapter.
 
-**The latest press wins.** The hook returns `{ playBook, pending, pendingSlug }`. The pending press is shared by every component that uses the hook: a new press supersedes the one before, which then loads nothing and shows no error. `pendingSlug` is the slug of the book being fetched, so one tile shows loading: `pendingSlug === book.slug`. Closing the player, leaving the pages that have one (for example to Admin) or a change of user drops a pending press.
+**The latest press wins.** The hook returns `{ playBook, pending, pendingSlug }`. The pending press is shared by every component that uses the hook: a new press supersedes the one before, which then loads nothing and shows no error. `pendingSlug` is the slug of the book being fetched, so one tile shows loading: `pendingSlug === book.slug`. Closing the player, leaving the pages that have one (for example to Admin) or a change of user drops a pending press. One exception: when the press itself finds that a signed-out tab has been signed in from another tab, it goes on and starts the book. A dropped press opens no dialog and shows no error, except that a press which finds the session ended opens the sign-up gate.
 
 **Stream URLs**
 - On each chapter load, call `GET /api/chapters/:id/stream` → `{ url, expiresAt }`.
@@ -151,7 +151,7 @@ If the same book is already loaded, `playBook` does not reload it. A start in th
 - every **15s** while playing
 - on pause
 - after a seek (debounced 1s)
-- on chapter change
+- on chapter change and at the end of the book (either replaces a seek save still waiting)
 - on close
 - on `pagehide`, using `keepalivePut`
 
@@ -161,7 +161,7 @@ After saves triggered by pause, chapter change or close, invalidate `qk.progress
 
 **Seeks during a load** are kept: they replace the position to restore. Playback never starts before a non-zero position is restored.
 
-**A finished book.** Play on an untouched `ended` book restarts it from chapter 1. Any seek, skip or **Previous chapter** that moves the position leaves `ended` for `paused` at the new place, and Play continues there.
+**A finished book.** Play on an untouched `ended` book restarts it from chapter 1. Any seek, skip or **Previous chapter** that moves the position leaves `ended` for `paused` at the new place, and Play continues there. An explicit start (a bookmark or a chapter row) never restarts the book either: one at the very end of the last chapter marks the book finished again, plays nothing and keeps the saved place at the end.
 
 **Previous chapter.**
 - If more than 3s into the current chapter, **Previous chapter** restarts it at 0:00. Otherwise it goes to the previous chapter.
