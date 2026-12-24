@@ -17,7 +17,22 @@ export function PlayerCover({ size = "thumb", className }: { size?: "thumb" | "l
   const book = usePlayer((s) => s.book);
   if (!book) return null;
   return (
-    <BookCover book={book} size={size} sizes={size === "thumb" ? "48px" : "320px"} className={cn("shrink-0", className)} />
+    <BookCover book={book} size={size} sizes={size === "thumb" ? "48px" : "420px"} className={cn("shrink-0", className)} />
+  );
+}
+
+/** The error state's line: says what went wrong and plays the chapter again. */
+export function RetryButton({ className }: { className?: string }) {
+  const play = usePlayer((s) => s.play);
+  return (
+    <button
+      type="button"
+      onClick={play}
+      className={cn("flex items-center gap-1 text-caption text-destructive", className)}
+    >
+      <CircleAlert className="size-3.5 shrink-0" aria-hidden />
+      <span className="truncate">Couldn&apos;t play · Try again</span>
+    </button>
   );
 }
 
@@ -34,7 +49,6 @@ export function ChapterLine({
   const book = usePlayer((s) => s.book);
   const index = usePlayer((s) => s.chapterIndex);
   const status = usePlayer((s) => s.status);
-  const play = usePlayer((s) => s.play);
   if (!book) return null;
   if (status === "error" && !retry) {
     return (
@@ -44,18 +58,7 @@ export function ChapterLine({
       </Tag>
     );
   }
-  if (status === "error") {
-    return (
-      <button
-        type="button"
-        onClick={play}
-        className={cn("flex items-center gap-1 text-caption text-destructive", className)}
-      >
-        <CircleAlert className="size-3.5 shrink-0" aria-hidden />
-        <span className="truncate">Couldn&apos;t play · Try again</span>
-      </button>
-    );
-  }
+  if (status === "error") return <RetryButton className={className} />;
   return (
     <Tag className={cn("block truncate text-caption text-muted-foreground", className)}>
       Ch. {index + 1} · {book.authorName}
@@ -139,7 +142,7 @@ export function RemainingTime({ className }: { className?: string }) {
   );
 }
 
-/** Back 15 · Previous · Play/Pause · Next · Forward 30. `large` is the expanded-player sizing. */
+/** Back 15 · Previous · Play/Pause · Next · Forward 30. `large` is for the full player: bigger, with the outer icons on the text edges. */
 export function TransportControls({ large = false }: { large?: boolean }) {
   const loading = usePlayer(isLoading);
   const playing = usePlayer(wantsPlayback);
@@ -149,28 +152,29 @@ export function TransportControls({ large = false }: { large?: boolean }) {
   const chapter = usePlayer(currentChapter);
   const { skip, prevChapter, nextChapter, toggle } = usePlayer.getState();
   const size = large ? "icon-lg" : "icon-md";
+  const icon = large ? "size-6" : undefined;
 
   return (
-    <div className="flex items-center justify-center gap-1">
+    <div className={cn("flex items-center", large ? "-mx-3 justify-between" : "justify-center gap-1")}>
       <Button type="button" variant="ghost" size={size} aria-label="Back 15 seconds" className="flex-col gap-0" onClick={() => skip(-15)}>
-        <RotateCcw aria-hidden />
+        <RotateCcw aria-hidden className={icon} />
         <span aria-hidden className="text-caption leading-none tabular-nums">15</span>
       </Button>
       <Button type="button" variant="ghost" size={size} aria-label="Previous chapter" disabled={index === 0 && position < 1} onClick={prevChapter}>
-        <SkipBack aria-hidden />
+        <SkipBack aria-hidden className={icon} />
       </Button>
       <PlayButton
-        size={large ? "lg" : "md"}
+        size={large ? "xl" : "md"}
         playing={playing}
         loading={loading}
         label="Play"
         onClick={toggle}
       />
       <Button type="button" variant="ghost" size={size} aria-label="Next chapter" disabled={!chapter || index >= count - 1} onClick={nextChapter}>
-        <SkipForward aria-hidden />
+        <SkipForward aria-hidden className={icon} />
       </Button>
       <Button type="button" variant="ghost" size={size} aria-label="Forward 30 seconds" className="flex-col gap-0" onClick={() => skip(30)}>
-        <RotateCw aria-hidden />
+        <RotateCw aria-hidden className={icon} />
         <span aria-hidden className="text-caption leading-none tabular-nums">30</span>
       </Button>
     </div>

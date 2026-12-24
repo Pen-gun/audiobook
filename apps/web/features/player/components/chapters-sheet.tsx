@@ -7,6 +7,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { formatClock } from "@/lib/format";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { cn } from "@/lib/utils";
+import { useReturnFocus } from "../hooks/use-return-focus";
 import { usePlayer } from "../store";
 
 const UNKNOWN = "--:--";
@@ -18,12 +19,14 @@ export function ChaptersSheet({ open, onOpenChange }: { open: boolean; onOpenCha
   const chapters = usePlayer((s) => s.book?.chapters ?? EMPTY);
   const current = usePlayer((s) => s.chapterIndex);
   const goToChapter = usePlayer((s) => s.goToChapter);
+  const returnFocus = useReturnFocus();
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side={isDesktop ? "right" : "bottom"}
         className={cn("gap-0", isDesktop ? "w-[420px] sm:max-w-[420px]" : "max-h-[85dvh]")}
+        {...returnFocus}
       >
         <SheetHeader>
           <SheetTitle>Chapters</SheetTitle>

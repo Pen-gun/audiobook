@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 type PlayButtonProps = {
-  size: "sm" | "md" | "lg";
+  size: "sm" | "md" | "lg" | "xl";
   playing: boolean;
   /** Shows a spinner. The button stays pressable, so a pending or stalled play can be cancelled. */
   loading?: boolean;
@@ -13,12 +13,14 @@ type PlayButtonProps = {
   onClick: () => void;
 };
 
-// The one round button. 32 / 40 / 56px; at least 44px on touch.
+// The one round button. 32 / 40 / 56 / 64px; at least 44px on touch.
 const sizeClass = {
   sm: "size-8 pointer-coarse:size-11",
   md: "size-10 pointer-coarse:size-11",
   lg: "size-14 pointer-coarse:size-14",
+  xl: "size-16 pointer-coarse:size-16",
 } as const;
+const iconClass = { sm: "size-4", md: "size-4", lg: "size-6", xl: "size-7" } as const;
 
 export function PlayButton({ size, playing, loading = false, label, onClick }: PlayButtonProps) {
   const Icon = playing ? Pause : Play;
@@ -34,7 +36,7 @@ export function PlayButton({ size, playing, loading = false, label, onClick }: P
     >
       {/* Button hides the other icons while aria-busy. */}
       {loading ? <Loader2 aria-hidden data-slot="spinner" className="motion-safe:animate-spin" /> : null}
-      <Icon className={size === "lg" ? "size-6" : "size-4"} fill="currentColor" aria-hidden />
+      <Icon className={iconClass[size]} fill="currentColor" aria-hidden />
     </Button>
   );
 }

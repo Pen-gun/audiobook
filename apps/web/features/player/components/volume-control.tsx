@@ -20,7 +20,7 @@ export function VolumeControl({ className }: { className?: string }) {
         <Icon aria-hidden />
       </Button>
       <Slider
-        className="h-6 w-24"
+        className="h-6 w-24 pointer-coarse:h-11"
         value={[muted ? 0 : volume * 100]}
         min={0}
         max={100}

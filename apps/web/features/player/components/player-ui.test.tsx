@@ -1,4 +1,4 @@
-import { act, fireEvent, render as rtlRender, screen, within } from "@testing-library/react";
+import { act, fireEvent, render as rtlRender, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { BookDetail } from "@/lib/api-types";
 import { closePlayer } from "../hooks/use-progress-sync";
@@ -247,5 +247,67 @@ describe("player UI", () => {
     });
     expect(screen.getAllByText("--:--").length).toBeGreaterThan(0);
     expect(screen.getByRole("slider", { name: "Seek" })).toHaveAttribute("data-disabled");
+  });
+});
+
+describe.each([true, false])("full player (desktop: %s)", (desktop) => {
+  beforeEach(() => setDesktop(desktop));
+
+  function openFull(extra: Parameters<typeof open>[0] = {}) {
+    render(<PlayerHost />);
+    open({ expanded: true, ...extra });
+    return screen.getByRole("dialog", { name: "Player" });
+  }
+
+  it("fills the screen on the cover's colour", () => {
+    const dialog = openFull();
+    expect(dialog).toHaveClass("cover-surface", "h-dvh", "w-full");
+    expect(dialog.className).not.toContain("w-[420px]");
+    expect(within(dialog).getByTestId("backdrop-layer")).toBeInTheDocument();
+  });
+
+  it("the Chapters button names the current chapter and opens the list above the player", () => {
+    const button = within(openFull()).getByRole("button", { name: /Chapters/ });
+    expect(within(button).getByText("Chapters")).toBeInTheDocument();
+    expect(within(button).getByText("2. Father and Son")).toBeInTheDocument();
+    fireEvent.click(button);
+    expect(screen.getByRole("dialog", { name: "Chapters" })).toBeInTheDocument();
+    expect(s().expanded).toBe(true);
+  });
+
+  it("the cover knows whether the book plays", () => {
+    const cover = within(openFull({ status: "playing" })).getByTestId("player-cover");
+    expect(cover).toHaveAttribute("data-playing", "true");
+    act(() => s().pause());
+    expect(cover).toHaveAttribute("data-playing", "false");
+  });
+
+  it("a failed chapter can be retried", () => {
+    const dialog = openFull({ status: "error" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Couldn't play · Try again" }));
+    expect(s()).toMatchObject({ status: "loading", autoplay: true });
+    expect(within(dialog).queryByText("Couldn't play · Try again")).not.toBeInTheDocument();
+  });
+
+  it("a 200-character title is cut after three lines and may break anywhere", () => {
+    const title = "x".repeat(200);
+    const dialog = openFull({ book: { ...book, title } });
+    expect(within(dialog).getByRole("heading", { name: title })).toHaveClass("line-clamp-3", "break-words");
+  });
+
+  it("closing returns focus to the button that opened it, and so does the Chapters list", async () => {
+    render(<PlayerHost />);
+    open();
+    const opener = screen.getByRole("button", { name: "Open player" });
+    opener.focus();
+    fireEvent.click(opener);
+    const chapters = within(screen.getByRole("dialog", { name: "Player" })).getByRole("button", { name: /Chapters/ });
+    chapters.focus();
+    fireEvent.click(chapters);
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    await waitFor(() => expect(chapters).toHaveFocus());
+    fireEvent.keyDown(chapters, { key: "Escape" });
+    await waitFor(() => expect(opener).toHaveFocus());
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });

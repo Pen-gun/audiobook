@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { mockChapterAudio } from "./helpers/audio";
 import { authFile } from "./helpers/auth";
 import { skipUnlessApi } from "./helpers/api";
+import { axeViolations } from "./helpers/axe";
 import { playBook } from "./helpers/player";
 
 // Not the listener: player.spec.ts asserts on the listener's saved progress in parallel.
@@ -76,6 +77,40 @@ test.describe("desktop bar", () => {
     await expect(dialog.getByRole("slider", { name: "Volume" })).toBeVisible();
   });
 });
+
+for (const { width, height, project, retry } of [
+  { width: 900, height: 500, project: "chromium", retry: false },
+  { width: 390, height: 844, project: "mobile", retry: false },
+  { width: 320, height: 568, project: "mobile", retry: true },
+]) {
+  test(`every full player control can be reached at ${width}x${height}${retry ? ", after a failure" : ""}`, async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== project, `${project} project only`);
+    await page.setViewportSize({ width, height });
+    await startPlaying(page);
+    await page.getByRole("button", { name: "Open player" }).click();
+    const dialog = page.getByRole("dialog", { name: "Player" });
+    if (retry) {
+      await page.route("**/api/chapters/*/stream", (route) => route.abort());
+      await dialog.getByRole("button", { name: "Next chapter" }).click();
+      await expect(dialog.getByRole("button", { name: "Couldn't play · Try again" })).toBeVisible();
+    }
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+
+    const controls = await dialog.locator("button, [role=slider]").filter({ visible: true }).all();
+    // Two in the top row, seek, five transport, speed, sleep, bookmark, Chapters; desktop adds mute and volume.
+    expect(controls).toHaveLength((project === "chromium" ? 14 : 12) + (retry ? 1 : 0));
+    for (const control of controls) {
+      await control.scrollIntoViewIfNeeded();
+      const label = (await control.getAttribute("aria-label")) ?? (await control.innerText());
+      await expect(control, label).toBeInViewport({ ratio: 1 });
+    }
+    const wide = await dialog.evaluate((el) =>
+      [el, ...el.querySelectorAll<HTMLElement>("[data-testid=player-scroll]")].filter((n) => n.scrollWidth > n.clientWidth).length,
+    );
+    expect(wide).toBe(0);
+    expect(await axeViolations(page, "[role=dialog]")).toEqual([]);
+  });
+}
 
 for (const { name, width, project } of [
   { name: "phone", width: 390, project: "mobile" },
