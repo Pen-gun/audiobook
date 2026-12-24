@@ -13,7 +13,7 @@ import { authClient } from "@/lib/auth-client";
 import { qk } from "@/lib/query-keys";
 import { returnToSuffix, safeReturnTo } from "@/lib/return-to";
 import { authErrorMessage } from "../auth-error";
-import { signUpSchema, type SignUpValues } from "../schemas";
+import { passwordLengthError, signUpSchema,type SignUpValues } from "../schemas";
 import { AuthField } from "./auth-field";
 import { AuthHeading } from "./auth-heading";
 import { FormAlert } from "./form-alert";
@@ -49,12 +49,8 @@ export function SignUpForm({ returnTo }: { returnTo: string }) {
     if (code === "USER_ALREADY_EXISTS" || code === "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL") {
       return setError("email", { type: "taken", message: EMAIL_TAKEN }, { shouldFocus: true });
     }
-    if (code === "PASSWORD_TOO_SHORT") {
-      return setError("password", { message: "Use at least 8 characters." }, { shouldFocus: true });
-    }
-    if (code === "PASSWORD_TOO_LONG") {
-      return setError("password", { message: "Use 128 characters or fewer." }, { shouldFocus: true });
-    }
+    const lengthError = passwordLengthError(code);
+    if (lengthError) return setError("password", { message: lengthError }, { shouldFocus: true });
     setMessage(authErrorMessage(err, "sign-up"));
   }
 

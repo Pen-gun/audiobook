@@ -39,6 +39,14 @@ describe("reset-password page", () => {
     expect(screen.getByLabelText("New password")).toBeInTheDocument();
   });
 
+  it("sends the URL token to resetPassword on submit", async () => {
+    reset.mockResolvedValue({ data: {}, error: null } as never);
+    const user = userEvent.setup();
+    render(await ResetPasswordPage({ searchParams: Promise.resolve({ token: "from-url" }) }));
+    await submit(user);
+    await waitFor(() => expect(reset).toHaveBeenCalledWith({ newPassword: GOOD, token: "from-url" }));
+  });
+
   it("shows expired for an empty token, and for any error param even with a token", async () => {
     const { unmount } = render(await ResetPasswordPage({ searchParams: Promise.resolve({ token: "" }) }));
     expect(heading(EXPIRED)).toBeInTheDocument();
@@ -103,6 +111,7 @@ describe("ResetPasswordForm", () => {
     const { user } = setup("tok123");
     await user.click(screen.getByRole("button", { name: SUBMIT }));
     expect(await screen.findByText("Use at least 8 characters.")).toBeInTheDocument();
+    expect(screen.queryByText("The passwords don't match.")).toBeNull();
     await fill(user, GOOD, "");
     await user.click(screen.getByRole("button", { name: SUBMIT }));
     expect(await screen.findByText("The passwords don't match.")).toBeInTheDocument();

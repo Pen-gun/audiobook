@@ -7,7 +7,7 @@ import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { authErrorMessage } from "../auth-error";
-import { resetPasswordSchema, type ResetPasswordValues } from "../schemas";
+import { passwordLengthError, resetPasswordSchema,type ResetPasswordValues } from "../schemas";
 import { AuthField } from "./auth-field";
 import { AuthHeading } from "./auth-heading";
 import { FormAlert } from "./form-alert";
@@ -35,12 +35,8 @@ export function ResetPasswordForm({ token }: { token: string | undefined }) {
     busy.current = false;
     setPending(false);
     // Length codes are 400s too, so they come before "any other 400/401 means the link is dead".
-    if (code === "PASSWORD_TOO_SHORT") {
-      return setError("password", { message: "Use at least 8 characters." }, { shouldFocus: true });
-    }
-    if (code === "PASSWORD_TOO_LONG") {
-      return setError("password", { message: "Use 128 characters or fewer." }, { shouldFocus: true });
-    }
+    const lengthError = passwordLengthError(code);
+    if (lengthError) return setError("password", { message: lengthError }, { shouldFocus: true });
     if (status === 400 || status === 401) return setView("expired");
     setMessage(authErrorMessage(err, "reset"));
   }
