@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { hydrated } from "./helpers/hydration";
 
 const HYDRATION = /hydrat|didn't match|did not match/i;
 const PAGES = ["/forgot-password", "/sign-in", "/"];
@@ -41,6 +42,7 @@ test("a theme chosen through the menu survives a reload without a hydration erro
   const found = watchHydration(page);
   await page.goto("/");
   const toggle = page.getByRole("banner").getByRole("button", { name: "Theme" });
+  await hydrated(toggle);
   await toggle.click();
   await page.getByRole("menuitemradio", { name: "Dark" }).click();
   await expect(page.locator("html")).toHaveClass(/dark/);

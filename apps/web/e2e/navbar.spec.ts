@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { authFile, EMPTY_STORAGE_STATE, signInAs } from "./helpers/auth";
 import { skipUnlessApi } from "./helpers/api";
+import { hydrated } from "./helpers/hydration";
 import { E2E_USERS } from "./helpers/users";
 
 // Radix modal menus mark the rest of the page aria-hidden while open (Tab is trapped inside the menu,
@@ -48,6 +49,7 @@ test("sign out from menu", async ({ browser, baseURL }) => {
     await skipUnlessApi(page);
     await signInAs(page, E2E_USERS.listener, baseURL!);
     await page.goto("/library");
+    await hydrated(page.getByRole("button", { name: "Account menu" }));
     await page.getByRole("button", { name: "Account menu" }).click();
     await page.getByRole("menuitem", { name: "Sign out" }).click();
     await expect(page).toHaveURL(/\/$/);
@@ -65,6 +67,7 @@ test.describe("phone menu", () => {
   test("mobile menu opens with links and closes on Escape", async ({ page }) => {
     await signedOut(page);
     await page.goto("/");
+    await hydrated(page.getByRole("button", { name: "Menu", exact: true }));
     await page.getByRole("button", { name: "Menu", exact: true }).tap();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
@@ -79,6 +82,7 @@ test.describe("phone menu", () => {
   test("arrow keys move between the theme radios", async ({ page }) => {
     await signedOut(page);
     await page.goto("/");
+    await hydrated(page.getByRole("button", { name: "Menu", exact: true }));
     await page.getByRole("button", { name: "Menu", exact: true }).tap();
     const group = page.getByRole("dialog").getByRole("radiogroup", { name: "Theme" });
     await expect(group).toBeVisible();
@@ -95,6 +99,7 @@ test.describe("phone menu", () => {
   test("axe is clean with the phone menu open", async ({ page }) => {
     await signedOut(page);
     await page.goto("/");
+    await hydrated(page.getByRole("button", { name: "Menu", exact: true }));
     await page.getByRole("button", { name: "Menu", exact: true }).tap();
     await expect(page.getByRole("dialog")).toBeVisible();
     await settle(page);
@@ -105,6 +110,7 @@ test.describe("phone menu", () => {
   test("a menu link navigates and closes the sheet", async ({ page }) => {
     await signedOut(page);
     await page.goto("/");
+    await hydrated(page.getByRole("button", { name: "Menu", exact: true }));
     await page.getByRole("button", { name: "Menu", exact: true }).tap();
     await page.getByRole("dialog").getByRole("link", { name: "Browse" }).tap();
     await expect(page).toHaveURL(/\/browse/);
@@ -120,6 +126,7 @@ test.describe("desktop menus", () => {
   test("axe is clean with the theme menu open", async ({ page }) => {
     await signedOut(page);
     await page.goto("/");
+    await hydrated(page.getByRole("button", { name: "Theme" }));
     await page.getByRole("button", { name: "Theme" }).click();
     await expect(page.getByRole("menu")).toBeVisible();
     await settle(page);
@@ -131,8 +138,8 @@ test.describe("desktop menus", () => {
 
   test("theme menu opens with Enter and ArrowDown moves between items", async ({ page }) => {
     await signedOut(page);
-    // The trigger is real in the server HTML, but Enter on it needs the hydrated menu to move focus into it.
-    await page.goto("/", { waitUntil: "networkidle" });
+    await page.goto("/");
+    await hydrated(page.getByRole("button", { name: "Theme" }));
     await page.getByRole("button", { name: "Theme" }).focus();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("menu")).toBeVisible();
@@ -150,6 +157,7 @@ test.describe("desktop menus", () => {
     test("axe is clean with the account menu open", async ({ page }) => {
       await skipUnlessApi(page);
       await page.goto("/");
+      await hydrated(page.getByRole("button", { name: "Account menu" }));
       await page.getByRole("button", { name: "Account menu" }).click();
       await expect(page.getByRole("menuitem", { name: "Sign out" })).toBeVisible();
       await settle(page);
@@ -162,6 +170,7 @@ test.describe("desktop menus", () => {
     test("account menu opens with Enter and ArrowDown moves between items", async ({ page }) => {
       await skipUnlessApi(page);
       await page.goto("/");
+      await hydrated(page.getByRole("button", { name: "Account menu" }));
       await page.getByRole("button", { name: "Account menu" }).focus();
       await page.keyboard.press("Enter");
       await expect(page.getByRole("menu")).toBeVisible();

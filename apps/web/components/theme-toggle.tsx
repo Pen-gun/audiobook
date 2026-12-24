@@ -28,7 +28,9 @@ export function ThemeToggle() {
   const mounted = useMounted();
 
   // The server and the first client render are identical and theme-neutral: both icons are in the markup and
-  // CSS (the `dark` class next-themes sets before paint) shows one. The menu trigger is real from the start.
+  // CSS (the `dark` class next-themes sets before paint) shows one, so there is no mismatch and no placeholder.
+  // Like any server-rendered button it does nothing until hydration: React ignores events fired before it has
+  // attached its listeners, so a click in that short window is lost.
   const system = mounted && theme === "system";
 
   return (

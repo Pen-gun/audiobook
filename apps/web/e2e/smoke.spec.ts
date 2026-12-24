@@ -1,8 +1,10 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { hydrated } from "./helpers/hydration";
 
 async function chooseTheme(page: Page, name: "Light" | "Dark" | "System") {
   const trigger = page.getByRole("button", { name: "Theme" });
+  await hydrated(trigger);
   await trigger.click();
   const item = page.getByRole("menuitemradio", { name });
   await item.click();
