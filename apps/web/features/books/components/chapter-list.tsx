@@ -37,7 +37,7 @@ export function ChapterList({ book }: { book: BookDetail }) {
         {rows.map((chapter) => {
           const current = chapter.id === currentId;
           return (
-            <li key={chapter.id}>
+            <li key={chapter.id} className="relative">
               <button
                 type="button"
                 aria-label={`Play chapter ${chapter.order}: ${chapter.title}`}
@@ -45,25 +45,24 @@ export function ChapterList({ book }: { book: BookDetail }) {
                 disabled={disabled}
                 onClick={() => void playBook(book, { chapterId: chapter.id, positionSec: 0 })}
                 className={cn(
-                  "text-small flex min-h-11 w-full items-center gap-4 rounded-sm border-l-2 px-3 py-2 text-left transition-colors duration-fast ease-standard hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent",
+                  // pr-28 leaves room for the caption and duration, which sit outside the button so that its
+                  // visible text is inside its accessible name (WCAG 2.5.3).
+                  "text-small flex min-h-11 w-full items-center gap-4 rounded-sm border-l-2 py-2 pr-28 pl-3 text-left transition-colors duration-fast ease-standard hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent",
                   current ? "border-primary bg-accent" : "border-transparent",
                 )}
               >
-                <span className="w-6 shrink-0 text-right text-muted-foreground tabular-nums" aria-hidden>
-                  {chapter.order}
-                </span>
-                <span className="min-w-0 flex-1 break-words" aria-hidden>
-                  {chapter.title}
-                </span>
-                {current ? (
-                  <span className="text-caption shrink-0 text-muted-foreground" aria-hidden>
-                    {playing && chapter.id === playerChapterId ? "Now" : "Last played"}
-                  </span>
-                ) : null}
-                <span className="shrink-0 text-muted-foreground tabular-nums" aria-hidden>
-                  {chapter.durationSec > 0 ? formatClock(chapter.durationSec) : "—"}
-                </span>
+                <span className="w-6 shrink-0 text-right text-muted-foreground tabular-nums">{chapter.order}</span>
+                <span className="min-w-0 flex-1 break-words">{chapter.title}</span>
               </button>
+              <span
+                aria-hidden
+                className="text-small pointer-events-none absolute inset-y-0 right-3 flex items-center gap-3 text-muted-foreground"
+              >
+                {current ? (
+                  <span className="text-caption">{playing && chapter.id === playerChapterId ? "Now" : "Last played"}</span>
+                ) : null}
+                <span className="tabular-nums">{chapter.durationSec > 0 ? formatClock(chapter.durationSec) : "—"}</span>
+              </span>
             </li>
           );
         })}

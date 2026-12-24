@@ -94,15 +94,22 @@ describe("chapters", () => {
     const row = screen.getByRole("button", { name: "Play chapter 2: Signal" });
     expect(row).toHaveTextContent("2");
     expect(row).toHaveTextContent("Signal");
-    expect(row).toHaveTextContent("30:00");
-    expect(screen.getByRole("button", { name: "Play chapter 3: Noise" })).toHaveTextContent("—");
+    expect(row.closest("li")).toHaveTextContent("30:00");
+    expect(screen.getByRole("button", { name: "Play chapter 3: Noise" }).closest("li")).toHaveTextContent("—");
+  });
+
+  it("the button's visible text is inside its accessible name (label in name)", () => {
+    renderBook();
+    const row = screen.getByRole("button", { name: "Play chapter 2: Signal" });
+    // Duration and caption sit beside the button, so only the number and title are visible inside it.
+    expect(row.textContent).toBe("2Signal");
   });
 
   it("current chapter from progress: aria-current and Last played", async () => {
     renderBook({ me: listener, handlers: [progressOn("c2"), savedHandler] });
     const row = await screen.findByRole("button", { name: "Play chapter 2: Signal" });
     await vi.waitFor(() => expect(row).toHaveAttribute("aria-current", "true"));
-    expect(row).toHaveTextContent("Last played");
+    expect(row.closest("li")).toHaveTextContent("Last played");
     expect(screen.getByRole("button", { name: "Play chapter 1: Static" })).not.toHaveAttribute("aria-current");
   });
 
@@ -111,7 +118,7 @@ describe("chapters", () => {
     renderBook({ me: listener, handlers: [progressOn("c1"), savedHandler] });
     const row = screen.getByRole("button", { name: "Play chapter 2: Signal" });
     expect(row).toHaveAttribute("aria-current", "true");
-    expect(row).toHaveTextContent("Now");
+    expect(row.closest("li")).toHaveTextContent("Now");
     expect(screen.getByRole("button", { name: "Play chapter 1: Static" })).not.toHaveAttribute("aria-current");
   });
 
