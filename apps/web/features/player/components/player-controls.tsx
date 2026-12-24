@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { durationValueText, formatClock } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { currentChapter, effectiveDuration, usePlayer } from "../store";
+import { currentChapter, effectiveDuration, isLoading, usePlayer, wantsPlayback } from "../store";
 
 const UNKNOWN = "--:--";
 
@@ -148,15 +148,14 @@ export function RemainingTime({ className }: { className?: string }) {
 
 /** Back 15 · Previous · Play/Pause · Next · Forward 30. `large` is the expanded-player sizing. */
 export function TransportControls({ large = false }: { large?: boolean }) {
-  const status = usePlayer((s) => s.status);
-  const autoplay = usePlayer((s) => s.autoplay);
+  const loading = usePlayer(isLoading);
+  const playing = usePlayer(wantsPlayback);
   const index = usePlayer((s) => s.chapterIndex);
   const position = usePlayer((s) => s.position);
   const count = usePlayer((s) => s.book?.chapters.length ?? 0);
   const chapter = usePlayer(currentChapter);
   const { skip, prevChapter, nextChapter, toggle } = usePlayer.getState();
   const size = large ? "icon-lg" : "icon-md";
-  const playing = status === "playing" || (status === "loading" && autoplay);
 
   return (
     <div className="flex items-center justify-center gap-1">
@@ -170,7 +169,7 @@ export function TransportControls({ large = false }: { large?: boolean }) {
       <PlayButton
         size={large ? "lg" : "md"}
         playing={playing}
-        loading={status === "loading"}
+        loading={loading}
         label="Play"
         onClick={toggle}
       />

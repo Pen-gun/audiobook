@@ -26,6 +26,8 @@ export type PlayerState = {
   expanded: boolean;
   /** Intent to start playing once the stream is ready (set by play() while loading). */
   autoplay: boolean;
+  /** The stream ran dry or its URL is being refreshed while `status` stays "playing". Read it through `isLoading`. */
+  buffering: boolean;
 };
 
 export type PlayerActions = {
@@ -63,12 +65,23 @@ export const initialState: PlayerState = {
   sleep: { kind: "off" },
   expanded: false,
   autoplay: false,
+  buffering: false,
 };
 
 const isNonNegative = (n: number) => Number.isFinite(n) && n >= 0;
 
 export function currentChapter(state: Pick<PlayerState, "book" | "chapterIndex">): ChapterPublic | null {
   return state.book?.chapters[state.chapterIndex] ?? null;
+}
+
+/** Whether the play button shows its spinner: a chapter is loading, or playback waits for data. */
+export function isLoading(state: Pick<PlayerState, "status" | "buffering">): boolean {
+  return state.status === "loading" || (state.status === "playing" && state.buffering);
+}
+
+/** Whether the listener wants sound: playing, or loading with playback to follow. The button then reads "Pause". */
+export function wantsPlayback(state: Pick<PlayerState, "status" | "autoplay">): boolean {
+  return state.status === "playing" || (state.status === "loading" && state.autoplay);
 }
 
 /** Media duration if known, else the chapter's stored duration, else 0 (unknown). */
@@ -133,9 +146,9 @@ export const usePlayer = create<PlayerState & PlayerActions>()((set, get) => ({
     set(status === "loading" ? { autoplay: false } : { status: "paused", autoplay: false });
   },
   toggle: () => {
-    const { status, autoplay, play, pause } = get();
-    if (status === "playing" || (status === "loading" && autoplay)) pause();
-    else play();
+    const s = get();
+    if (wantsPlayback(s)) s.pause();
+    else s.play();
   },
 
   seek: (sec) => set((s) => ({ position: clampPosition(s, sec) })),
@@ -149,7 +162,7 @@ export const usePlayer = create<PlayerState & PlayerActions>()((set, get) => ({
       position: isNonNegative(positionSec) ? positionSec : 0,
       duration: 0,
       status: "loading",
-      autoplay: s.status === "playing" || (s.status === "loading" && s.autoplay),
+      autoplay: wantsPlayback(s),
     }));
   },
   nextChapter: () => {

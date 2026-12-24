@@ -1,13 +1,13 @@
 "use client";
 
 import { PlayButton } from "@/components/book/play-button";
-import { usePlayer, effectiveDuration } from "../store";
+import { effectiveDuration, isLoading, usePlayer, wantsPlayback } from "../store";
 import { BookTitle, ChapterLine, PlayerCover } from "./player-controls";
 
 /** Phone mini-bar (below md): 64px. Tapping anything but the play button opens the expanded player. */
 export function MiniPlayer() {
-  const status = usePlayer((s) => s.status);
-  const autoplay = usePlayer((s) => s.autoplay);
+  const loading = usePlayer(isLoading);
+  const playing = usePlayer(wantsPlayback);
   const percent = usePlayer((s) => {
     const d = effectiveDuration(s);
     return d > 0 ? Math.min(100, Math.max(0, (s.position / d) * 100)) : 0;
@@ -38,8 +38,8 @@ export function MiniPlayer() {
       </button>
       <PlayButton
         size="md"
-        playing={status === "playing" || (status === "loading" && autoplay)}
-        loading={status === "loading"}
+        playing={playing}
+        loading={loading}
         label="Play"
         onClick={toggle}
       />

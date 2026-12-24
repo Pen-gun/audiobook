@@ -196,6 +196,23 @@ describe("player UI", () => {
     expect(s().status).toBe("loading");
   });
 
+  it.each([true, false])("buffering shows the spinner and can be paused (desktop: %s)", (desktop) => {
+    setDesktop(desktop);
+    render(<PlayerHost />);
+    open({ status: "playing", buffering: true });
+    const button = screen.getByRole("button", { name: "Pause" });
+    expect(button).toHaveAttribute("aria-busy", "true");
+    fireEvent.click(button);
+    expect(s().status).toBe("paused");
+    expect(screen.getByRole("button", { name: "Play" })).not.toHaveAttribute("aria-busy");
+  });
+
+  it("the seek slider stays usable while buffering", () => {
+    render(<PlayerHost />);
+    open({ status: "playing", buffering: true });
+    expect(screen.getByRole("slider", { name: "Seek" })).not.toHaveAttribute("data-disabled");
+  });
+
   it("unknown duration shows a placeholder and disables seek", () => {
     render(<PlayerHost />);
     open({

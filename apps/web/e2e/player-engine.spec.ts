@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { API_URL } from "../lib/env";
-import { mockStreamUrl, startFaultyAudioServer } from "./helpers/audio";
+import { mockChapterAudio, mockStreamUrl, startFaultyAudioServer } from "./helpers/audio";
 import { authFile, isApiReachable } from "./helpers/auth";
 
 // Audio behaviour that only a real media element shows: errors, stalls, pauses and seeks.
@@ -44,10 +44,11 @@ async function play(page: Page, resume: { order: number; positionSec: number } =
 }
 
 test("a stream that keeps failing is refreshed once, then shows the error", async ({ page }) => {
-  const server = await startFaultyAudioServer("drop", 1);
+  const server = await startFaultyAudioServer("drop", 30);
   try {
     const requests = await mockStreamUrl(page, server.url);
-    await play(page);
+    // Far enough in that metadata loads and playback starts before each failure.
+    await play(page, { order: 0, positionSec: 27 });
     await expect(bar(page).getByRole("button", { name: "Couldn't play · Try again" })).toBeVisible({ timeout: 20_000 });
     await expect(page.getByText("We couldn't play this chapter. Try again.")).toBeVisible();
     expect(requests).toHaveLength(2);
@@ -60,4 +61,44 @@ test("a stream that keeps failing is refreshed once, then shows the error", asyn
   } finally {
     await server.close();
   }
+});
+
+test("a pause from outside the page shows as paused, and Play resumes", async ({ page }) => {
+  await mockChapterAudio(page);
+  await play(page);
+  await expect(button(page, "Pause")).not.toHaveAttribute("aria-busy");
+  // What the browser does when headphones are unplugged or another app takes the audio focus.
+  await page.evaluate(() => document.querySelector("audio")!.pause());
+  await expect(button(page, "Play")).toBeVisible();
+  await button(page, "Play").click();
+  await expect(button(page, "Pause")).toBeVisible();
+  expect(await page.evaluate(() => document.querySelector("audio")!.paused)).toBe(false);
+});
+
+test("a stalled stream shows as loading, can be paused, and recovers", async ({ page }) => {
+  const server = await startFaultyAudioServer("stall", 30);
+  try {
+    await mockStreamUrl(page, server.url);
+    await play(page, { order: 0, positionSec: 26 });
+    await expect.poll(() => page.evaluate(() => document.querySelector("audio")!.currentTime)).toBeGreaterThan(26.2);
+    await expect(button(page, "Pause")).toHaveAttribute("aria-busy", "true", { timeout: 15_000 });
+    await button(page, "Pause").click();
+    await expect(button(page, "Play")).toBeVisible();
+    await expect(button(page, "Play")).not.toHaveAttribute("aria-busy");
+    await button(page, "Play").click();
+    await expect(button(page, "Pause")).toHaveAttribute("aria-busy", "true");
+    server.release();
+    await expect(button(page, "Pause")).not.toHaveAttribute("aria-busy", { timeout: 15_000 });
+    await expect.poll(() => page.evaluate(() => document.querySelector("audio")!.currentTime)).toBeGreaterThan(30.5);
+  } finally {
+    await server.close();
+  }
+});
+
+test("the end of a chapter still advances and keeps playing", async ({ page }) => {
+  await mockChapterAudio(page);
+  await play(page, { order: 0, positionSec: 58 });
+  await expect(bar(page).getByText(/^Ch\. 2 ·/)).toBeVisible({ timeout: 15_000 });
+  await expect(button(page, "Pause")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.querySelector("audio")!.currentTime)).toBeGreaterThan(0.5);
 });

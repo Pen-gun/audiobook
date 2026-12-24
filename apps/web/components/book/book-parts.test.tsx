@@ -38,11 +38,14 @@ describe("PlayButton", () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
-  it("is busy and disabled while loading", () => {
-    render(<PlayButton size="lg" playing={false} loading label="Play" onClick={() => {}} />);
-    const button = screen.getByRole("button");
+  it("is busy while loading but can still be pressed, so a pending play can be cancelled", async () => {
+    const onClick = vi.fn();
+    render(<PlayButton size="lg" playing loading label="Play" onClick={onClick} />);
+    const button = screen.getByRole("button", { name: "Pause" });
     expect(button).toHaveAttribute("aria-busy", "true");
-    expect(button).toBeDisabled();
+    expect(button.querySelector("[data-slot=spinner]")).not.toBeNull();
+    await userEvent.click(button);
+    expect(onClick).toHaveBeenCalledTimes(1);
   });
 });
 

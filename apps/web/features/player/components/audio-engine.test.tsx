@@ -8,7 +8,7 @@ import { useGate } from "@/features/auth/hooks/use-gate";
 import { qk } from "@/lib/query-keys";
 import { API, fail, ok } from "@/test/msw/envelope";
 import { server } from "@/test/msw/server";
-import { initialState, usePlayer } from "../store";
+import { initialState, isLoading, usePlayer } from "../store";
 import { AudioEngine } from "./audio-engine";
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
@@ -442,6 +442,122 @@ describe("AudioEngine", () => {
       await new Promise((r) => setTimeout(r, 30));
       expect(calls).toHaveLength(2);
       expect(toast.error).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("what the element reports", () => {
+    const fire = (type: string) => act(() => void audioEl().dispatchEvent(new Event(type)));
+    /** jsdom never plays, so `paused` and `ended` are set by hand. */
+    function element(state: { paused: boolean; ended?: boolean }) {
+      Object.defineProperty(audioEl(), "paused", { configurable: true, value: state.paused });
+      Object.defineProperty(audioEl(), "ended", { configurable: true, value: state.ended ?? false });
+    }
+    async function playing() {
+      const calls = stream({ delays: { c2: 50 } });
+      renderEngine();
+      act(() => {
+        s().load(book, {});
+        s().play();
+      });
+      await waitFor(() => expect(audioEl().src).toContain("c1"));
+      metadata();
+      await waitFor(() => expect(s().status).toBe("playing"));
+      element({ paused: false });
+      return calls;
+    }
+
+    it("a pause from outside (headphones, another app) pauses the store", async () => {
+      await playing();
+      element({ paused: true });
+      fire("pause");
+      expect(s().status).toBe("paused");
+    });
+
+    it("the element's own pause at the end of a chapter does not", async () => {
+      await playing();
+      element({ paused: true, ended: true });
+      fire("pause");
+      expect(s().status).toBe("playing");
+      fire("ended");
+      expect(s().chapterIndex).toBe(1);
+      expect(s().autoplay).toBe(true);
+    });
+
+    it("the engine's pause for a chapter switch does not", async () => {
+      await playing();
+      play.mockImplementation(() => new Promise(() => {})); // c2 has not started when the late event arrives
+      act(() => s().nextChapter());
+      element({ paused: true });
+      fire("pause");
+      expect(s()).toMatchObject({ status: "loading", autoplay: true });
+      await waitFor(() => expect(audioEl().src).toContain("c2"));
+      fire("pause"); // delivered late, after the new source is set
+      expect(s()).toMatchObject({ status: "loading", autoplay: true });
+    });
+
+    it("the engine's pause for a refresh does not, and the refresh shows as buffering", async () => {
+      const calls = await playing();
+      mediaError(2);
+      element({ paused: true });
+      fire("pause");
+      expect(s()).toMatchObject({ status: "playing", buffering: true });
+      await waitFor(() => expect(calls).toHaveLength(2));
+      await waitFor(() => expect(audioEl().src).toContain("c1-2"));
+      metadata();
+      await waitFor(() => expect(s().buffering).toBe(false));
+      expect(s().status).toBe("playing");
+    });
+
+    it("a resume from outside sets the store to playing without starting again", async () => {
+      await playing();
+      act(() => s().pause());
+      play.mockClear();
+      element({ paused: false });
+      fire("playing");
+      expect(s().status).toBe("playing");
+      expect(play).not.toHaveBeenCalled();
+    });
+
+    it("waiting shows buffering, playing clears it, and a pause still works in between", async () => {
+      await playing();
+      fire("waiting");
+      expect(s()).toMatchObject({ status: "playing", buffering: true });
+      fire("playing");
+      expect(s().buffering).toBe(false);
+      fire("waiting");
+      act(() => s().pause());
+      expect(s().status).toBe("paused");
+      expect(isLoading(s())).toBe(false);
+    });
+
+    it("a pause pressed while the first data is still missing settles on paused at once", async () => {
+      stream();
+      play.mockImplementation(() => new Promise(() => {})); // not enough data to begin
+      renderEngine();
+      act(() => {
+        s().load(book, {});
+        s().play();
+      });
+      await waitFor(() => expect(audioEl().src).toContain("c1"));
+      metadata();
+      expect(s()).toMatchObject({ status: "loading", autoplay: true });
+      pause.mockClear();
+      act(() => s().pause());
+      expect(s().status).toBe("paused");
+      expect(pause).toHaveBeenCalled();
+    });
+
+    it("a pause from outside before playback began settles on paused instead of loading forever", async () => {
+      stream();
+      play.mockImplementationOnce(() => Promise.reject(new DOMException("interrupted", "AbortError")));
+      renderEngine();
+      act(() => {
+        s().load(book, {});
+        s().play();
+      });
+      await waitFor(() => expect(s().status).toBe("paused"));
+      expect(s().autoplay).toBe(false);
+      expect(toast.error).not.toHaveBeenCalled();
     });
   });
 

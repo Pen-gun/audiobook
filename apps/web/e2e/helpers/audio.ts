@@ -40,8 +40,10 @@ export async function mockStreamUrl(page: Page, url: string, delayMs = 0): Promi
 }
 
 /**
- * Serves the silence over real HTTP but only up to `goodSeconds`. Past that the connection drops
- * ("drop") or hangs until `release()` ("stall"), which page.route cannot simulate mid-response.
+ * Serves the silence over real HTTP but only up to `goodSeconds`. Past that the connection drops and the
+ * browser's own range retry gets a 403, like an expired signed URL ("drop"), or it hangs until `release()`
+ * ("stall"). page.route cannot simulate either mid-response. Chromium buffers in 32 KB (4 s) blocks and
+ * needs about 30 good seconds before it starts to play.
  */
 export async function startFaultyAudioServer(fault: "drop" | "stall", goodSeconds: number) {
   const wav = silenceWav();
@@ -51,6 +53,7 @@ export async function startFaultyAudioServer(fault: "drop" | "stall", goodSecond
   const server = createServer((req, res) => {
     const range = /bytes=(\d+)-/.exec(req.headers.range ?? "");
     const start = range ? Number(range[1]) : 0;
+    if (fault === "drop" && start >= limit) return void res.writeHead(403).end();
     res.writeHead(range ? 206 : 200, {
       "content-type": "audio/wav",
       "accept-ranges": "bytes",

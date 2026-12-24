@@ -10,7 +10,7 @@ import type { Me } from "@/lib/api-types";
 import { qk } from "@/lib/query-keys";
 import { fetchStreamUrl } from "../api/use-stream-url";
 import { EXPIRY_MARGIN_MS } from "../constants";
-import { currentChapter, usePlayer } from "../store";
+import { currentChapter, usePlayer, wantsPlayback } from "../store";
 
 const MEDIA_ERR_NETWORK = 2;
 const MEDIA_ERR_SRC_NOT_SUPPORTED = 4;
@@ -62,7 +62,7 @@ export function AudioEngine() {
     const fail = (message: string | null) => {
       if (message) toast.error(message);
       loaded = null; // later events and seeks have no working source to act on
-      store.setState({ status: "error", autoplay: false });
+      store.setState({ status: "error", autoplay: false, buffering: false });
     };
 
     const clearSource = () => {
@@ -75,10 +75,12 @@ export function AudioEngine() {
     };
 
     const startPlayback = () => {
+      if (!audio.paused) return; // already started
       const id = requestId;
       void Promise.resolve(audio.play()).then(
         () => {
           if (id !== requestId) return;
+          store.setState({ buffering: false });
           const s = store.getState();
           if (s.status !== "loading") return;
           if (s.autoplay) {
@@ -92,7 +94,13 @@ export function AudioEngine() {
         (err: unknown) => {
           if (id !== requestId) return;
           const name = err instanceof DOMException ? err.name : "";
-          if (name === "AbortError") return;
+          if (name === "AbortError") {
+            // Paused before playback began. Our own pauses change the store first; this one came from outside.
+            if (audio.paused && wantsPlayback(store.getState())) {
+              store.setState({ status: "paused", autoplay: false });
+            }
+            return;
+          }
           if (name === "NotAllowedError") {
             // Autoplay blocked by the browser: wait for a user gesture.
             store.setState({ status: "paused", autoplay: false });
@@ -141,6 +149,7 @@ export function AudioEngine() {
       const id = ++requestId;
       loaded = null;
       pendingSeek = restoreSec;
+      store.setState({ buffering: store.getState().status === "playing" });
       // Silence and detach the old source so it can't keep playing or fire events during the fetch.
       audio.pause();
       audio.removeAttribute("src");
@@ -155,10 +164,8 @@ export function AudioEngine() {
         audio.src = stream.url;
         audio.load();
         applyPrefs();
-        const s = store.getState();
-        const wantsPlay = s.status === "playing" || (s.status === "loading" && s.autoplay);
         // With a position to restore, playback starts after metadata so it never plays from 0.
-        if (wantsPlay && restoreSec <= 0) startPlayback();
+        if (wantsPlayback(store.getState()) && restoreSec <= 0) startPlayback();
       } catch (error) {
         if (id !== requestId) return;
         pendingSeek = null;
@@ -193,10 +200,15 @@ export function AudioEngine() {
         }
       }
 
+      // Paused while play() waits for its first data: settle now, that promise may take a long time.
+      const intentDropped = state.status === "loading" && prev.autoplay && !state.autoplay;
+      if (intentDropped && loaded && pendingSeek === null) state.setStatus("paused");
+
       if (state.status !== prev.status) {
         if (state.status === "playing") {
           if (prev.status === "paused") failedAt = null;
-          if (loaded) {
+          // Not paused: the element itself reported that it plays, so there is nothing to start.
+          if (loaded && audio.paused) {
             if (isNearExpiry()) void loadChapter(audio.currentTime || state.position);
             else startPlayback();
           }
@@ -216,7 +228,7 @@ export function AudioEngine() {
         if (restore > 0) audio.currentTime = restore;
       }
       const now = store.getState();
-      if (now.status === "playing" || (now.status === "loading" && now.autoplay)) startPlayback();
+      if (wantsPlayback(now)) startPlayback();
       else if (now.status === "loading") now.setStatus("paused");
     };
 
@@ -240,6 +252,27 @@ export function AudioEngine() {
 
     const onError = () => onMediaFailure(audio.error?.code ?? MEDIA_ERR_NETWORK);
 
+    /**
+     * Headphones unplugged, another app taking the audio focus, a browser media control. Our own pauses
+     * never match: they change the status or drop `loaded` first. Nor do the element's own: at the end of
+     * a chapter `ended` is set, and a failing source has `error` set and is handled by onError.
+     */
+    const onPause = () => {
+      if (!loaded || !audio.paused || audio.ended || audio.error) return;
+      if (store.getState().status === "playing") store.getState().pause();
+    };
+
+    const onWaiting = () => {
+      if (loaded && store.getState().status === "playing") store.setState({ buffering: true });
+    };
+
+    const onPlaying = () => {
+      if (!loaded || audio.paused) return;
+      store.setState({ buffering: false });
+      // Resumed from outside, for example after a phone call.
+      if (store.getState().status === "paused") store.getState().setStatus("playing");
+    };
+
     const onEnded = () => {
       if (!loaded) return;
       store.getState().onChapterEnded();
@@ -249,6 +282,9 @@ export function AudioEngine() {
     audio.addEventListener("timeupdate", onTimeUpdate);
     audio.addEventListener("error", onError);
     audio.addEventListener("ended", onEnded);
+    audio.addEventListener("pause", onPause);
+    audio.addEventListener("waiting", onWaiting);
+    audio.addEventListener("playing", onPlaying);
     const unsubscribe = store.subscribe(onStoreChange);
 
     applyPrefs();
@@ -261,6 +297,9 @@ export function AudioEngine() {
       audio.removeEventListener("timeupdate", onTimeUpdate);
       audio.removeEventListener("error", onError);
       audio.removeEventListener("ended", onEnded);
+      audio.removeEventListener("pause", onPause);
+      audio.removeEventListener("waiting", onWaiting);
+      audio.removeEventListener("playing", onPlaying);
       requestId++;
       audio.pause();
     };

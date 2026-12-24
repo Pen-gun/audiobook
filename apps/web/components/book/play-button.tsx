@@ -1,4 +1,4 @@
-import { Pause, Play } from "lucide-react";
+import { Loader2, Pause, Play } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 type PlayButtonProps = {
   size: "sm" | "md" | "lg";
   playing: boolean;
+  /** Shows a spinner. The button stays pressable, so a pending or stalled play can be cancelled. */
   loading?: boolean;
   label: string;
   /** A function prop: render this from a client component, never pass `onClick` from a server one. */
@@ -26,11 +27,13 @@ export function PlayButton({ size, playing, loading = false, label, onClick }: P
       type="button"
       variant="primary"
       size="icon-md"
-      loading={loading}
+      aria-busy={loading || undefined}
       aria-label={playing ? "Pause" : label}
       onClick={onClick}
       className={cn("rounded-full", sizeClass[size])}
     >
+      {/* Button hides the other icons while aria-busy. */}
+      {loading ? <Loader2 aria-hidden data-slot="spinner" className="motion-safe:animate-spin" /> : null}
       <Icon className={size === "lg" ? "size-6" : "size-4"} fill="currentColor" aria-hidden />
     </Button>
   );

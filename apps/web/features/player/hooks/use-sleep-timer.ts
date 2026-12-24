@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { usePlayer } from "../store";
+import { usePlayer, wantsPlayback } from "../store";
 
 /** Remaining ms of a running sleep timer, refreshed every second; null when no timer runs. */
 export function useSleepRemaining(): number | null {
@@ -34,11 +34,11 @@ export function useSleepTimer(): { remainingMs: number | null } {
 
   useEffect(() => {
     if (remainingMs === null || remainingMs > 0) return;
-    const { status, autoplay, pause, setSleep } = usePlayer.getState();
-    const wasPlaying = status === "playing" || (status === "loading" && autoplay);
-    setSleep("off");
+    const player = usePlayer.getState();
+    const wasPlaying = wantsPlayback(player);
+    player.setSleep("off");
     if (!wasPlaying) return;
-    pause();
+    player.pause();
     toast("Paused by sleep timer.");
   }, [remainingMs]);
 
