@@ -1,11 +1,12 @@
 import type { BookCard, Genre, Paginated } from "@audiobook/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, renderHook, waitFor } from "@testing-library/react";
-import { debounce } from "nuqs";
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { debounce, parseAsStringLiteral, useQueryState } from "nuqs";
 import { withNuqsTestingAdapter, type UrlUpdateEvent } from "nuqs/adapters/testing";
 import type { ReactNode } from "react";
 import { http, HttpResponse } from "msw";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useGenres } from "@/features/genres/api/use-genres";
 import { qk } from "@/lib/query-keys";
 import { bookFixture } from "@/test/fixtures/book";
@@ -13,7 +14,13 @@ import { API, fail, ok } from "@/test/msw/envelope";
 import { server } from "@/test/msw/server";
 import { useBookSearch } from "./api/use-book-search";
 import { effectiveSort, toApiQuery, type BrowseParams } from "./browse-query";
+import { BrowseView } from "./components/browse-view";
 import { useBrowseParams } from "./hooks/use-browse-params";
+
+const h = vi.hoisted(() => ({ playBook: vi.fn(), pendingSlug: null as string | null }));
+vi.mock("@/features/player/api/use-play-book", () => ({
+  usePlayBook: () => ({ playBook: h.playBook, pending: h.pendingSlug !== null, pendingSlug: h.pendingSlug }),
+}));
 
 const none: BrowseParams = { q: null, genre: null, language: null, length: null, sort: null };
 const page = (n: number, nextCursor: string | null): Paginated<BookCard> => ({
@@ -303,5 +310,377 @@ describe("useGenres", () => {
     const { wrapper } = setup();
     const { result } = renderHook(() => useGenres(), { wrapper });
     await waitFor(() => expect(result.current.data).toEqual(genres));
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// The page
+// ---------------------------------------------------------------------------------------------------------------
+
+/** jsdom has no IntersectionObserver: this one lets a test say when the sentinel comes into view. */
+const observers: { callback: IntersectionObserverCallback; target?: Element }[] = [];
+class ObserverStub {
+  thresholds = [0];
+  constructor(callback: IntersectionObserverCallback) {
+    observers.push({ callback });
+  }
+  observe(target: Element) {
+    observers[observers.length - 1]!.target = target;
+  }
+  unobserve() {}
+  disconnect() {}
+}
+function sentinelInView(isIntersecting = true) {
+  act(() => {
+    for (const { callback, target } of observers)
+      if (target?.isConnected)
+        callback(
+          [{ isIntersecting, intersectionRatio: isIntersecting ? 1 : 0, target } as IntersectionObserverEntry],
+          {} as IntersectionObserver,
+        );
+  });
+}
+
+beforeEach(() => {
+  observers.length = 0;
+  vi.stubGlobal("IntersectionObserver", ObserverStub);
+  // Radix Select and Popover use these; jsdom lacks them.
+  Element.prototype.hasPointerCapture ??= () => false;
+  Element.prototype.releasePointerCapture ??= () => {};
+  Element.prototype.scrollIntoView ??= () => {};
+  h.playBook.mockReset();
+  h.pendingSlug = null;
+});
+afterEach(() => vi.unstubAllGlobals());
+
+const genres: Genre[] = [
+  { id: "g1", name: "Fiction", slug: "fiction", bookCount: 12 },
+  { id: "g2", name: "History", slug: "history", bookCount: 4 },
+];
+const books = (n: number, from = 1): BookCard[] =>
+  Array.from({ length: n }, (_, i) => ({ ...bookFixture, id: `b${from + i}`, slug: `book-${from + i}`, title: `Book ${from + i}` }));
+const listOf = (items: BookCard[], nextCursor: string | null = null): Paginated<BookCard> => ({ items, nextCursor });
+
+type Handler = (url: URL) => Response | Promise<Response>;
+function serve(onBooks: Handler, onGenres: Handler = () => ok({ genres })) {
+  const requests: URL[] = [];
+  server.use(
+    http.get(`${API}/books`, ({ request }) => {
+      const url = new URL(request.url);
+      requests.push(url);
+      return onBooks(url);
+    }),
+    http.get(`${API}/genres`, ({ request }) => onGenres(new URL(request.url))),
+  );
+  return requests;
+}
+
+function renderBrowse(searchParams = "") {
+  const ctx = setup(searchParams);
+  render(<BrowseView />, { wrapper: ctx.wrapper });
+  return { ...ctx, user: userEvent.setup() };
+}
+
+const search = () => screen.getByRole("searchbox", { name: "Search books" });
+const grid = () => screen.getByRole("list", { name: "Search results" });
+const tileTitles = () => within(grid()).getAllByRole("link").map((a) => a.textContent);
+
+async function chooseGenre(user: ReturnType<typeof userEvent.setup>, name: string) {
+  await user.click(screen.getByRole("button", { name: /^Genre/ }));
+  await user.click(await screen.findByRole("radio", { name: new RegExp(name) }));
+}
+
+describe("BrowseView", () => {
+  it("writes q to the URL 300 ms after the last keystroke", async () => {
+    vi.useFakeTimers();
+    serve(() => ok(listOf([])));
+    const { updates } = renderBrowse();
+    fireEvent.change(search(), { target: { value: "dune" } });
+    await act(() => vi.advanceTimersByTimeAsync(299));
+    expect(updates).toHaveLength(0);
+    // nuqs adds up to 50 ms of its own spacing to the write.
+    await act(() => vi.advanceTimersByTimeAsync(60));
+    expect(lastUrl(updates)?.get("q")).toBe("dune");
+    expect(updates.at(-1)?.options.history).toBe("replace");
+  });
+
+  it("commits at once on Enter and on clear, and drops the pending write", async () => {
+    vi.useFakeTimers();
+    serve(() => ok(listOf([])));
+    const { updates } = renderBrowse();
+    fireEvent.change(search(), { target: { value: "dune" } });
+    fireEvent.submit(search());
+    await act(() => vi.advanceTimersByTimeAsync(60));
+    expect(lastUrl(updates)?.get("q")).toBe("dune");
+    const writes = updates.length;
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(updates).toHaveLength(writes);
+    fireEvent.change(search(), { target: { value: "dunes" } });
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(lastUrl(updates)?.has("q")).toBe(false);
+    expect(search()).toHaveValue("");
+  });
+
+  it("follows q when it changes from outside, and keeps what the user typed after its own write", async () => {
+    vi.useFakeTimers();
+    serve(() => ok(listOf([])));
+    const { updates } = renderBrowse("?q=dune&genre=fiction");
+    expect(search()).toHaveValue("dune");
+    fireEvent.change(search(), { target: { value: "dunes" } });
+    await act(() => vi.advanceTimersByTimeAsync(400));
+    expect(lastUrl(updates)?.get("q")).toBe("dunes");
+    // The user types on while the write comes back: the field keeps their text.
+    fireEvent.change(search(), { target: { value: "dunes mes" } });
+    await act(() => vi.advanceTimersByTimeAsync(400));
+    expect(lastUrl(updates)?.get("q")).toBe("dunes mes");
+    expect(search()).toHaveValue("dunes mes");
+    fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
+    await act(() => vi.advanceTimersByTimeAsync(60));
+    expect(search()).toHaveValue("");
+  });
+
+  it("chips a chosen genre, removes it, and Clear all empties the URL", async () => {
+    serve(() => ok(listOf(books(2))));
+    const { user, updates } = renderBrowse("?q=dune&language=de");
+    await chooseGenre(user, "Fiction");
+    expect(lastUrl(updates)?.get("genre")).toBe("fiction");
+    expect(updates.at(-1)?.options.history).toBe("push");
+    const active = screen.getByRole("group", { name: "Active filters" });
+    expect(within(active).getByText("Fiction")).toBeInTheDocument();
+    expect(within(active).getByText("German")).toBeInTheDocument();
+    expect(screen.getByText('Results for "dune"')).toBeInTheDocument();
+    await user.click(within(active).getByRole("button", { name: "Remove filter German" }));
+    expect(lastUrl(updates)?.has("language")).toBe(false);
+    await user.click(within(active).getByRole("button", { name: "Clear all" }));
+    expect([...(lastUrl(updates)?.keys() ?? [])]).toEqual([]);
+    expect(screen.queryByRole("group", { name: "Active filters" })).not.toBeInTheDocument();
+  });
+
+  it("offers relevance only with a query", async () => {
+    serve(() => ok(listOf(books(2))));
+    const { user } = renderBrowse();
+    const sort = screen.getByRole("combobox", { name: "Sort" });
+    expect(sort).toHaveTextContent("Newest");
+    await user.click(sort);
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Newest", "Top rated"]);
+  });
+
+  it("offers relevance, and defaults to it, when there is a query", async () => {
+    serve(() => ok(listOf(books(2))));
+    const { user } = renderBrowse("?q=dune");
+    const sort = screen.getByRole("combobox", { name: "Sort" });
+    expect(sort).toHaveTextContent("Relevance");
+    await user.click(sort);
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Relevance", "Newest", "Top rated"]);
+  });
+
+  it("shows the latest query's books even when an earlier one answers later", async () => {
+    serve(async (url) => {
+      if (url.searchParams.get("q") === "du") {
+        await new Promise((r) => setTimeout(r, 200));
+        return ok(listOf([{ ...bookFixture, id: "du", slug: "du", title: "Duel" }]));
+      }
+      return ok(listOf([{ ...bookFixture, id: "dune", slug: "dune", title: "Dune" }]));
+    });
+    const { user } = renderBrowse();
+    await user.type(search(), "du{Enter}");
+    await user.type(search(), "ne{Enter}");
+    await waitFor(() => expect(tileTitles().join()).toContain("Dune"));
+    await new Promise((r) => setTimeout(r, 300));
+    expect(tileTitles().join()).not.toContain("Duel");
+  });
+
+  it("keeps the previous results, dimmed and busy, while a new filter loads", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    serve(async (url) => {
+      if (url.searchParams.has("genre")) await gate;
+      return ok(listOf(books(3)));
+    });
+    const { user } = renderBrowse();
+    await screen.findByText("Book 1");
+    expect(grid()).not.toHaveAttribute("aria-busy", "true");
+    await chooseGenre(user, "Fiction");
+    await waitFor(() => expect(grid()).toHaveAttribute("aria-busy", "true"));
+    expect(tileTitles()).toHaveLength(3);
+    expect(grid()).toHaveClass("opacity-50");
+    release();
+    await waitFor(() => expect(grid()).not.toHaveAttribute("aria-busy", "true"));
+  });
+
+  it("asks for a page once when the sentinel and the button fire together", async () => {
+    const requests = serve(async (url) => {
+      if (url.searchParams.get("cursor") === "abc") {
+        await new Promise((r) => setTimeout(r, 50));
+        return ok(listOf(books(2, 25)));
+      }
+      return ok(listOf(books(24), "abc"));
+    });
+    renderBrowse();
+    const button = await screen.findByRole("button", { name: "Load more" });
+    await act(async () => {
+      sentinelInView();
+      button.click();
+    });
+    await screen.findByText("Book 25");
+    expect(requests.filter((u) => u.searchParams.get("cursor") === "abc")).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Load more" })).not.toBeInTheDocument();
+    expect(screen.getByText("That's everything.")).toBeInTheDocument();
+  });
+
+  it("loads the next page when the sentinel comes into view", async () => {
+    serve((url) => ok(url.searchParams.get("cursor") ? listOf(books(1, 25)) : listOf(books(24), "abc")));
+    renderBrowse();
+    await screen.findByText("Book 24");
+    sentinelInView();
+    await screen.findByText("Book 25");
+  });
+
+  it("shows a book that moved between pages once", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    serve((url) => ok(url.searchParams.get("cursor") ? listOf([...books(1, 24), ...books(1, 25)]) : listOf(books(24), "abc")));
+    const { user } = renderBrowse();
+    await user.click(await screen.findByRole("button", { name: "Load more" }));
+    await screen.findByText("Book 25");
+    expect(screen.getAllByText("Book 24")).toHaveLength(1);
+    expect(tileTitles()).toHaveLength(25);
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
+  });
+
+  it("names an unknown genre in its chip and says nothing matches", async () => {
+    serve(() => ok(listOf([])));
+    renderBrowse("?genre=gone");
+    expect(await screen.findByText("No books match")).toBeInTheDocument();
+    expect(within(screen.getByRole("group", { name: "Active filters" })).getByText("gone")).toBeInTheDocument();
+    expect(screen.getByText("Try a different search or remove a filter.")).toBeInTheDocument();
+  });
+
+  it("clears the filters from the empty state", async () => {
+    serve(() => ok(listOf([])));
+    const { user, updates } = renderBrowse("?genre=gone&sort=top_rated");
+    await user.click(await screen.findByRole("button", { name: "Clear filters" }));
+    expect([...(lastUrl(updates)?.keys() ?? [])]).toEqual([]);
+  });
+
+  it("says the catalogue is empty when there is nothing to filter", async () => {
+    serve(() => ok(listOf([])));
+    renderBrowse();
+    expect(await screen.findByText("No books yet")).toBeInTheDocument();
+    expect(screen.getByText("Books will appear here as soon as they're published.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Clear filters" })).not.toBeInTheDocument();
+  });
+
+  it("offers a retry when the first page fails", async () => {
+    let fails = true;
+    serve(() => (fails ? fail(500, "boom") : ok(listOf(books(2)))));
+    const { user } = renderBrowse();
+    expect(await screen.findByText("We couldn't load results.")).toBeInTheDocument();
+    fails = false;
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    await screen.findByText("Book 2");
+  });
+
+  it("keeps the loaded books and offers a retry when the next page fails, without retrying by itself", async () => {
+    let fails = true;
+    const requests = serve((url) =>
+      url.searchParams.get("cursor")
+        ? fails
+          ? fail(500, "boom")
+          : ok(listOf(books(1, 25)))
+        : ok(listOf(books(24), "abc")),
+    );
+    const { user } = renderBrowse();
+    await user.click(await screen.findByRole("button", { name: "Load more" }));
+    expect(await screen.findByText("We couldn't load more books.")).toBeInTheDocument();
+    expect(tileTitles()).toHaveLength(24);
+    // The sentinel is still in view: the failure must not start a loop.
+    sentinelInView();
+    await new Promise((r) => setTimeout(r, 100));
+    expect(requests.filter((u) => u.searchParams.get("cursor"))).toHaveLength(1);
+    fails = false;
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    await screen.findByText("Book 25");
+    expect(screen.queryByText("We couldn't load more books.")).not.toBeInTheDocument();
+  });
+
+  it("announces the number of books once loading has finished", async () => {
+    serve((url) => ok(url.searchParams.get("cursor") ? listOf(books(1, 25)) : listOf(books(24), "abc")));
+    const { user } = renderBrowse();
+    const live = await screen.findByRole("status");
+    await waitFor(() => expect(live).toHaveTextContent("24 books shown"));
+    await user.click(screen.getByRole("button", { name: "Load more" }));
+    await waitFor(() => expect(live).toHaveTextContent("25 books shown"));
+  });
+
+  it("plays a book from its tile and shows loading only on the pressed one", async () => {
+    serve(() => ok(listOf(books(2))));
+    h.pendingSlug = "book-2";
+    const { user } = renderBrowse();
+    await screen.findByText("Book 1");
+    expect(screen.getByRole("button", { name: "Play Book 2" })).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByRole("button", { name: "Play Book 1" })).not.toHaveAttribute("aria-busy");
+    await user.click(screen.getByRole("button", { name: "Play Book 1" }));
+    expect(h.playBook).toHaveBeenCalledWith({ slug: "book-1" });
+  });
+
+  it("shows a retry inside the genre popover when genres fail, and the page keeps working", async () => {
+    let fails = true;
+    serve(() => ok(listOf(books(2))), () => (fails ? fail(500, "boom") : ok({ genres })));
+    const { user } = renderBrowse();
+    await user.click(screen.getByRole("button", { name: /^Genre/ }));
+    expect(await screen.findByText("Couldn't load genres")).toBeInTheDocument();
+    expect(await screen.findByText("Book 1")).toBeInTheDocument();
+    fails = false;
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("radio", { name: /Fiction/ })).toBeInTheDocument();
+  });
+
+  it("filters from the phone sheet with the same options, and Show results closes it", async () => {
+    serve(() => ok(listOf(books(2))));
+    const { user, updates } = renderBrowse();
+    await user.click(screen.getByRole("button", { name: "Filters" }));
+    const sheet = await screen.findByRole("dialog", { name: "Filters" });
+    expect(within(sheet).getByRole("radio", { name: "Any language" })).toBeChecked();
+    await user.click(await within(sheet).findByRole("radio", { name: /Fiction/ }));
+    await user.click(within(sheet).getByRole("radio", { name: "Over 10 hours" }));
+    expect(lastUrl(updates)?.get("genre")).toBe("fiction");
+    expect(lastUrl(updates)?.get("length")).toBe("long");
+    await user.click(within(sheet).getByRole("button", { name: "Show results" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "Filters (2)" })).toBeInTheDocument();
+  });
+
+  it("focuses the search field for ?focus=search and removes the param without a history entry", async () => {
+    serve(() => ok(listOf(books(1))));
+    const { updates } = renderBrowse("?focus=search&genre=fiction");
+    await waitFor(() => expect(search()).toHaveFocus());
+    await waitFor(() => expect(lastUrl(updates)?.has("focus")).toBe(false));
+    expect(lastUrl(updates)?.get("genre")).toBe("fiction");
+    expect(updates.at(-1)?.options.history).toBe("replace");
+  });
+
+  it("focuses the field again when the search link is pressed while already on the page", async () => {
+    serve(() => ok(listOf(books(1))));
+    function SearchLink() {
+      const [, setFocus] = useQueryState("focus", parseAsStringLiteral(["search"]));
+      return <button onClick={() => void setFocus("search")}>Search link</button>;
+    }
+    const ctx = setup();
+    const user = userEvent.setup();
+    render(
+      <>
+        <SearchLink />
+        <BrowseView />
+      </>,
+      { wrapper: ctx.wrapper },
+    );
+    expect(search()).not.toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Search link" }));
+    await waitFor(() => expect(search()).toHaveFocus());
+    search().blur();
+    await user.click(screen.getByRole("button", { name: "Search link" }));
+    await waitFor(() => expect(search()).toHaveFocus());
   });
 });
