@@ -9,6 +9,8 @@ class ResizeObserverStub {
   disconnect() {}
 }
 vi.stubGlobal("ResizeObserver", ResizeObserverStub);
+// The home carousel (embla) needs one; jsdom has none.
+vi.stubGlobal("IntersectionObserver", ResizeObserverStub);
 
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterEach(() => {

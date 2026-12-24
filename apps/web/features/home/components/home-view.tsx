@@ -8,9 +8,7 @@ import type { Me } from "@/lib/api-types";
 import { useHome } from "../api/use-home";
 import { CatalogueRows, CatalogueSkeleton, type PlayControl } from "./catalogue-rows";
 import { ClosingBand } from "./closing-band";
-import { heroCovers } from "./cover-cluster";
-import { HomeGreeting } from "./home-greeting";
-import { LandingHero } from "./landing-hero";
+import { HomeHero } from "./home-hero";
 
 export function HomeView({ me }: { me: Me | null }) {
   const home = useHome();
@@ -30,25 +28,28 @@ export function HomeView({ me }: { me: Me | null }) {
 
   const data = home.data;
   const variant = me ? "home" : "landing";
-  const covers = heroCovers(data?.newReleases ?? []);
+  const pending = !data && !home.isError;
 
   return (
     <>
-      {me ? <HomeGreeting name={me.user.name} /> : <LandingHero covers={covers} />}
-      <Container
-        id="catalogue"
-        tabIndex={-1}
-        aria-busy={!data && !home.isError ? true : undefined}
-        className={`scroll-mt-20 ${me ? "pt-12 pb-12 lg:pb-16" : "pb-12 lg:pb-24"}`}
-      >
-        {data ? (
-          <CatalogueRows data={data} variant={variant} play={play} />
-        ) : home.isError ? (
-          <SectionError message="We couldn't load books." onRetry={() => void home.refetch()} />
-        ) : (
-          <CatalogueSkeleton />
-        )}
-      </Container>
+      <HomeHero me={me} data={data} pending={pending} play={play} />
+      {/* A sheet over the bottom 24px of the hero. */}
+      <div className="relative -mt-6 rounded-t-3xl bg-background dark:border-t">
+        <Container
+          id="catalogue"
+          tabIndex={-1}
+          aria-busy={pending ? true : undefined}
+          className={`scroll-mt-20 pt-8 md:pt-12 ${me ? "pb-12 lg:pb-16" : "pb-12 lg:pb-24"}`}
+        >
+          {data ? (
+            <CatalogueRows data={data} variant={variant} play={play} />
+          ) : home.isError ? (
+            <SectionError message="We couldn't load books." onRetry={() => void home.refetch()} />
+          ) : (
+            <CatalogueSkeleton />
+          )}
+        </Container>
+      </div>
       {me ? null : <ClosingBand />}
     </>
   );

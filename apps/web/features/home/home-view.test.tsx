@@ -1,6 +1,6 @@
-import type { BookCard } from "@audiobook/shared";
+import type { BookCard, ProgressItem } from "@audiobook/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -63,12 +63,16 @@ function renderView(me: Me | null, data: HomeData | "error" | "pending") {
   );
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   if (data !== "error" && data !== "pending") qc.setQueryData(qk.home, data);
-  return render(
+  render(
     <QueryClientProvider client={qc}>
       <HomeView me={me} />
     </QueryClientProvider>,
   );
+  return { qc };
 }
+const continuing = { book: b[0], chapterId: "c9", positionSec: 42, available: true } as ProgressItem;
+const featured = () => screen.queryByRole("region", { name: "Featured books" });
+const listen = (title: string) => screen.queryByRole("button", { name: `Listen to ${title}` });
 const headings = () => screen.getAllByRole("heading").map((n) => n.textContent);
 
 beforeEach(() => {
@@ -107,7 +111,7 @@ describe("HomeView", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveAccessibleName("Great books, read aloud.");
   });
 
-  it("home: greeting first, continue listening, no hero or band", () => {
+  it("home: greeting first, continue listening, no landing headline or band", () => {
     renderView(ada, { ...full, continueListening: [{ book: b[0], chapterId: "c1", positionSec: 30 } as never] });
     expect(headings().slice(0, 3)).toEqual(["Welcome back, Ada", "Continue listening", "New releases"]);
     expect(screen.queryByText("Great books, read aloud.")).not.toBeInTheDocument();
@@ -117,22 +121,6 @@ describe("HomeView", () => {
   it("an empty name greets without a name", () => {
     renderView({ ...ada, user: { ...ada.user, name: "  " } }, full);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^Welcome back$/);
-  });
-
-  it("the cover cluster takes the first 4 books that have a cover", () => {
-    renderView(null, full);
-    const links = within(screen.getByTestId("cover-cluster")).getAllByRole("link");
-    expect(links.map((a) => a.getAttribute("aria-label"))).toEqual([
-      "Book 1 by Author 1",
-      "Book 3 by Author 3",
-      "Book 5 by Author 5",
-      "Book 6 by Author 6",
-    ]);
-  });
-
-  it("the cluster is hidden with fewer than 4 covers", () => {
-    renderView(null, { ...full, newReleases: b.slice(0, 5) });
-    expect(screen.queryByTestId("cover-cluster")).not.toBeInTheDocument();
   });
 
   it("Show all links", () => {
@@ -176,10 +164,13 @@ describe("HomeView", () => {
     expect(screen.getByRole("link", { name: "Add a book" })).toHaveAttribute("href", "/admin/books/new");
   });
 
-  it("landing empty: no cover cluster, no action, band stays", () => {
+  it("landing empty: headline without a carousel, no action, band stays", () => {
     renderView(null, empty);
     expect(screen.getByText("No books yet")).toBeInTheDocument();
-    expect(screen.queryByTestId("cover-cluster")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Great books, read aloud." })).toBeInTheDocument();
+    expect(featured()).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Listen to/ })).not.toBeInTheDocument();
+    expect(screen.queryByTestId("hero-skeleton")).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Add a book" })).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Ready when you are." })).toBeInTheDocument();
   });
@@ -226,14 +217,131 @@ describe("HomeView", () => {
     expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument();
     expect(catalogue.querySelectorAll("h2, [data-testid=cover-fallback]")).toHaveLength(0);
     expect(screen.queryByRole("region", { name: "New releases" })).not.toBeInTheDocument();
+    expect(screen.getByTestId("hero-skeleton")).toBeInTheDocument();
+    expect(featured()).not.toBeInTheDocument();
   });
 
   it("error shows the section error and Try again refetches", async () => {
     renderView(ada, "error");
     expect(await screen.findByText("We couldn't load books.")).toBeInTheDocument();
+    expect(screen.queryByTestId("hero-skeleton")).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Welcome back, Ada" })).toBeInTheDocument();
     server.use(http.get(`${API}/home`, () => ok(full)));
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(screen.getByRole("heading", { name: "New releases" })).toBeInTheDocument());
+  });
+});
+
+describe("hero", () => {
+  const cover = (n: number) =>
+    within(featured()!).getByRole("link", { name: `Book ${n} by Author ${n}`, hidden: true });
+  const dot = (n: number) => screen.getByRole("button", { name: `Show Book ${n}` });
+
+  it("Listen plays the featured book by its slug", async () => {
+    renderView(null, full);
+    expect(listen("Book 1")).toHaveTextContent(/^Listen$/);
+    await userEvent.click(listen("Book 1")!);
+    expect(h.playBook).toHaveBeenLastCalledWith({ slug: "book-1" });
+  });
+
+  it("Resume plays the unfinished book from its place, and there is nothing to swipe", async () => {
+    renderView(ada, { ...full, continueListening: [continuing] });
+    // The first one is the hero's: it comes before the rows.
+    const resume = screen.getAllByRole("button", { name: "Resume Book 1" })[0]!;
+    expect(resume).toHaveTextContent(/^Resume$/);
+    await userEvent.click(resume);
+    expect(h.playBook).toHaveBeenLastCalledWith({ slug: "book-1" }, { chapterId: "c9", positionSec: 42 }, { resume: true });
+    expect(screen.queryByRole("button", { name: /^Show / })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /(Previous|Next) book/ })).not.toBeInTheDocument();
+  });
+
+  it("only the hero button shows loading when it was the one pressed", async () => {
+    renderView(null, full);
+    h.pendingSlug = "book-1";
+    await userEvent.click(listen("Book 1")!);
+    expect(listen("Book 1")).toHaveAttribute("aria-busy", "true");
+    for (const tile of screen.getAllByRole("button", { name: "Play Book 1" })) {
+      expect(tile).not.toHaveAttribute("aria-busy");
+    }
+  });
+
+  it("a pressed tile leaves the hero button alone", async () => {
+    renderView(null, full);
+    h.pendingSlug = "book-1";
+    await userEvent.click(screen.getAllByRole("button", { name: "Play Book 1" })[0]!);
+    expect(listen("Book 1")).not.toHaveAttribute("aria-busy");
+  });
+
+  it("a dot shows its book: title, author, button and cover", async () => {
+    renderView(null, full);
+    expect(screen.getAllByRole("button", { name: /^Show / })).toHaveLength(5);
+    expect(dot(1)).toHaveAttribute("aria-current", "true");
+
+    await userEvent.click(dot(3));
+
+    const details = within(screen.getByTestId("hero-details"));
+    expect(details.getByText("Book 3")).toBeInTheDocument();
+    expect(details.getByText("Author 3")).toBeInTheDocument();
+    expect(listen("Book 1")).not.toBeInTheDocument();
+    await userEvent.click(listen("Book 3")!);
+    expect(h.playBook).toHaveBeenLastCalledWith({ slug: "book-3" });
+    expect(dot(3)).toHaveAttribute("aria-current", "true");
+    expect(dot(1)).not.toHaveAttribute("aria-current");
+  });
+
+  it("only the current cover can be reached; the others are inert", async () => {
+    renderView(null, full);
+    const reachable = () => [1, 2, 3, 4, 5].filter((n) => !cover(n).closest("[inert]"));
+    expect(reachable()).toEqual([1]);
+    await userEvent.click(dot(2));
+    expect(reachable()).toEqual([2]);
+    expect(cover(2)).toHaveAttribute("href", "/books/book-2");
+  });
+
+  it("the arrow keys change the book and keep focus on the current cover", async () => {
+    renderView(null, full);
+    cover(1).focus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(listen("Book 2")).toBeInTheDocument();
+    expect(cover(2)).toHaveFocus();
+    // Alt+arrow belongs to the browser.
+    await userEvent.keyboard("{Alt>}{ArrowRight}{/Alt}");
+    expect(listen("Book 2")).toBeInTheDocument();
+  });
+
+  it("the arrow buttons step through the books and keep focus at the ends", async () => {
+    renderView(null, { ...full, newReleases: b.slice(0, 2) });
+    const next = screen.getByRole("button", { name: "Next book" });
+    expect(screen.getByRole("button", { name: "Previous book" })).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(next);
+    expect(listen("Book 2")).toBeInTheDocument();
+    expect(next).toHaveAttribute("aria-disabled", "true");
+    expect(next).toHaveFocus();
+  });
+
+  it("one book: its cover links to it, with no dots or arrows", () => {
+    renderView(null, { ...full, newReleases: [b[0]!] });
+    expect(listen("Book 1")).toBeInTheDocument();
+    expect(featured()).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Book 1 by Author 1" })).toHaveAttribute("href", "/books/book-1");
+    expect(screen.queryByRole("button", { name: /^Show |(Previous|Next) book/ })).not.toBeInTheDocument();
+  });
+
+  it("a shorter list after a refetch falls back to a book that exists", async () => {
+    const { qc } = renderView(null, full);
+    await userEvent.click(dot(5));
+    act(() => qc.setQueryData(qk.home, { ...full, newReleases: b.slice(0, 2) }));
+    expect(await screen.findByRole("button", { name: "Listen to Book 2" })).toBeInTheDocument();
+  });
+
+  it("a very long title is clamped and may break inside a word", () => {
+    const title = "x".repeat(200);
+    renderView(null, { ...empty, newReleases: [{ ...b[0]!, title }] });
+    expect(within(screen.getByTestId("hero-details")).getByText(title)).toHaveClass("line-clamp-2", "break-words");
+  });
+
+  it("the featured title is not a heading", () => {
+    renderView(null, full);
+    expect(screen.queryByRole("heading", { name: "Book 1" })).not.toBeInTheDocument();
   });
 });

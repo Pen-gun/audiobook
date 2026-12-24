@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Container } from "@/components/container";
 import { Button } from "@/components/ui/button";
-import { SIGN_UP_HREF } from "./landing-hero";
+import { SIGN_UP_HREF } from "../links";
 
 export function ClosingBand() {
   return (

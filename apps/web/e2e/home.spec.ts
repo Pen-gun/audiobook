@@ -4,6 +4,7 @@ import { mockChapterAudio } from "./helpers/audio";
 import { authFile, isApiReachable } from "./helpers/auth";
 import { skipUnlessApi } from "./helpers/api";
 import { axeViolations } from "./helpers/axe";
+import { hydrated } from "./helpers/hydration";
 
 const BOOK = "harbor-lights";
 const BOOK_TITLE = "Harbor Lights";
@@ -43,7 +44,42 @@ test.describe("signed out", () => {
     await expect(page).toHaveURL(/\/sign-up\?returnTo=%2F$/);
   });
 
-  test("Browse books moves focus to the first row heading", async ({ page }) => {
+  test("the hero's Listen opens the gate", async ({ page }) => {
+    await page.goto("/");
+    await ready(page);
+    const listen = main(page).getByRole("button", { name: /^Listen to / });
+    await hydrated(listen);
+    await listen.click();
+    await expect(page.getByRole("dialog", { name: "Sign up to start listening" })).toBeVisible();
+  });
+
+  test("a dot changes the hero's book and moves nothing", async ({ page }) => {
+    await page.goto("/");
+    await ready(page);
+    const dots = main(page).getByRole("group", { name: "Choose a book" }).getByRole("button");
+    const third = (await dots.nth(2).getAttribute("aria-label"))!.replace(/^Show /, "");
+    const top = () => row(page, "New releases").evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+    const before = await top();
+
+    await hydrated(dots.nth(2));
+    await dots.nth(2).click();
+    await expect(main(page).getByRole("button", { name: `Listen to ${third}`, exact: true })).toBeVisible();
+    await expect(dots.nth(2)).toHaveAttribute("aria-current", "true");
+    // The new cover ends up in the middle of the carousel, and only it can be reached.
+    const covers = main(page).getByRole("region", { name: "Featured books" });
+    await expect(covers.getByRole("link")).toHaveCount(1);
+    await expect
+      .poll(async () => {
+        const outer = (await covers.boundingBox())!;
+        const inner = (await covers.getByRole("link").boundingBox())!;
+        return Math.abs(outer.x + outer.width / 2 - (inner.x + inner.width / 2));
+      })
+      .toBeLessThan(2);
+    expect(await top()).toBe(before);
+  });
+
+  test("Browse books moves focus to the first row heading", async ({ page, isMobile }) => {
+    test.skip(isMobile, "phones have no Browse books button: the books are right there");
     await page.goto("/");
     await ready(page);
     await main(page).getByRole("link", { name: "Browse books", exact: true }).click();
@@ -54,7 +90,7 @@ test.describe("signed out", () => {
 test.describe("listener", () => {
   test.use({ storageState: authFile("listener") });
 
-  test("sees the greeting and no hero", async ({ page }) => {
+  test("sees the greeting, not the landing headline", async ({ page }) => {
     await skipUnlessApi(page);
     await page.goto("/");
     await expect(main(page).getByRole("heading", { level: 1, name: "Welcome back, Ada" })).toBeVisible();
