@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { API_URL } from "../lib/env";
 import { axeViolations } from "./helpers/axe";
+import { mockAuthEndpoint } from "./helpers/mock-auth";
 import { EMPTY_STORAGE_STATE, isApiReachable, waitOutRateLimit } from "./helpers/auth";
 
 const API_DOWN = `API not reachable at ${API_URL}; start it with pnpm --filter @audiobook/api dev`;
@@ -9,21 +10,6 @@ const EXPIRED = "This reset link has expired";
 const SUCCESS = "Your password has been changed";
 const SUBMIT = "Change password";
 const VALID = "a-long-enough-password";
-
-/** Answers the reset request with a fixed status; the browser calls the API cross-origin, so CORS and the preflight are answered too. */
-async function mockReset(page: Page, baseURL: string, status: number, body: object = { status: true }) {
-  const cors = {
-    "access-control-allow-origin": new URL(baseURL).origin,
-    "access-control-allow-credentials": "true",
-    "access-control-allow-headers": "content-type",
-    "access-control-allow-methods": "POST, OPTIONS",
-  };
-  await page.route(RESET_ENDPOINT, (route) =>
-    route.request().method() === "OPTIONS"
-      ? route.fulfill({ status: 204, headers: cors })
-      : route.fulfill({ status, headers: cors, contentType: "application/json", body: JSON.stringify(body) }),
-  );
-}
 
 async function fillAndSubmit(page: Page, password: string, confirm = password) {
   const main = page.getByRole("main");
@@ -88,11 +74,12 @@ test.describe("page (no API needed)", () => {
   });
 
   test("a successful reset shows the success view with a link to sign in", async ({ page, baseURL }) => {
-    await mockReset(page, baseURL!, 200);
+    const sent = await mockAuthEndpoint(page, baseURL!, RESET_ENDPOINT, 200);
     await page.goto("/reset-password?token=abc");
     await fillAndSubmit(page, VALID);
     const main = page.getByRole("main");
     await expect(main.getByRole("heading", { level: 1, name: SUCCESS })).toBeFocused();
+    expect(sent).toEqual([{ newPassword: VALID, token: "abc" }]);
     await expect(main.getByText("Sign in with your new password.")).toBeVisible();
     await expect(main.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/sign-in");
     await expect(main.getByRole("button", { name: SUBMIT })).toHaveCount(0);
@@ -119,10 +106,11 @@ test.describe("page (no API needed)", () => {
   });
 
   test("axe is clean on the success view", async ({ page, baseURL }) => {
-    await mockReset(page, baseURL!, 200);
+    const sent = await mockAuthEndpoint(page, baseURL!, RESET_ENDPOINT, 200);
     await page.goto("/reset-password?token=abc");
     await fillAndSubmit(page, VALID);
     await expect(page.getByRole("heading", { level: 1, name: SUCCESS })).toBeFocused();
+    expect(sent).toEqual([{ newPassword: VALID, token: "abc" }]);
     expect(await axeViolations(page)).toEqual([]);
   });
 });

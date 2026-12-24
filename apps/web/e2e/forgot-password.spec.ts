@@ -2,29 +2,12 @@ import { expect, test, type Page } from "@playwright/test";
 import { API_URL } from "../lib/env";
 import { axeViolations } from "./helpers/axe";
 import { EMPTY_STORAGE_STATE, isApiReachable, waitOutRateLimit } from "./helpers/auth";
+import { mockAuthEndpoint } from "./helpers/mock-auth";
 import { E2E_USERS } from "./helpers/users";
 
 const API_DOWN = `API not reachable at ${API_URL}; start it with pnpm --filter @audiobook/api dev`;
 const RESET_ENDPOINT = /\/api\/auth\/request-password-reset/;
 const SEND = "Send reset link";
-
-// The browser calls the API cross-origin, so a fulfilled response needs the CORS headers (and the preflight an answer).
-const corsHeaders = (baseURL: string) => ({
-  "access-control-allow-origin": new URL(baseURL).origin,
-  "access-control-allow-credentials": "true",
-  "access-control-allow-headers": "content-type",
-  "access-control-allow-methods": "POST, OPTIONS",
-});
-
-/** Answers the reset request with a fixed status; the preflight is answered too. */
-async function mockReset(page: Page, baseURL: string, status: number, body: object = { status: true }) {
-  const CORS = corsHeaders(baseURL);
-  await page.route(RESET_ENDPOINT, (route) =>
-    route.request().method() === "OPTIONS"
-      ? route.fulfill({ status: 204, headers: CORS })
-      : route.fulfill({ status, headers: CORS, contentType: "application/json", body: JSON.stringify(body) }),
-  );
-}
 
 /** Submits the form. A 429 from the real API is waited out and the form resubmitted. */
 async function submitReal(page: Page, email: string) {
@@ -76,7 +59,7 @@ test.describe("page (no API needed)", () => {
   });
 
   test("a 429 shows the rate limit alert and no success view", async ({ page, baseURL }) => {
-    await mockReset(page, baseURL!, 429, { message: "Too many requests" });
+    await mockAuthEndpoint(page, baseURL!, RESET_ENDPOINT, 429, { message: "Too many requests" });
     await page.goto("/forgot-password");
     const main = page.getByRole("main");
     await main.getByLabel("Email").fill("ada@e2e.test");
@@ -109,7 +92,7 @@ test.describe("page (no API needed)", () => {
   });
 
   test("axe is clean on the success view", async ({ page, baseURL }) => {
-    await mockReset(page, baseURL!, 200);
+    await mockAuthEndpoint(page, baseURL!, RESET_ENDPOINT, 200);
     await page.goto("/forgot-password");
     await page.getByLabel("Email").fill("ada@e2e.test");
     await page.getByRole("button", { name: SEND }).click();

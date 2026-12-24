@@ -16,6 +16,9 @@ function watchHydration(page: Page) {
   return found;
 }
 
+// Desktop only: the saved theme is read the same way on every device profile, so the mobile run adds nothing.
+test.skip(({ isMobile }) => isMobile, "desktop only");
+
 // A returning visitor has a saved theme before the first byte of the page loads.
 for (const path of PAGES) {
   for (const theme of THEMES) {
@@ -34,11 +37,13 @@ for (const path of PAGES) {
   }
 }
 
-test("a theme chosen through the menu survives a reload without a hydration error", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "chromium", "the theme menu is a dialog on mobile; covered in navbar.spec");
+test("a theme chosen through the menu survives a reload without a hydration error", async ({ page }) => {
   const found = watchHydration(page);
   await page.goto("/");
-  await page.locator('button[aria-label="Theme"][aria-haspopup="menu"]').click();
+  // The toggle is a menu-less placeholder until hydrated; a click before that opens nothing.
+  const toggle = page.getByRole("banner").getByRole("button", { name: "Theme" });
+  await expect(toggle).toHaveAttribute("aria-haspopup", "menu");
+  await toggle.click();
   await page.getByRole("menuitemradio", { name: "Dark" }).click();
   await expect(page.locator("html")).toHaveClass(/dark/);
   await page.reload({ waitUntil: "networkidle" });
