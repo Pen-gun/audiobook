@@ -174,13 +174,72 @@ describe("VerifyEmailView", () => {
   ])("network view for %s; Try again verifies again", async (_name, first) => {
     first();
     resolveOk();
-    const user = userEvent.setup();
     render(tree("t"));
     expect(await screen.findByRole("heading", { name: "We couldn't verify your email" })).toBeInTheDocument();
     expect(screen.getByText("Check your connection and try again.")).toBeInTheDocument();
-    await user.dblClick(screen.getByRole("button", { name: "Try again" }));
+    // Two clicks on the same element before React re-renders: only one request may start.
+    const button = screen.getByRole("button", { name: "Try again" });
+    act(() => {
+      button.click();
+      button.click();
+    });
     expect(await screen.findByRole("heading", { name: "Your email is verified" })).toBeInTheDocument();
     expect(verifyEmail).toHaveBeenCalledTimes(2);
+  });
+
+  it("network view: the heading takes focus", async () => {
+    verifyEmail.mockRejectedValueOnce(new TypeError("fetch failed"));
+    render(tree("t"));
+    expect(await screen.findByRole("heading", { name: "We couldn't verify your email" })).toHaveFocus();
+  });
+
+  it("Try again shows the verifying view before the result", async () => {
+    verifyEmail.mockRejectedValueOnce(new TypeError("fetch failed"));
+    let finish!: (v: unknown) => void;
+    verifyEmail.mockImplementationOnce(() => new Promise((r) => (finish = r)) as never);
+    const user = userEvent.setup();
+    render(tree("t"));
+    await user.click(await screen.findByRole("button", { name: "Try again" }));
+    const busy = screen.getByRole("heading", { name: "Verifying your email…" });
+    expect(busy).not.toHaveFocus();
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+    await act(async () => finish({ data: { status: true }, error: null }));
+    expect(await screen.findByRole("heading", { name: "Your email is verified" })).toHaveFocus();
+  });
+
+  it("returning to an earlier token shows its result without verifying it again", async () => {
+    verifyEmail.mockResolvedValueOnce({ data: null, error: { status: 400 } } as never);
+    verifyEmail.mockResolvedValueOnce({ data: { status: true }, error: null } as never);
+    const { rerender } = render(tree("a"));
+    expect(await screen.findByRole("heading", { name: "This link has expired" })).toBeInTheDocument();
+    rerender(tree("b"));
+    expect(await screen.findByRole("heading", { name: "Your email is verified" })).toBeInTheDocument();
+    rerender(tree("a"));
+    expect(screen.getByRole("heading", { name: "This link has expired" })).toBeInTheDocument();
+    expect(verifyEmail).toHaveBeenCalledTimes(2);
+  });
+
+  it("returning to a token still in flight does not start a second request", async () => {
+    let finishA!: (v: unknown) => void;
+    verifyEmail.mockImplementationOnce(() => new Promise((r) => (finishA = r)) as never);
+    verifyEmail.mockResolvedValueOnce({ data: { status: true }, error: null } as never);
+    const { rerender } = render(tree("a"));
+    rerender(tree("b"));
+    await screen.findByRole("heading", { name: "Your email is verified" });
+    rerender(tree("a"));
+    expect(screen.getByRole("heading", { name: "Verifying your email…" })).toBeInTheDocument();
+    await act(async () => finishA({ data: null, error: { status: 400 } }));
+    expect(await screen.findByRole("heading", { name: "This link has expired" })).toBeInTheDocument();
+    expect(verifyEmail).toHaveBeenCalledTimes(2);
+  });
+
+  it("a failed auth refresh does not skip seeding the me query", async () => {
+    resolveOk();
+    server.use(http.get(`${API}/me`, () => ok(meOf(true))));
+    vi.spyOn(qc, "invalidateQueries").mockRejectedValue(new Error("refresh failed"));
+    render(tree("t"));
+    expect(await screen.findByRole("heading", { name: "Your email is verified" })).toBeInTheDocument();
+    expect(qc.getQueryData(qk.me)).toMatchObject({ user: { emailVerified: true } });
   });
 
   it("verifies a new token and ignores a late result for the old one", async () => {

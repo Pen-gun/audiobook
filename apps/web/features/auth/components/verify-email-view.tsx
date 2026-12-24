@@ -3,7 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { refreshAuthState } from "@/features/access-control/api/refresh-auth-state";
 import { meQueryFn, useMe } from "@/features/access-control/api/use-me";
@@ -62,56 +62,60 @@ function Recovery({ title, body, focus }: { title: string; body: string; focus: 
 
 export function VerifyEmailView({ token }: { token?: string }) {
   const qc = useQueryClient();
-  const [result, setResult] = useState<{ token: string; view: VerifyView } | null>(null);
-  const started = useRef<string | undefined>(undefined);
-  const current = useRef(token);
-  const busy = useRef(false);
+  // Every settled result, by token: returning to an earlier token shows its result, not a new request.
+  const [results, setResults] = useState<Record<string, VerifyView>>({});
+  // Tokens already sent (only the user's Try again may send one twice) and those awaiting a response.
+  const started = useRef(new Set<string>());
+  const inflight = useRef(new Set<string>());
 
-  async function verify(forToken: string) {
-    busy.current = true;
-    let view: VerifyView;
-    try {
-      const outcome = await authClient.verifyEmail({ query: { token: forToken } });
-      view = verifyViewFor(outcome);
-    } catch {
-      view = verifyViewFor("throw");
-    }
-    if (current.current !== forToken) return; // a newer token took over; drop this result
-    if (view === "success") {
+  const verify = useCallback(
+    async (forToken: string) => {
+      inflight.current.add(forToken);
       try {
-        await refreshAuthState(qc);
-        qc.setQueryData(qk.me, await meQueryFn());
-      } catch {
-        // best effort: the email is verified either way
+        let view: VerifyView;
+        try {
+          view = verifyViewFor(await authClient.verifyEmail({ query: { token: forToken } }));
+        } catch {
+          view = verifyViewFor("throw");
+        }
+        if (view === "success") {
+          // Two best-effort steps: the email is verified either way, and one failing must not skip the other.
+          try {
+            await refreshAuthState(qc);
+          } catch {
+            // ignored
+          }
+          try {
+            qc.setQueryData(qk.me, await meQueryFn());
+          } catch {
+            // ignored
+          }
+        }
+        setResults((r) => ({ ...r, [forToken]: view }));
+      } finally {
+        inflight.current.delete(forToken);
       }
-      if (current.current !== forToken) return;
-    }
-    busy.current = false;
-    setResult({ token: forToken, view });
-  }
+    },
+    [qc],
+  );
 
-  // Once per token. No cleanup flag: under StrictMode the first effect's response is the only one.
+  // Once per token, even under StrictMode's double effect and when navigating back to an earlier token.
   useEffect(() => {
-    current.current = token;
-    if (!token) {
-      started.current = undefined;
-      return;
-    }
-    if (started.current === token) return;
-    started.current = token;
+    if (!token || started.current.has(token)) return;
+    started.current.add(token);
     void verify(token);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- verify only reads refs and qc
-  }, [token]);
+  }, [token, verify]);
 
   function retry() {
-    if (!token || busy.current) return;
-    setResult(null);
+    if (!token || inflight.current.has(token)) return;
+    setResults((r) => Object.fromEntries(Object.entries(r).filter(([t]) => t !== token)));
     void verify(token);
   }
 
-  const view: VerifyView = !token ? "incomplete" : result?.token === token ? result.view : "verifying";
+  const settled = token ? results[token] : undefined;
+  const view: VerifyView = !token ? "incomplete" : (settled ?? "verifying");
   // Focus the heading only when a verification result replaces the busy view.
-  const focus = view !== "verifying" && result !== null;
+  const focus = settled !== undefined;
 
   if (view === "verifying") {
     return (
