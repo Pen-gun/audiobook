@@ -14,6 +14,10 @@ type BookTileProps = {
    * only from a client component (a server parent must omit it).
    */
   onPlay?: () => void;
+  /** The play button's accessible name. Defaults to `Play {title}`. */
+  playLabel?: string;
+  /** The play button shows its spinner. */
+  playLoading?: boolean;
   size?: "row" | "grid";
 };
 
@@ -26,7 +30,7 @@ const widthClass = {
 const lift =
   "transition-transform duration-base ease-standard motion-safe:pointer-fine:group-hover:-translate-y-0.5";
 
-export function BookTile({ book, progress, onPlay, size = "row" }: BookTileProps) {
+export function BookTile({ book, progress, onPlay, playLabel, playLoading, size = "row" }: BookTileProps) {
   const percent = progress === undefined ? undefined : Math.round(Math.min(Math.max(progress, 0), 1) * 100);
 
   return (
@@ -76,7 +80,13 @@ export function BookTile({ book, progress, onPlay, size = "row" }: BookTileProps
           )}
         >
           <div className="pointer-events-auto absolute right-2 bottom-2 transition-opacity duration-base ease-standard pointer-fine:opacity-0 pointer-fine:group-focus-within:opacity-100 pointer-fine:group-hover:opacity-100 pointer-coarse:hidden">
-            <PlayButton size="sm" playing={false} label={`Play ${book.title}`} onClick={onPlay} />
+            <PlayButton
+              size="sm"
+              playing={false}
+              loading={playLoading}
+              label={playLabel ?? `Play ${book.title}`}
+              onClick={onPlay}
+            />
           </div>
         </div>
       ) : null}

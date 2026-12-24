@@ -53,6 +53,11 @@ describe("BookTile", () => {
     expect(onPlay).toHaveBeenCalledTimes(1);
   });
 
+  it("play button takes a custom label and a loading state", () => {
+    render(<BookTile book={bookFixture} onPlay={vi.fn()} playLabel="Resume Moby-Dick" playLoading />);
+    expect(screen.getByRole("button", { name: "Resume Moby-Dick" })).toHaveAttribute("aria-busy", "true");
+  });
+
   it("skeleton uses motion-safe pulse", () => {
     const { container } = render(<BookTileSkeleton />);
     expect(container.firstElementChild).toHaveClass("motion-safe:animate-pulse");

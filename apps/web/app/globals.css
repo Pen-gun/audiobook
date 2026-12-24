@@ -101,6 +101,7 @@
   --radius-lg: 12px;
 
   --shadow-popover: 0 8px 24px -8px rgb(0 0 0 / 0.18);
+  --shadow-cover: 0 12px 32px -12px rgb(0 0 0 / 0.35);
 
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --ease-out-slow: cubic-bezier(0.4, 0, 1, 1);

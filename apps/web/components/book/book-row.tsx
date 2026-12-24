@@ -43,7 +43,7 @@ export function BookRow({ title, href, children, headingId }: BookRowProps) {
   return (
     <section aria-labelledby={headingId}>
       <div className="mb-3 flex items-center justify-between gap-4">
-        <h2 id={headingId} className="text-h2">
+        <h2 id={headingId} tabIndex={-1} className="text-h2">
           {title}
         </h2>
         <div className="flex items-center gap-2">
