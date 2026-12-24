@@ -13,6 +13,9 @@ function requireEnv(name: string): string {
 //   listener   the-silent-signal  player.spec.ts (resets it, then asserts it grows)
 //   moderator  the-silent-signal  player-engine.spec.ts, player-layout.spec.ts, sign-out.spec.ts (fresh session)
 //   moderator  harbor-lights      home.spec.ts "continue listening" only
+//   listener   roots-and-circuits  book.spec.ts (progress, plus its library item, review and bookmarks; all cleaned up)
+//   listener   harbor-lights       library.spec.ts (progress, plus its library item; saved items are removed afterwards)
+//   moderator  roots-and-circuits  book.spec.ts removes the listener's review (writes no progress)
 //   admin      nothing: SUPER_ADMIN_* can be a developer's own account, so no spec may change its listening history.
 export const E2E_USERS = {
   listener: { email: "listener@e2e.test", password: PASSWORD, name: "Ada Listener" },
