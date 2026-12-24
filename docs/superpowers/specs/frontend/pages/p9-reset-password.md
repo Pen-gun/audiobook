@@ -45,7 +45,7 @@ This is where the reset email lands. The person sets a new password, then signs 
 | Invalid or expired token (`INVALID_TOKEN`, `TOKEN_EXPIRED`, any 400/401), a `?error=INVALID_TOKEN` param, or a missing `token` | h1 **This reset link has expired** · **Reset links work once and expire after a while. Request a new one.** · **Request a new link** → `/forgot-password` |
 | 429 / network | `FormAlert` (P5's `authErrorMessage(err, "reset")`) |
 
-**Flow:** `authClient.resetPassword({ newPassword, token })`. Success → success view, with focus on its h1.
+**Flow:** `authClient.resetPassword({ newPassword, token })`. Success → success view, with focus on its h1. The API ends every session of the user on a reset, so success also clears the client identity with `applyIdentity(qc, null)`: the navbar shows Sign in and `/sign-in` does not bounce to `/`.
 
 ## Data
 

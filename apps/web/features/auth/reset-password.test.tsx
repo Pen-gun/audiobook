@@ -1,7 +1,10 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render as rtlRender, screen, waitFor } from "@testing-library/react";
+import type { ReactElement } from "react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { authClient } from "@/lib/auth-client";
+import { qk } from "@/lib/query-keys";
 import { OFFLINE } from "@/lib/unwrap";
 
 vi.mock("@/lib/auth-client", () => ({ authClient: { resetPassword: vi.fn() } }));
@@ -9,6 +12,11 @@ vi.mock("@/lib/auth-client", () => ({ authClient: { resetPassword: vi.fn() } }))
 import ResetPasswordPage, { metadata } from "@/app/(auth)/reset-password/page";
 import { ResetPasswordForm } from "./components/reset-password-form";
 import { resetPasswordSchema } from "./schemas";
+
+let qc: QueryClient;
+function render(ui: ReactElement) {
+  return rtlRender(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>);
+}
 
 const reset = vi.mocked(authClient.resetPassword);
 const SUBMIT = "Change password";
@@ -29,6 +37,7 @@ async function submit(user: ReturnType<typeof userEvent.setup>, password = GOOD,
 const heading = (name: string) => screen.getByRole("heading", { level: 1, name });
 
 beforeEach(() => {
+  qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   vi.clearAllMocks();
   reset.mockReset();
 });
@@ -133,6 +142,24 @@ describe("ResetPasswordForm", () => {
     expect(screen.getByText("Sign in with your new password.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/sign-in");
     expect(screen.queryByLabelText("New password")).toBeNull();
+  });
+
+  it("clears the signed-in identity on success, since the API ended every session", async () => {
+    reset.mockResolvedValue({ data: { status: true }, error: null } as never);
+    qc.setQueryData(qk.me, { user: { id: "u1" }, roles: [] });
+    const { user } = setup("tok123");
+    await submit(user);
+    await screen.findByRole("heading", { level: 1, name: "Your password has been changed" });
+    expect(qc.getQueryData(qk.me)).toBeNull();
+  });
+
+  it("keeps the identity when the reset fails", async () => {
+    reset.mockResolvedValue({ data: null, error: { status: 429, message: "Too many" } } as never);
+    qc.setQueryData(qk.me, { user: { id: "u1" }, roles: [] });
+    const { user } = setup("tok123");
+    await submit(user);
+    await waitFor(() => expect(reset).toHaveBeenCalled());
+    expect(qc.getQueryData(qk.me)).toEqual({ user: { id: "u1" }, roles: [] });
   });
 
   it.each([

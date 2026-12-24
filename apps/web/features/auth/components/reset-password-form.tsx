@@ -1,11 +1,13 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { FormField } from "@/components/form/form-field";
 import { Button } from "@/components/ui/button";
+import { applyIdentity } from "@/features/access-control/api/apply-identity";
 import { authClient } from "@/lib/auth-client";
 import { authErrorMessage } from "../auth-error";
 import { passwordLengthError, resetPasswordSchema, type ResetPasswordValues } from "../schemas";
@@ -21,6 +23,7 @@ export function ResetPasswordForm({ token }: { token: string | undefined }) {
   const [message, setMessage] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const busy = useRef(false);
+  const qc = useQueryClient();
 
   // No defaultValues: a "" default would overwrite a value the browser autofilled before hydration.
   const {
@@ -53,6 +56,8 @@ export function ResetPasswordForm({ token }: { token: string | undefined }) {
     } catch (err) {
       return fail(err);
     }
+    // The API ended every session of this user, this browser's included: show Sign in, not a stale identity.
+    applyIdentity(qc, null);
     busy.current = false;
     setPending(false);
     setView("done");
