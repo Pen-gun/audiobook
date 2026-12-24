@@ -1,8 +1,7 @@
 import { HydrationBoundary } from "@tanstack/react-query";
 import type { Metadata } from "next";
 import { HomeView } from "@/features/home/components/home-view";
-import type { HomeData } from "@/lib/api-types";
-import { qk } from "@/lib/query-keys";
+import { homeQuery } from "@/features/home/home-query";
 import { prefetchDehydrated } from "@/lib/server/prefetch";
 import { getServerMe } from "@/lib/server/session";
 
@@ -13,8 +12,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function Page() {
-  const me = await getServerMe();
-  const state = await prefetchDehydrated<HomeData>(qk.home, "/api/home");
+  const [me, state] = await Promise.all([getServerMe(), prefetchDehydrated(homeQuery)]);
   return (
     <HydrationBoundary state={state}>
       <HomeView me={me} />

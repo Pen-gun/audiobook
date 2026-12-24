@@ -18,6 +18,8 @@ vi.mock("@/lib/server/session", () => ({ getServerMe: async () => h.me }));
 
 import Page, { generateMetadata } from "@/app/(main)/page";
 import { meQueryFn } from "@/features/access-control/api/use-me";
+import { homeQuery } from "@/features/home/home-query";
+import { prefetchDehydrated } from "@/lib/server/prefetch";
 
 const ada = { user: { id: "u1", name: "Ada Lovelace", email: "a@e2e.test", image: null }, roles: [] };
 const home = {
@@ -99,6 +101,20 @@ describe("home page", () => {
     await waitFor(() => expect(qc.getQueryData(qk.me)).toEqual(me));
     expect(qc.getQueryData(qk.home)).toEqual(home);
     expect(screen.getByRole("heading", { name: "New releases" })).toBeInTheDocument();
+  });
+});
+
+describe("prefetchDehydrated", () => {
+  it("returns no dehydrated queries when the fetch fails", async () => {
+    server.use(http.get(`${API}/home`, () => fail(500, "boom")));
+    const state = await prefetchDehydrated(homeQuery);
+    expect(state.queries).toEqual([]);
+  });
+
+  it("dehydrates the data under the definition's key when it succeeds", async () => {
+    server.use(http.get(`${API}/home`, () => ok(home)));
+    const state = await prefetchDehydrated(homeQuery);
+    expect(state.queries.map((q) => [q.queryKey, q.state.data])).toEqual([[qk.home, home]]);
   });
 });
 
