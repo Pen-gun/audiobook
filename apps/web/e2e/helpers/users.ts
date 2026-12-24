@@ -17,6 +17,8 @@ function requireEnv(name: string): string {
 //   listener   harbor-lights       library.spec.ts (progress, plus its library item; saved items are removed afterwards)
 //   moderator  roots-and-circuits  book.spec.ts removes the listener's review (writes no progress)
 //   admin      nothing: SUPER_ADMIN_* can be a developer's own account, so no spec may change its listening history.
+// The admin specs make their own records (names starting "e2e ", see helpers/admin.ts) and change roles and bans
+// only on their throwaway accounts (e2e+throwaway-<spec>@e2e.test), never on the fixtures below.
 export const E2E_USERS = {
   listener: { email: "listener@e2e.test", password: PASSWORD, name: "Ada Listener" },
   unverified: { email: "unverified@e2e.test", password: PASSWORD, name: "Una Verified" },

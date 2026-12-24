@@ -91,12 +91,14 @@ test.describe("super admin", () => {
     await expect(save).toBeDisabled();
 
     await main(page).getByRole("link", { name: "Users" }).click();
-    await expect(row(page, user.email)).toBeVisible();
-    // A link pressed right after typing still opens: the search must not write its URL over the navigation.
-    await main(page).getByRole("searchbox").fill("e2e+throwaway-users");
+    await main(page).getByRole("searchbox").fill(user.email);
+    await expect(page).toHaveURL(/\?q=/);
+    await expect(table(page).getByRole("link")).toHaveCount(1);
     await expect(row(page, user.email)).toContainText(ROLE);
     await expect(row(page, user.email)).toContainText("Listener");
-    await row(page, user.email).getByRole("link").click({ delay: 60 }); // a person's press
+    // A link pressed right after typing still opens: the search must not write its URL over the navigation.
+    await main(page).getByRole("searchbox").fill("e2e+throwaway-users");
+    await row(page, user.email).getByRole("link").click();
     await expect(page).toHaveURL(new RegExp(`/admin/users/${user.id}$`));
     await roles.getByRole("checkbox", { name: ROLE }).click();
     await save.click();
