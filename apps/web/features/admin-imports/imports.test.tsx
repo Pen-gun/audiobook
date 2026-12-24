@@ -1,6 +1,6 @@
 import type { ImportJob } from "@audiobook/shared";
 import type { InfiniteData } from "@tanstack/react-query";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, http } from "msw";
 import { toast } from "sonner";
@@ -69,7 +69,9 @@ describe("LibriVox search", () => {
 
   it("says when nothing matches", async () => {
     setup({ url: "?q=zzz", results: [] });
-    expect(await screen.findByText('Nothing on LibriVox matches "zzz".')).toBeInTheDocument();
+    const text = 'Nothing on LibriVox matches "zzz".';
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(text));
+    expect(screen.getAllByText(text)).toHaveLength(2); // once to read, once announced
   });
 
   it("LIBRIVOX_UNAVAILABLE: says so after one request, and tries again on demand", async () => {
@@ -102,11 +104,19 @@ describe("starting an import", () => {
     const { started, qc } = setup({ url: "?q=dumas" });
     const cells = await row();
     const button = cells.getByRole("button", { name: "Import The Count of Monte Cristo" });
+    button.focus();
     fireEvent.click(button);
     fireEvent.click(button);
     expect(await cells.findByText("Starting…")).toBeInTheDocument();
+    // The same element all along, so focus never drops out of the row, and one live region for all rows.
+    expect(button).toHaveFocus();
+    expect(screen.getByRole("status")).toHaveTextContent("Starting…: The Count of Monte Cristo");
     expect(await cells.findByText("Queued")).toBeInTheDocument();
-    expect(cells.queryByRole("button")).not.toBeInTheDocument();
+    expect(button).toHaveFocus();
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    expect(button).toHaveAccessibleName("Queued: The Count of Monte Cristo");
+    expect(screen.getByRole("status")).toHaveTextContent("Queued: The Count of Monte Cristo");
+    fireEvent.click(button);
     expect(await screen.findByText("Import started.")).toBeInTheDocument();
     expect(started).toEqual([{ externalId: "4711", copyToStorage: false }]);
     const list = qc.getQueryData<InfiniteData<{ items: ImportJob[] }>>(qk.admin.imports.list);
@@ -164,18 +174,38 @@ describe("starting an import", () => {
     setup({ url: "?q=dumas", results: [result({ alreadyImported: true })] });
     const cells = await row();
     expect(cells.getByText("Imported")).toBeInTheDocument();
-    expect(cells.queryByRole("button")).not.toBeInTheDocument();
+    expect(cells.getByRole("button")).toHaveAttribute("aria-disabled", "true");
   });
 
   it.each([
     ["QUEUED", "Queued"],
     ["RUNNING", "Queued"],
-    ["DONE", "Imported"],
   ] as const)("a recording with a %s job cannot be started again", async (status, text) => {
-    setup({ url: "?q=dumas", jobs: [job({ status, bookId: status === "DONE" ? "b1" : null })] });
+    setup({ url: "?q=dumas", jobs: [job({ status })] });
     const cells = await row();
     expect(await cells.findByText(text)).toBeInTheDocument();
-    expect(cells.queryByRole("button")).not.toBeInTheDocument();
+    expect(cells.getByRole("button")).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("a book that was imported once and then deleted can be imported again", async () => {
+    const { reads, started } = setup({ url: "?q=dumas", jobs: [job({ status: "DONE", bookId: "deleted" })] });
+    const cells = await row();
+    await waitFor(() => expect(reads.jobs).toBe(1));
+    await screen.findByText("Done");
+    await userEvent.click(cells.getByRole("button", { name: /^Import / }));
+    await waitFor(() => expect(started).toHaveLength(1));
+  });
+
+  it("a finished job marks its recording as imported in the results on screen", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    const { db } = setup({ url: "?q=dumas", jobs: [job({ status: "RUNNING" })] });
+    const settle = () => act(() => new Promise((r) => setTimeout(r, 60)));
+    await settle();
+    db.jobs = [job({ status: "DONE", bookId: "b1" })];
+    await act(async () => void vi.advanceTimersByTime(5000));
+    await settle();
+    vi.useRealTimers();
+    expect((await row()).getByText("Imported")).toBeInTheDocument();
   });
 
   it("a failed import can be started again", async () => {
@@ -201,6 +231,37 @@ describe("starting an import", () => {
     expect(document.querySelectorAll("[data-sonner-toast]")).toHaveLength(1);
     // Someone else started it: their job belongs in the list below.
     await waitFor(() => expect(reads.jobs).toBeGreaterThan(1));
+  });
+
+  it("after ALREADY_IMPORTED, a job that turns up in the list says more than the remembered answer", async () => {
+    let refused = false;
+    setup({
+      url: "?q=dumas",
+      handlers: [
+        http.post(`${API}/admin/imports`, () => {
+          refused = true;
+          return fail(409, "Already", "ALREADY_IMPORTED");
+        }),
+        http.get(`${API}/admin/imports`, () => ok({ items: refused ? [job({ status: "RUNNING" })] : [], nextCursor: null })),
+      ],
+    });
+    const cells = await row();
+    await userEvent.click(cells.getByRole("button"));
+    expect(await cells.findByText("Queued")).toBeInTheDocument();
+    expect(cells.queryByText("Imported")).not.toBeInTheDocument();
+  });
+
+  it("a new search forgets a remembered ALREADY_IMPORTED", async () => {
+    setup({
+      url: "?q=dumas",
+      handlers: [http.post(`${API}/admin/imports`, () => fail(409, "Already", "ALREADY_IMPORTED"))],
+    });
+    const cells = await row();
+    await userEvent.click(cells.getByRole("button"));
+    expect(await cells.findByText("Imported")).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 5));
+    await userEvent.click(screen.getByRole("button", { name: "Search" }));
+    expect(await cells.findByText("Import")).toBeInTheDocument();
   });
 
   it("any other failure puts Import back and toasts once", async () => {
