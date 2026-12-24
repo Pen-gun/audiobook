@@ -4,6 +4,10 @@ import { hasCode, toastError } from "@/features/admin/mutation-helpers";
 import type { AdminRole } from "@/lib/api-types";
 import { qk } from "@/lib/query-keys";
 
+export const ROLE_WRITES = ["admin", "roles", "write"];
+/** One key per role, null for a new one, so a save is only held back by a save of the same role. */
+export const roleWriteKey = (id: string | null) => [...ROLE_WRITES, id ?? "new"];
+
 /** Same order as the API: built-in roles first, then by name. */
 const byApiOrder = (a: AdminRole, b: AdminRole) =>
   Number(b.isSystem) - Number(a.isSystem) || a.name.localeCompare(b.name);

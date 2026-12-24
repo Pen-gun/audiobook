@@ -2,6 +2,7 @@ import { dehydrate, HydrationBoundary, QueryClient } from "@tanstack/react-query
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { SignedInOnly } from "@/features/access-control/components/signed-in-only";
 import { LibraryView } from "@/features/library/components/library-view";
 import { SHELVES } from "@/features/library/shelves";
 import { qk } from "@/lib/query-keys";
@@ -25,7 +26,9 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
     <HydrationBoundary state={dehydrate(qc)}>
       {/* nuqs reads the URL with useSearchParams, which needs a boundary for the static shell. */}
       <Suspense>
-        <LibraryView />
+        <SignedInOnly>
+          <LibraryView />
+        </SignedInOnly>
       </Suspense>
     </HydrationBoundary>
   );

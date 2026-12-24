@@ -21,18 +21,27 @@ export function UsersView() {
   const stale = list.isPlaceholderData;
   const loading = list.isPending || (stale && users.length === 0);
 
+  const none = q ? `No users match "${q}".` : "No users yet.";
+  // Empty while a search loads, so the same outcome is announced again afterwards.
+  const status =
+    loading || stale || !list.data
+      ? ""
+      : users.length === 0
+        ? none
+        : `${users.length} ${users.length === 1 ? "user" : "users"} shown`;
+
   return (
     <>
       <UserSearch q={q} setQ={setQ} />
       <p role="status" className="sr-only">
-        {loading || stale || users.length === 0 ? "" : `${users.length} ${users.length === 1 ? "user" : "users"} shown`}
+        {status}
       </p>
       <div className={cn("mt-6 transition-opacity duration-base ease-standard", stale && "opacity-50")}>
         {list.isError && !list.data ? (
           <SectionError message="We couldn't load users." onRetry={() => void list.refetch()} />
         ) : !loading && users.length === 0 ? (
           <div className="flex flex-col items-start gap-3 py-6">
-            <p className="text-body">{q ? `No users match "${q}".` : "No users yet."}</p>
+            <p className="text-body">{none}</p>
             {q ? (
               <Button variant="secondary" onClick={() => void setQ(null)}>
                 Clear search

@@ -1,7 +1,7 @@
 import type { AdminUser, Me, Permissions } from "@audiobook/shared";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
-import { http } from "msw";
+import { http, type RequestHandler } from "msw";
 import { withNuqsTestingAdapter, type UrlUpdateEvent } from "nuqs/adapters/testing";
 import type { ReactElement, ReactNode } from "react";
 import { makeQueryClient } from "@/lib/query-client";
@@ -35,7 +35,21 @@ const SUPER: Permissions = { isSuperAdmin: true, permissions: [] };
  */
 export function renderAdmin(
   ui: ReactElement,
-  { me = adminMe, permissions = SUPER, url = "" }: { me?: Me; permissions?: Permissions; url?: string } = {},
+  {
+    me = adminMe,
+    permissions = SUPER,
+    url = "",
+    handlers = [],
+    seed,
+  }: {
+    me?: Me;
+    permissions?: Permissions;
+    url?: string;
+    /** Answer instead of the defaults from the first request on. */
+    handlers?: RequestHandler[];
+    /** Fills the cache before the first render. */
+    seed?: (qc: QueryClient) => void;
+  } = {},
 ) {
   const access = { permissions };
   const calls = { permissions: 0 };
@@ -46,9 +60,11 @@ export function renderAdmin(
       return ok(access.permissions);
     }),
   );
+  server.use(...handlers);
   const qc = makeQueryClient({ onBanned: () => {}, retryDelay: 1 });
   qc.setQueryData(qk.me, me);
   qc.setQueryData(qk.permissions, permissions);
+  seed?.(qc);
   const updates: UrlUpdateEvent[] = [];
   const Nuqs = withNuqsTestingAdapter({ searchParams: url, hasMemory: true, onUrlUpdate: (e) => updates.push(e) });
   const wrapper = ({ children }: { children: ReactNode }) => (

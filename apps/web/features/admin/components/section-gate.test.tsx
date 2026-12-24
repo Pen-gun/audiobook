@@ -6,17 +6,22 @@ import { qk } from "@/lib/query-keys";
 import { client } from "@/lib/rpc";
 import { unwrap } from "@/lib/unwrap";
 import { renderAdmin } from "@/test/admin";
+import { beginSessionEnd } from "@/lib/session-end";
 import { API, fail } from "@/test/msw/envelope";
 import { server } from "@/test/msw/server";
 import { SectionGate } from "./section-gate";
 
-const replace = vi.hoisted(() => vi.fn());
-vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }), usePathname: () => "/admin/roles" }));
+const { replace, refresh, router } = vi.hoisted(() => {
+  const replace = vi.fn();
+  const refresh = vi.fn();
+  return { replace, refresh, router: { replace, refresh } };
+});
+vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => "/admin/roles" }));
 
 const both = { isSuperAdmin: false, permissions: ["user:read" as const, "role:manage" as const] };
 
 describe("SectionGate", () => {
-  beforeEach(() => replace.mockClear());
+  beforeEach(() => vi.clearAllMocks());
 
   it("shows the section to someone who may open it", () => {
     renderAdmin(<SectionGate section="roles">content</SectionGate>, { permissions: both });
@@ -60,5 +65,45 @@ describe("SectionGate", () => {
     );
     view.access.permissions = { isSuperAdmin: false, permissions: ["user:read"] };
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/admin/users"));
+  });
+
+  it("a plain 401 (a ban or an ended session) forgets the user and asks the server page again", async () => {
+    function Users() {
+      const users = useQuery({
+        queryKey: ["admin", "users", null],
+        queryFn: () => unwrap(client.api.admin.users.$get({ query: {} })),
+      });
+      return <p>{users.data ? "names" : ""}</p>;
+    }
+    const { qc } = renderAdmin(
+      <SectionGate section="users">
+        <Users />
+      </SectionGate>,
+      {
+        handlers: [
+          http.get(`${API}/admin/users`, () => fail(401, "Unauthorized")),
+          http.get(`${API}/me`, () => fail(401, "Unauthorized")),
+        ],
+        seed: (qc) => {
+          qc.setQueryData(["admin", "users", null], { items: [], nextCursor: null });
+          qc.setQueryData(["admin", "roles"], ["left over"]);
+        },
+      },
+    );
+    expect(screen.getByText("names")).toBeInTheDocument();
+    await act(() => qc.invalidateQueries({ queryKey: ["admin", "users"] }));
+    await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText("names")).not.toBeInTheDocument();
+    expect(qc.getQueryData(["admin", "roles"])).toBeUndefined();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("leaves a sign-out that is under way alone", async () => {
+    const undo = beginSessionEnd();
+    const { qc } = renderAdmin(<SectionGate section="roles">content</SectionGate>);
+    act(() => void qc.setQueryData(qk.me, null));
+    await waitFor(() => expect(screen.queryByText("content")).not.toBeInTheDocument());
+    expect(refresh).not.toHaveBeenCalled();
+    undo();
   });
 });

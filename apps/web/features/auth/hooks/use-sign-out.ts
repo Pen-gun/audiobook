@@ -7,6 +7,7 @@ import { applyIdentity } from "@/features/access-control/api/apply-identity";
 import { holdProgressSync } from "@/features/player/hooks/use-progress-sync";
 import { authClient } from "@/lib/auth-client";
 import { leaveTo } from "@/lib/navigation";
+import { beginSessionEnd } from "@/lib/session-end";
 
 /**
  * Saves the player's progress while the session still allows it, signs out, clears the cached identity
@@ -25,11 +26,13 @@ export function useSignOut(): { signOut: () => Promise<void>; pending: boolean }
     inFlight.current = true;
     setPending(true);
     const resumeSync = await holdProgressSync();
+    const resumeSession = beginSessionEnd();
     try {
       const result = await authClient.signOut();
       if (result?.error) throw new Error(result.error.message || "Couldn't sign out");
     } catch (error) {
       resumeSync();
+      resumeSession();
       toast.error(error instanceof Error && error.message ? error.message : "Couldn't sign out");
       inFlight.current = false;
       setPending(false);

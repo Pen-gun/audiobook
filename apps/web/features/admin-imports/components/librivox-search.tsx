@@ -15,10 +15,11 @@ import { hasCode } from "@/features/admin/mutation-helpers";
 import { stacked } from "@/features/admin/stacked-table";
 import { clean } from "@/features/search/browse-query";
 import type { ImportJob, LibrivoxSearchResult } from "@/lib/api-types";
+import { isActive } from "../api/use-import-jobs";
 import { useLibrivoxSearch } from "../api/use-librivox-search";
 import { isStarting, useStartImport, useStartingIds } from "../api/use-start-import";
 import { titleMemo } from "../title-memo";
-import { ResultRow, type RowState } from "./result-row";
+import { ResultRow, WORDS, type RowState } from "./result-row";
 
 const Q_MAX = 200;
 const SKELETON_ROWS = 5;
@@ -78,23 +79,31 @@ function ResultsTable({ children, busy = false }: { children: React.ReactNode; b
   );
 }
 
+/** The API's answer to a start request, for when nothing newer says more. `at` is this browser's clock. */
+type Outcome = { state: "queued" | "imported"; at: number };
+
 /**
- * What a result's last column shows. The job list (newest first) is ahead of the search result, which knows
- * finished books only and is as old as the search.
+ * What a result's last column shows, by who knows best:
+ * - a request on its way, then a job that is queued or running;
+ * - the search result, which knows whether the book exists now. An old finished job does not: its book may
+ *   have been deleted since. (When a job finishes here, useJobTransitions marks the results on screen.)
+ * - a job that failed can be started again;
+ * - last, the remembered answer. "Already imported" counts only until the next search.
  */
 function rowState(
   result: LibrivoxSearchResult,
+  searchedAt: number,
   starting: readonly string[],
   jobs: readonly ImportJob[],
-  outcome: "queued" | "imported" | undefined,
+  outcome: Outcome | undefined,
 ): RowState {
   if (starting.includes(result.externalId)) return "starting";
-  if (result.alreadyImported || outcome === "imported") return "imported";
   const job = jobs.find((j) => j.externalId === result.externalId);
-  if (!job) return outcome ?? "import";
-  if (job.status === "FAILED") return "import";
-  if (job.status === "DONE") return job.bookId ? "imported" : "import";
-  return "queued";
+  if (job && isActive(job)) return "queued";
+  if (result.alreadyImported) return "imported";
+  if (job?.status === "FAILED") return "import";
+  if (outcome?.state === "imported" && outcome.at >= searchedAt) return "imported";
+  return !job && outcome?.state === "queued" ? "queued" : "import";
 }
 
 /** Search LibriVox and start imports. `jobs` are the known import jobs, newest first. */
@@ -108,7 +117,9 @@ export function LibrivoxSearch({ jobs }: { jobs: readonly ImportJob[] }) {
   const starting = useStartingIds();
   const [copyToStorage, setCopyToStorage] = useState(false);
   // What the API answered per recording, for when the job list does not have it.
-  const [outcomes, setOutcomes] = useState<ReadonlyMap<string, "queued" | "imported">>(new Map());
+  const [outcomes, setOutcomes] = useState<ReadonlyMap<string, Outcome>>(new Map());
+  // The recording last acted on: its state is what the live region tells.
+  const [acted, setActed] = useState<string | null>(null);
 
   function onSearch(next: string) {
     if (next === q) void search.refetch({ cancelRefetch: false });
@@ -118,7 +129,9 @@ export function LibrivoxSearch({ jobs }: { jobs: readonly ImportJob[] }) {
   async function importBook({ externalId, title }: LibrivoxSearchResult) {
     if (isStarting(qc, externalId)) return;
     titleMemo.set(externalId, title);
-    const settle = (outcome: "queued" | "imported") => setOutcomes((old) => new Map(old).set(externalId, outcome));
+    setActed(externalId);
+    const settle = (state: Outcome["state"]) =>
+      setOutcomes((old) => new Map(old).set(externalId, { state, at: Date.now() }));
     try {
       await start.mutateAsync({ externalId, copyToStorage });
       settle("queued");
@@ -127,8 +140,24 @@ export function LibrivoxSearch({ jobs }: { jobs: readonly ImportJob[] }) {
     }
   }
 
+  const stateOf = (result: LibrivoxSearchResult) =>
+    rowState(result, search.dataUpdatedAt, starting, jobs, outcomes.get(result.externalId));
+  const nothing = `Nothing on LibriVox matches "${q}".`;
+  const actedResult = search.data?.find((r) => r.externalId === acted);
+  const actedState = actedResult && stateOf(actedResult);
+  const announcement =
+    q !== null && search.data?.length === 0 && !search.isFetching
+      ? nothing
+      : actedResult && actedState && actedState !== "import"
+        ? `${WORDS[actedState]}: ${actedResult.title}`
+        : "";
+
   return (
     <section aria-label="Search LibriVox" className="flex flex-col gap-6">
+      {/* One live region for the search and all of its rows. */}
+      <p role="status" className="sr-only">
+        {announcement}
+      </p>
       <SearchForm q={q} searching={search.isFetching} onSearch={onSearch} />
       {q === null ? (
         <p className="text-body text-muted-foreground">Search for a title or author to see what&apos;s available.</p>
@@ -152,14 +181,14 @@ export function LibrivoxSearch({ jobs }: { jobs: readonly ImportJob[] }) {
           ))}
         </ResultsTable>
       ) : search.data.length === 0 ? (
-        <p role="status" className="text-body">{`Nothing on LibriVox matches "${q}".`}</p>
+        <p className="text-body">{nothing}</p>
       ) : (
         <ResultsTable>
           {search.data.map((result) => (
             <ResultRow
               key={result.externalId}
               result={result}
-              state={rowState(result, starting, jobs, outcomes.get(result.externalId))}
+              state={stateOf(result)}
               onImport={() => void importBook(result)}
             />
           ))}

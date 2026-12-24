@@ -1,5 +1,6 @@
 "use client";
 
+import { useIsMutating } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 import { useQueryState } from "nuqs";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -10,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { AdminPageHeader } from "@/features/admin/components/admin-page-header";
 import { focusPageHeading } from "@/features/admin/focus-page-heading";
 import { cn } from "@/lib/utils";
+import { ROLE_WRITES } from "../api/role-cache";
 import { useAdminRoles } from "../api/use-admin-roles";
 import { usePermissionsCatalog } from "../api/use-permissions-catalog";
 import { DiscardDialog } from "./discard-dialog";
@@ -38,25 +40,49 @@ export function RolesView() {
   const [held, setHeld] = useState<string | null>(null);
   const roles = useAdminRoles(true);
   const catalogue = usePermissionsCatalog();
+  const saving = useIsMutating({ mutationKey: ROLE_WRITES }) > 0;
 
   const shown = held ?? wanted;
   const role = roles.data?.find((r) => r.id === shown);
   const creating = shown === NEW;
   const open = creating || role !== undefined;
 
-  // The editor that had focus is closed because its role is gone: focus goes to the page heading.
+  const loaded = roles.data !== undefined;
+  const editorRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  // Set when the editor closes because its role is gone: focus goes to the page heading.
   const refocus = useRef(false);
+  // What was open before, undefined until the list has loaded.
+  const before = useRef<string | null | undefined>(undefined);
   useEffect(() => {
-    if (open || !refocus.current) return;
+    if (!loaded) return;
+    const previous = before.current;
+    before.current = open ? shown : null;
+    const gone = refocus.current;
     refocus.current = false;
-    focusPageHeading();
-  }, [open]);
+    if (previous === undefined || previous === before.current) return;
+    if (gone && !open) return focusPageHeading();
+    // From `lg` the list stays in place, and with it the focus on what was pressed.
+    if (window.matchMedia("(min-width: 1024px)").matches) return;
+    // One tick later: the discard dialog sets focus itself as it closes.
+    setTimeout(() => {
+      if (open) {
+        const heading = editorRef.current?.querySelector<HTMLElement>("h2");
+        if (heading) heading.tabIndex = -1;
+        // No heading while the permissions load: the back link then.
+        (heading ?? editorRef.current?.querySelector<HTMLElement>("button"))?.focus();
+      } else {
+        listRef.current?.querySelector<HTMLElement>(`[data-role-id="${CSS.escape(previous ?? "")}"]`)?.focus();
+      }
+    }, 0);
+  }, [loaded, open, shown]);
 
+  // Leaves the role that is gone, unless the URL already asks for another one.
   const release = useCallback(() => {
     refocus.current = true;
     setHeld(null);
-    void setWanted(null, { history: "replace" });
-  }, [setWanted]);
+    void setWanted((now) => (now === shown ? null : now), { history: "replace" });
+  }, [setWanted, shown]);
 
   // The role being edited is gone from a refetched list: its edits have nowhere to go.
   const heldGone = held !== null && held !== NEW && roles.data !== undefined && !role;
@@ -78,14 +104,14 @@ export function RolesView() {
         <SectionError message="We couldn't load roles." onRetry={() => void roles.refetch()} />
       ) : (
         <div className="grid items-start gap-6 lg:grid-cols-12">
-          <div className={cn("lg:col-span-4", open && "max-lg:hidden")}>
+          <div ref={listRef} className={cn("lg:col-span-4", open && "max-lg:hidden")}>
             {roles.data ? (
               <RoleList roles={roles.data} selectedId={role?.id ?? null} onSelect={(id) => void setWanted(id)} />
             ) : (
               <RoleListSkeleton />
             )}
           </div>
-          <div className={cn("min-w-0 lg:col-span-8", !open && "max-lg:hidden")}>
+          <div ref={editorRef} className={cn("min-w-0 lg:col-span-8", !open && "max-lg:hidden")}>
             {open ? (
               <>
                 <Button variant="link" size="sm" className="mb-2 px-0 lg:hidden" onClick={() => void setWanted(null)}>
@@ -100,7 +126,8 @@ export function RolesView() {
                     onDirtyChange={onDirtyChange}
                     onCreated={(id) => {
                       setHeld(null);
-                      void setWanted(id, { history: "replace" });
+                      // Unless another role was chosen while this one was being created.
+                      void setWanted((now) => (now === NEW ? id : now), { history: "replace" });
                     }}
                     onGone={release}
                   />
@@ -122,6 +149,7 @@ export function RolesView() {
       <DiscardDialog
         open={held !== null && !heldGone && held !== wanted}
         name={role?.name ?? "New role"}
+        saving={saving}
         onDiscard={() => setHeld(null)}
         onKeep={() => void setWanted(held, { history: "replace" })}
       />

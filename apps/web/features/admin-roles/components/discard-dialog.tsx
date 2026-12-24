@@ -14,11 +14,14 @@ import {
 export function DiscardDialog({
   open,
   name,
+  saving,
   onDiscard,
   onKeep,
 }: {
   open: boolean;
   name: string;
+  /** A save of these changes is on its way: too late to discard them. The dialog closes when it is done. */
+  saving: boolean;
   onDiscard: () => void;
   onKeep: () => void;
 }) {
@@ -33,7 +36,7 @@ export function DiscardDialog({
           <Button variant="secondary" onClick={onKeep}>
             Keep editing
           </Button>
-          <Button variant="destructive" onClick={onDiscard}>
+          <Button variant="destructive" disabled={saving} onClick={onDiscard}>
             Discard
           </Button>
         </DialogFooter>

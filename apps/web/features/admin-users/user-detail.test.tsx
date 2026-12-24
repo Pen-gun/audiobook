@@ -12,10 +12,10 @@ import { API, fail, ok } from "@/test/msw/envelope";
 import { server } from "@/test/msw/server";
 import { UserDetail } from "./components/user-detail";
 
-const h = vi.hoisted(() => ({ replace: vi.fn(), requireSection: vi.fn(), serverFetchApi: vi.fn() }));
+const h = vi.hoisted(() => ({ replace: vi.fn(), refresh: vi.fn(), requireSection: vi.fn(), serverFetchApi: vi.fn() }));
 vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ replace: h.replace }),
+  useRouter: () => ({ replace: h.replace, refresh: h.refresh }),
   usePathname: () => "/admin/users/u1",
   notFound: () => {
     throw new Error("NOT_FOUND");
@@ -156,7 +156,17 @@ describe("roles card", () => {
     expect(box("Listener")).not.toBeChecked();
   });
 
-  it("keeps unsaved choices when the user is refetched, and follows the server otherwise", async () => {
+  it("does not give back a role that was removed elsewhere since the page loaded", async () => {
+    const { db, sent } = setup({ user: { ...userFixture, roles: [listener, moderator] } });
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Author" }));
+    db.user = { ...db.user, roles: [listener] }; // another admin took Moderator away
+    await userEvent.click(save());
+    await screen.findByText("Roles updated.");
+    expect(sent).toEqual([{ path: "roles", body: { roleIds: ["r1", "r3"] } }]);
+    expect(box("Moderator")).not.toBeChecked();
+  });
+
+  it("keeps unsaved changes when the user is refetched, over the latest roles", async () => {
     const { db, qc } = setup();
     await screen.findByRole("checkbox", { name: "Listener" });
     const refetch = () => act(() => qc.invalidateQueries({ queryKey: qk.admin.users.detail("u1") }));
@@ -167,9 +177,9 @@ describe("roles card", () => {
     db.user = { ...userFixture, roles: [] };
     await refetch();
     await waitFor(() => expect(qc.getQueryData<AdminUser>(qk.admin.users.detail("u1"))?.roles).toEqual([]));
-    expect(box("Listener")).toBeChecked();
+    await waitFor(() => expect(box("Listener")).not.toBeChecked());
     expect(box("Moderator")).toBeChecked();
-    expect(box("Author")).toBeChecked();
+    expect(box("Author")).not.toBeChecked();
   });
 
   it("a refetch that started before the save cannot bring the old roles back", async () => {
@@ -194,7 +204,7 @@ describe("roles card", () => {
     await userEvent.click(box("Author"));
     await userEvent.click(save());
     await waitFor(() => expect(sent).toHaveLength(1));
-    expect(sent[0]!.body).toEqual({ roleIds: ["r1", "r3", "r9"] });
+    expect(sent[0]!.body).toEqual({ roleIds: ["r1", "r9", "r3"] });
   });
 
   it("refetches own permissions after editing self, and leaves when access is gone", async () => {
@@ -207,6 +217,39 @@ describe("roles card", () => {
     await waitFor(() => expect(calls.permissions).toBeGreaterThan(0));
     await waitFor(() => expect(h.replace).toHaveBeenCalledWith("/"));
     expect(screen.queryByText("We couldn't load roles.")).not.toBeInTheDocument();
+  });
+
+  it("asks before you remove the role that lets you manage roles", async () => {
+    const me: Me = { ...adminMe, user: { ...adminMe.user, id: "u1" } };
+    const { sent } = setup({
+      me,
+      user: { ...userFixture, roles: [listener, moderator] },
+      roleList: roles.map((r) => (r.id === "r2" ? { ...r, permissionKeys: ["role:manage"] } : r)),
+    });
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Author" }));
+    await userEvent.click(box("Moderator"));
+    await userEvent.click(save());
+    const dialog = await screen.findByRole("dialog", { name: "Remove your own access to roles?" });
+    expect(sent).toEqual([]);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(sent).toEqual([]);
+    await userEvent.click(save());
+    await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Save roles" }));
+    await screen.findByText("Roles updated.");
+    expect(sent).toEqual([{ path: "roles", body: { roleIds: ["r1", "r3"] } }]);
+  });
+
+  it("does not ask when another of your roles still lets you manage roles, or for someone else", async () => {
+    const managers = roles.map((r) => (r.isSystem ? r : { ...r, permissionKeys: ["role:manage" as const] }));
+    const { sent } = setup({
+      me: { ...adminMe, user: { ...adminMe.user, id: "u1" } },
+      user: { ...userFixture, roles: [moderator, { id: "r3", key: "author", name: "Author" }] },
+      roleList: managers,
+    });
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Moderator" }));
+    await userEvent.click(save());
+    await screen.findByText("Roles updated.");
+    expect(sent).toEqual([{ path: "roles", body: { roleIds: ["r3"] } }]);
   });
 
   it("does not refetch own permissions after editing someone else", async () => {
@@ -350,6 +393,7 @@ describe("access card", () => {
       }),
     );
     await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Ban user" }));
+    server.use(http.get(`${API}/me`, () => fail(401, "Unauthorized")));
     act(() => void qc.setQueryData(qk.me, null));
     await act(() => new Promise((r) => setTimeout(r, 200)));
     // The API still answers "active" here, so a ban date could only come from the late response.

@@ -83,7 +83,8 @@ describe("users list", () => {
   it("says when a search matches nobody, and clears it", async () => {
     mockUsers([]);
     const { updates } = renderAdmin(<UsersView />, { url: "?q=zzz" });
-    expect(await screen.findByText('No users match "zzz".')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent('No users match "zzz".'));
+    expect(screen.getAllByText('No users match "zzz".')).toHaveLength(2); // once to read, once announced
     await userEvent.click(screen.getByRole("button", { name: "Clear search" }));
     await waitFor(() => expect(updates.at(-1)?.searchParams.has("q")).toBe(false));
     await waitFor(() => expect(screen.getByRole("searchbox")).toHaveValue(""));

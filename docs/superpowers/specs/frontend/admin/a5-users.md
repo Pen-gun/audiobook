@@ -72,9 +72,11 @@ Phone: a stacked list with the avatar, name, email and badges.
 | Element | Copy and behaviour |
 |---|---|
 | Header | Back **← Users**. Avatar 56px, h1 name, badges as in the list (**Email not verified** wording here). Meta `{email} · Joined {date}`. Banned: plus **Banned {date}** from `bannedAt`. |
-| Roles card (`<Can perm="role:manage">`; otherwise a read-only list of role names) | A checkbox per role from `GET /api/admin/roles`, with label `name`, and **Built-in** (small, muted) when `isSystem`. **Save roles** is disabled until the selection changes. It sends `PUT { roleIds }` and toasts **Roles updated.** The super admin's own record shows the note **Super admins have every permission, whatever their roles.** |
+| Roles card (`<Can perm="role:manage">`; otherwise a read-only list of role names) | A checkbox per role from `GET /api/admin/roles`, with label `name`, and **Built-in** (small, muted) when `isSystem`. **Save roles** is disabled until the selection changes. Ticks are kept as changes over the latest roles, so a refetch shows what others did and keeps your own changes. Save reads the user again, makes the changes to that and sends `PUT { roleIds }`, so a role removed elsewhere is not given back (a write between that read and the PUT can still be lost; only the API could prevent it). Toast **Roles updated.** The super admin's own record shows the note **Super admins have every permission, whatever their roles.** |
 | Access card (`<Can perm="user:ban">`) | Active: body **Banning signs them out everywhere and blocks sign-in until you unban them.** + **Ban user** (destructive) → dialog **Ban {name}?** / **They'll be signed out now and can't sign in again until you unban them.** / **Ban user** + **Cancel** → toast **{name} is banned.** Banned: body **{name} can't sign in.** + **Unban user** (secondary) → toast **{name} can sign in again.** Hidden for yourself and for super admins (the API would refuse them), with the note **You can't ban yourself.** / **Super admins can't be banned.** |
-| Errors | `CANNOT_BAN` → toast with the API message. `UNKNOWN_ROLE` → toast **That role no longer exists. Reload and try again.** and refetch roles. |
+| Removing your own access | Saving a change that takes the last role with `role:manage` from yourself asks first: **Remove your own access to roles?** / **You won't be able to manage roles any more, and you can't undo this yourself. Someone else who manages roles would have to give it back.** / **Save roles** + **Cancel**. Super admins are not asked. |
+| Banned super admin | Still gets **Unban user**: the API allows it. |
+| Errors | `CANNOT_BAN` → toast with the API message. `UNKNOWN_ROLE` → toast **That role no longer exists. Reload and try again.** and refetch roles. A 400 without a code → **That couldn't be saved. Check your changes and try again.** |
 
 ## Data
 
@@ -93,7 +95,7 @@ After writes: set `qk.admin.users.detail(id)` from the response and invalidate `
 | State | Behaviour |
 |---|---|
 | List loading | 8 skeleton rows |
-| List empty (with search) | **No users match "{q}".** with **Clear search** |
+| List empty (with search) | **No users match "{q}".** with **Clear search**, also announced |
 | List error | **We couldn't load users.** |
 | Detail | Server-fetched. 404 → not-found page. |
 | Roles loading | 3 skeleton checkboxes. Error: **We couldn't load roles.** with Try again |
