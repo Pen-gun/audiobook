@@ -3,10 +3,11 @@
 import { Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
+import { cn } from "@/lib/utils";
 import { usePlayer } from "../store";
 
-/** Mute toggle, plus a 96px slider from lg up. */
-export function VolumeControl() {
+/** Mute toggle and a 96px slider. */
+export function VolumeControl({ className }: { className?: string }) {
   const volume = usePlayer((s) => s.volume);
   const muted = usePlayer((s) => s.muted);
   const setVolume = usePlayer((s) => s.setVolume);
@@ -14,12 +15,12 @@ export function VolumeControl() {
   const Icon = muted || volume === 0 ? VolumeX : Volume2;
 
   return (
-    <div className="flex items-center gap-1">
+    <div className={cn("flex items-center gap-1", className)}>
       <Button type="button" variant="ghost" size="icon-md" aria-label={muted ? "Unmute" : "Mute"} onClick={toggleMute}>
         <Icon aria-hidden />
       </Button>
       <Slider
-        className="hidden h-6 w-24 lg:flex"
+        className="h-6 w-24"
         value={[muted ? 0 : volume * 100]}
         min={0}
         max={100}

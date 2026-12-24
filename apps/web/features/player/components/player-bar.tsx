@@ -18,14 +18,18 @@ import { SleepMenu } from "./sleep-menu";
 import { SpeedMenu } from "./speed-menu";
 import { VolumeControl } from "./volume-control";
 
-/** Desktop bar (md and up): 80px, fixed to the bottom. */
+/**
+ * Desktop bar (md and up): 80px, fixed to the bottom. The right column takes the width it needs and the
+ * centre gives way, so controls never overlap. Speed and sleep show from lg and volume from xl; below
+ * that they are in the expanded player.
+ */
 export function PlayerBar({ onOpenChapters }: { onOpenChapters: () => void }) {
   const setExpanded = usePlayer((s) => s.setExpanded);
   return (
     <div
       role="region"
       aria-label="Audio player"
-      className="fixed inset-x-0 bottom-0 z-40 grid h-20 grid-cols-[minmax(240px,1fr)_minmax(320px,560px)_minmax(240px,1fr)] items-center gap-4 border-t bg-card px-4"
+      className="fixed inset-x-0 bottom-0 z-40 grid h-20 grid-cols-[minmax(240px,1fr)_minmax(0,560px)_auto] items-center gap-4 border-t bg-card px-4"
     >
       <div className="flex min-w-0 items-center gap-3">
         <PlayerCover className="size-12" />
@@ -45,10 +49,12 @@ export function PlayerBar({ onOpenChapters }: { onOpenChapters: () => void }) {
       </div>
 
       <div className="flex items-center justify-end gap-1">
-        <SpeedMenu />
-        <SleepMenu />
+        <div className="hidden items-center gap-1 lg:flex">
+          <SpeedMenu />
+          <SleepMenu />
+        </div>
         <BookmarkButton />
-        <VolumeControl />
+        <VolumeControl className="hidden xl:flex" />
         <Button type="button" variant="ghost" size="icon-md" aria-label="Chapters" onClick={onOpenChapters}>
           <ListOrdered aria-hidden />
         </Button>

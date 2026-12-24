@@ -16,6 +16,7 @@ import {
 } from "./player-controls";
 import { SleepMenu } from "./sleep-menu";
 import { SpeedMenu } from "./speed-menu";
+import { VolumeControl } from "./volume-control";
 
 /** Full-height bottom Sheet on phone; 420px right Sheet on desktop. */
 export function ExpandedPlayer({ onOpenChapters }: { onOpenChapters: () => void }) {
@@ -69,6 +70,8 @@ export function ExpandedPlayer({ onOpenChapters }: { onOpenChapters: () => void 
             <SleepMenu />
             <BookmarkButton />
           </div>
+          {/* The narrower desktop bars have no room for it. Phones have volume keys. */}
+          {isDesktop ? <VolumeControl /> : null}
         </div>
       </SheetContent>
     </Sheet>
