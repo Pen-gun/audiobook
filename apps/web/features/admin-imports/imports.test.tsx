@@ -199,13 +199,11 @@ describe("starting an import", () => {
   it("a finished job marks its recording as imported in the results on screen", async () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     const { db } = setup({ url: "?q=dumas", jobs: [job({ status: "RUNNING" })] });
-    const settle = () => act(() => new Promise((r) => setTimeout(r, 60)));
-    await settle();
+    await screen.findByText("Running");
     db.jobs = [job({ status: "DONE", bookId: "b1" })];
     await act(async () => void vi.advanceTimersByTime(5000));
-    await settle();
     vi.useRealTimers();
-    expect((await row()).getByText("Imported")).toBeInTheDocument();
+    expect(await (await row()).findByText("Imported")).toBeInTheDocument();
   });
 
   it("a failed import can be started again", async () => {

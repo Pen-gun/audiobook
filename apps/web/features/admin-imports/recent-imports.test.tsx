@@ -1,5 +1,5 @@
 import type { ImportJob } from "@audiobook/shared";
-import { focusManager } from "@tanstack/react-query";
+import { focusManager, type QueryClient } from "@tanstack/react-query";
 import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http } from "msw";
@@ -110,13 +110,21 @@ describe("polling", () => {
   // Only the interval is faked: the poll is one, while requests and React keep running for real.
   beforeEach(() => vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] }));
 
-  const settle = () => act(() => new Promise((r) => setTimeout(r, 60)));
+  let client: QueryClient;
+  /** Waits for the requests that are running, however long they take, and for React to show the answer. */
+  const settle = () =>
+    act(async () => {
+      do await new Promise((r) => setTimeout(r, 40));
+      while (client.isFetching() > 0);
+      await new Promise((r) => setTimeout(r, 20));
+    });
   const tick = async (ms: number) => {
     await act(async () => void vi.advanceTimersByTime(ms));
     await settle();
   };
   async function start(jobs: ImportJob[]) {
     const view = setup({ jobs });
+    client = view.qc;
     await settle();
     expect(view.reads.jobs).toBe(1);
     return view;
@@ -138,7 +146,7 @@ describe("polling", () => {
     db.jobs = [job({ status: "DONE", bookId: "b1" })];
     await tick(5000);
     expect(reads.jobs).toBe(2);
-    expect(screen.getAllByText(finished)).toHaveLength(1);
+    expect(await screen.findAllByText(finished)).toHaveLength(1);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["admin", "books"] });
     await tick(20_000);
     expect(reads.jobs).toBe(2);
@@ -195,6 +203,6 @@ describe("polling", () => {
     db.jobs = [job({ status: "DONE", bookId: "b1" })];
     await tick(5000);
     expect(reads.jobs).toBe(2);
-    expect(screen.getByText(finished)).toBeInTheDocument();
+    expect(await screen.findByText(finished)).toBeInTheDocument();
   });
 });

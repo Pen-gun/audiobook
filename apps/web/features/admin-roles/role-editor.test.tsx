@@ -2,7 +2,7 @@ import { PERMISSION_DESCRIPTIONS, type AdminRole, type PermissionKey } from "@au
 import { MutationObserver } from "@tanstack/react-query";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { delay, http } from "msw";
+import { http } from "msw";
 import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { qk } from "@/lib/query-keys";
@@ -429,10 +429,12 @@ describe("switching with unsaved changes", () => {
   });
 
   it("cannot discard changes that are being saved, and then goes where was asked", async () => {
+    let answer = () => {};
+    const answered = new Promise<void>((resolve) => (answer = resolve));
     const { updates } = setup({
       handlers: [
         http.post(`${API}/admin/roles`, async () => {
-          await delay(300);
+          await answered;
           return ok({ role: { ...moderator, id: "late", name: "Late" } }, 201);
         }),
       ],
@@ -445,6 +447,7 @@ describe("switching with unsaved changes", () => {
     await userEvent.click(await item("Author"));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByRole("button", { name: "Discard" })).toBeDisabled();
+    answer();
     expect(await screen.findByText("Role created.")).toBeInTheDocument();
     expect(await editor("Author")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
