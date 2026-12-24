@@ -8,7 +8,7 @@ import { qk } from "@/lib/query-keys";
 import { API, fail, ok } from "@/test/msw/envelope";
 import { server } from "@/test/msw/server";
 import { adoptSession, applyIdentity, onIdentityChange } from "./api/apply-identity";
-import { useMe } from "./api/use-me";
+import { meQueryFn, useMe } from "./api/use-me";
 import { usePermissions } from "./api/use-permissions";
 
 const user = (id: string) =>
@@ -136,5 +136,91 @@ describe("adoptSession", () => {
     applyIdentity(qc, B);
     await old;
     expect(qc.getQueryData(qk.me)).toEqual(B);
+  });
+});
+
+describe("a refetch of me that returns someone else", () => {
+  let reset: ReturnType<typeof vi.fn<() => void>>;
+  beforeEach(() => {
+    reset = vi.fn<() => void>();
+    return onIdentityChange(reset);
+  });
+
+  /** Answers GET /me and counts the requests. */
+  function serveMe(answer: () => ReturnType<typeof ok>) {
+    const calls = { count: 0 };
+    server.use(
+      http.get(`${API}/me`, () => {
+        calls.count += 1;
+        return answer();
+      }),
+      http.get(`${API}/me/permissions`, () => ok({ isSuperAdmin: false, permissions: ["user:read"] })),
+    );
+    return calls;
+  }
+  const signedOut = () => fail(401, "Unauthorized");
+  const settle = () => new Promise((r) => setTimeout(r, 40));
+
+  it("purges A's data and loads B's, once", async () => {
+    const calls = serveMe(() => ok(B));
+    mountAs(A, () => Promise.resolve("bob's"));
+    qc.setQueryData(qk.home, "A's shelf"); // not mounted
+    const frames: string[] = [];
+    const watch = new MutationObserver(() => frames.push(document.body.textContent!));
+    watch.observe(document.body, { subtree: true, characterData: true, childList: true });
+    await act(() => qc.invalidateQueries({ queryKey: qk.me, exact: true }));
+    expect(await screen.findByText("me=bob perms=user:read marks=bob's")).toBeInTheDocument();
+    await act(settle);
+    watch.disconnect();
+    expect(frames.filter((f) => f.includes("me=bob") && /ann|book:publish/.test(f))).toEqual([]);
+    expect(qc.getQueryData(qk.home)).toBeUndefined();
+    expect(reset).toHaveBeenCalledTimes(1);
+    expect(calls.count).toBe(1);
+  });
+
+  it("signed out elsewhere: purges, and what is still mounted loads again", async () => {
+    const calls = serveMe(signedOut);
+    mountAs(A, () => Promise.resolve("public"));
+    await act(() => qc.invalidateQueries({ queryKey: qk.me, exact: true }));
+    expect(await screen.findByText("me=none perms= marks=public")).toBeInTheDocument();
+    await act(settle);
+    expect(reset).toHaveBeenCalledTimes(1);
+    expect(calls.count).toBe(1);
+  });
+
+  it("signed in elsewhere: purges, and the caller of the fetch gets the new user", async () => {
+    serveMe(() => ok(B));
+    qc.setQueryData(qk.me, null);
+    qc.setQueryData(qk.home, "landing");
+    await expect(qc.fetchQuery({ queryKey: qk.me, queryFn: meQueryFn, staleTime: 0 })).resolves.toEqual(B);
+    expect(qc.getQueryData(qk.me)).toEqual(B);
+    expect(qc.getQueryData(qk.home)).toBeUndefined();
+    expect(reset).toHaveBeenCalledTimes(1);
+  });
+
+  it("the first me, and the same user with changed details, purge nothing", async () => {
+    serveMe(() => ok(A));
+    qc.setQueryData(qk.home, "shelf");
+    await qc.fetchQuery({ queryKey: qk.me, queryFn: meQueryFn });
+    const renamed = { ...A, user: { ...A.user, name: "Ann B." } };
+    serveMe(() => ok(renamed));
+    await qc.fetchQuery({ queryKey: qk.me, queryFn: meQueryFn, staleTime: 0 });
+    expect(qc.getQueryData(qk.me)).toEqual(renamed);
+    expect(qc.getQueryData(qk.home)).toBe("shelf");
+    expect(reset).not.toHaveBeenCalled();
+  });
+
+  it("after a failed adoption the retried me does not purge again", async () => {
+    let up = false;
+    serveMe(() => (up ? ok(B) : fail(404, "nope")));
+    mountAs(A, () => Promise.resolve("bob's"));
+    await act(async () => {
+      const adoption = adoptSession(qc).catch(() => undefined);
+      await adoption;
+      up = true;
+    });
+    await act(() => qc.refetchQueries({ queryKey: qk.me, exact: true }));
+    expect(await screen.findByText("me=bob perms=user:read marks=bob's")).toBeInTheDocument();
+    expect(reset).toHaveBeenCalledTimes(1);
   });
 });

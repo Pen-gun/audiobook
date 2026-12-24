@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { useEventListener } from "usehooks-ts";
-import { applyIdentity } from "@/features/access-control/api/apply-identity";
+import { applyIdentity, watchIdentity } from "@/features/access-control/api/apply-identity";
 import { meQueryFn } from "@/features/access-control/api/use-me";
 import { ApiError } from "./api-error";
 import type { Me } from "./api-types";
@@ -63,6 +63,7 @@ export function makeQueryClient({ onBanned, retryDelay }: Opts): QueryClient {
       },
     }),
   });
+  watchIdentity(client);
   return client;
 }
 

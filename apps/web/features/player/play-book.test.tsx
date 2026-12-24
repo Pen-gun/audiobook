@@ -395,7 +395,9 @@ describe("BookmarkButton", () => {
 
   it("signed out bookmark opens the gate and does not POST", async () => {
     const user = userEvent.setup();
-    qc.setQueryData(qk.me, null);
+    qc.setQueryData(qk.me, null); // a change of user, which closes the player
+    usePlayer.getState().load(b1, {});
+    usePlayer.getState().setStatus("paused");
     render(<BookmarkButton />, { wrapper });
     await user.click(screen.getByRole("button", { name: "Add bookmark" }));
     await waitFor(() =>

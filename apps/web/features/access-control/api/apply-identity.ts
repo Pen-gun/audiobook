@@ -6,6 +6,10 @@ import { meQueryFn } from "./use-me";
 const resets = new Set<() => void>();
 /** Bumped by every identity change, so a slower, older one cannot overwrite a newer one. */
 let epoch = 0;
+const meHash = hashKey(qk.me);
+/** Whose data each cache holds: a user id, null when signed out, no entry while that is unknown. */
+const holder = new WeakMap<QueryClient, string | null>();
+const idOf = (me: Me | null) => me?.user.id ?? null;
 
 /**
  * Registers a reset for state that belongs to the signed-in user but lives outside the query cache
@@ -23,6 +27,7 @@ export function onIdentityChange(reset: () => void): () => void {
  */
 function purge(qc: QueryClient): void {
   epoch += 1;
+  holder.delete(qc);
   notifyManager.batch(() => {
     const cache = qc.getQueryCache();
     for (const query of cache.getAll()) {
@@ -33,18 +38,49 @@ function purge(qc: QueryClient): void {
   for (const reset of resets) reset();
 }
 
-/**
- * The only way the signed-in user changes in the client: purges the previous user's data, then seeds `me`.
- * Mounted queries refetch for the new user. With `null` nothing refetches: the caller must navigate away.
- */
-export function applyIdentity(qc: QueryClient, me: Me | null): void {
+function replaceIdentity(qc: QueryClient, me: Me | null): void {
   notifyManager.batch(() => {
     purge(qc);
+    holder.set(qc, idOf(me)); // before writing `me`, so watchIdentity sees nothing new in it
     qc.setQueryData(qk.me, me);
   });
-  if (!me) return;
-  const meHash = hashKey(qk.me);
+}
+
+function refetchMounted(qc: QueryClient): void {
   void qc.refetchQueries({ type: "active", predicate: (query) => query.queryHash !== meHash });
+}
+
+/**
+ * Changes the signed-in user on purpose (sign-out, a ban, adoptSession): purges the previous user's data,
+ * then seeds `me`. Mounted queries refetch for the new user. With `null` nothing refetches: the caller must
+ * navigate away. A change nobody announced is caught by watchIdentity.
+ */
+export function applyIdentity(qc: QueryClient, me: Me | null): void {
+  replaceIdentity(qc, me);
+  if (me) refetchMounted(qc);
+}
+
+/**
+ * Catches a user change that did not come through applyIdentity: any `me` that arrives in the cache with
+ * another user id than before (signed in, out, or as someone else in a second tab) purges the same way.
+ * Mounted queries always refetch here, signed out too, since no caller navigates away.
+ * makeQueryClient calls it once per client.
+ */
+export function watchIdentity(qc: QueryClient): void {
+  qc.getQueryCache().subscribe((event) => {
+    if (event.type !== "added" && event.type !== "updated") return;
+    if (event.query.queryHash !== meHash) return;
+    const me = event.query.state.data as Me | null | undefined;
+    if (me === undefined) return;
+    const before = holder.get(qc);
+    if (before === idOf(me)) return;
+    if (before === undefined) {
+      holder.set(qc, idOf(me)); // the first `me`, or the first one after a purge
+      return;
+    }
+    replaceIdentity(qc, me);
+    refetchMounted(qc);
+  });
 }
 
 /**
