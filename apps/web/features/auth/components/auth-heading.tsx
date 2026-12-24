@@ -30,7 +30,7 @@ export function AuthHeading({
         {title}
         {adornment}
       </h1>
-      {sub ? <p className="text-body text-muted-foreground">{sub}</p> : null}
+      {sub ? <p className="break-words text-body text-muted-foreground">{sub}</p> : null}
     </div>
   );
 }
