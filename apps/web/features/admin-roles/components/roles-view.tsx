@@ -104,7 +104,7 @@ export function RolesView() {
         <SectionError message="We couldn't load roles." onRetry={() => void roles.refetch()} />
       ) : (
         <div className="grid items-start gap-6 lg:grid-cols-12">
-          <div ref={listRef} className={cn("lg:col-span-4", open && "max-lg:hidden")}>
+          <div ref={listRef} className={cn("min-w-0 lg:col-span-4", open && "max-lg:hidden")}>
             {roles.data ? (
               <RoleList roles={roles.data} selectedId={role?.id ?? null} onSelect={(id) => void setWanted(id)} />
             ) : (
