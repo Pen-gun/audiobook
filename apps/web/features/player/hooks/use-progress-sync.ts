@@ -83,6 +83,7 @@ export function saveProgressNow(reason: SaveReason): void {
   if (!qc) return;
 
   const save = new MutationObserver(qc, {
+    mutationKey: ["progress"], // a 401 here must not end the session on its own, see checkSession
     mutationFn: () =>
       unwrap(client.api.progress[":bookId"].$put({ param: { bookId }, json: body })),
     // Progress errors are silent (see the MutationCache handler in lib/query-client.tsx).

@@ -12,10 +12,10 @@ import { API, fail, ok } from "@/test/msw/envelope";
 import { server } from "@/test/msw/server";
 import { UserDetail } from "./components/user-detail";
 
-const h = vi.hoisted(() => ({ replace: vi.fn(), requireSection: vi.fn(), serverFetchApi: vi.fn() }));
+const h = vi.hoisted(() => ({ replace: vi.fn(), refresh: vi.fn(), requireSection: vi.fn(), serverFetchApi: vi.fn() }));
 vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ replace: h.replace }),
+  useRouter: () => ({ replace: h.replace, refresh: h.refresh }),
   usePathname: () => "/admin/users/u1",
   notFound: () => {
     throw new Error("NOT_FOUND");
@@ -350,6 +350,7 @@ describe("access card", () => {
       }),
     );
     await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Ban user" }));
+    server.use(http.get(`${API}/me`, () => fail(401, "Unauthorized")));
     act(() => void qc.setQueryData(qk.me, null));
     await act(() => new Promise((r) => setTimeout(r, 200)));
     // The API still answers "active" here, so a ban date could only come from the late response.

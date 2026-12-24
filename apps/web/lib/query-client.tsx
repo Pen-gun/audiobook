@@ -12,6 +12,7 @@ import type { Me } from "./api-types";
 import { authClient } from "./auth-client";
 import { reloadPage } from "./navigation";
 import { qk } from "./query-keys";
+import { beginSessionEnd, isSessionEnding } from "./session-end";
 
 type Opts = {
   /** Runs once per ban burst. The burst ends when the returned promise settles. */
@@ -40,6 +41,21 @@ export function makeQueryClient({ onBanned, retryDelay }: Opts): QueryClient {
     return true;
   };
 
+  /**
+   * The session ended outside this tab (expired, or a ban, which deletes it): the API then answers a plain
+   * 401. `me` is read again, and watchIdentity forgets the user when it comes back null.
+   * Left alone: `["me", …]` itself, so there is no loop; `["progress", …]`, which stays silent while the
+   * player's stream request opens the sign-up gate (S6); a visitor who is not signed in anyway; and a
+   * sign-out or ban that is already under way.
+   */
+  const checkSession = (error: unknown, key: readonly unknown[] | undefined) => {
+    if (!(error instanceof ApiError) || error.status !== 401) return;
+    if (key?.[0] === "me" || key?.[0] === "progress") return;
+    if (isSessionEnding() || !client.getQueryData<Me | null>(qk.me)) return;
+    // Several requests can fail together: they share one read.
+    void client.invalidateQueries({ queryKey: qk.me, exact: true }, { cancelRefetch: false });
+  };
+
   const client = new QueryClient({
     defaultOptions: {
       queries: {
@@ -51,13 +67,14 @@ export function makeQueryClient({ onBanned, retryDelay }: Opts): QueryClient {
       },
     },
     queryCache: new QueryCache({
-      onError: (error) => {
-        handleBanned(error);
+      onError: (error, query) => {
+        if (!handleBanned(error)) checkSession(error, query.queryKey);
       },
     }),
     mutationCache: new MutationCache({
       onError: (error, _vars, _ctx, mutation) => {
         if (handleBanned(error)) return;
+        checkSession(error, mutation.options.mutationKey);
         if (mutation.meta?.toast === false) return;
         if (error instanceof ApiError) toast.error(error.message);
       },
@@ -80,6 +97,7 @@ export function QueryProvider({ children }: { children: ReactNode }) {
     makeQueryClient({
       onBanned: async (client) => {
         // At once, not after the request: a hanging sign-out must not keep the user's data on screen.
+        const undo = beginSessionEnd();
         applyIdentity(client, null);
         try {
           await authClient.signOut();
@@ -91,6 +109,7 @@ export function QueryProvider({ children }: { children: ReactNode }) {
           router.replace("/sign-in");
           router.refresh(); // drops the rendered pages Back would show
           await landed;
+          undo();
         }
       },
     }),
