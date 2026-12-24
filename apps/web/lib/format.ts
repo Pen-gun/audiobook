@@ -56,3 +56,11 @@ function spoken(sec: number): string {
 export function durationValueText(posSec: number, totalSec: number): string {
   return `${spoken(posSec)} of ${spoken(totalSec)}`;
 }
+
+const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+
+/** "2026-03-12T…" → "12 Mar 2026" (the calendar date in UTC, so it reads the same everywhere). */
+export function formatDate(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? DASH : dateFormat.format(d);
+}

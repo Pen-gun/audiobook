@@ -12,3 +12,8 @@ export const LANGUAGES = [
 export type LanguageCode = (typeof LANGUAGES)[number]["code"];
 
 export const LANGUAGE_CODES: readonly LanguageCode[] = LANGUAGES.map((l) => l.code);
+
+/** "en" → "English". A code outside the list shows upper-cased ("xx" → "XX"). */
+export function languageName(code: string): string {
+  return LANGUAGES.find((l) => l.code === code)?.name ?? code.toUpperCase();
+}

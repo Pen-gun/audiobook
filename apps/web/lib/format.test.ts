@@ -3,6 +3,7 @@ import {
   durationValueText,
   formatClock,
   formatCount,
+  formatDate,
   formatDuration,
   formatRating,
 } from "./format";
@@ -35,5 +36,10 @@ describe("format helpers", () => {
   it("durationValueText", () => {
     expect(durationValueText(724, 2700)).toBe("12 minutes 4 seconds of 45 minutes");
     expect(durationValueText(60, 60)).toBe("1 minute of 1 minute");
+  });
+
+  it("formatDate", () => {
+    expect(formatDate("2026-03-12T09:30:00.000Z")).toBe("12 Mar 2026");
+    expect(formatDate("2026-12-01T12:00:00.000Z")).toBe("1 Dec 2026");
   });
 });

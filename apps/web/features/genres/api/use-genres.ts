@@ -5,10 +5,10 @@ import { client } from "@/lib/rpc";
 import { qk } from "@/lib/query-keys";
 import { unwrap } from "@/lib/unwrap";
 
-/** Genres that have published books (`all` is not passed). */
-export function useGenres() {
+/** Genres that have published books; `all: true` also returns empty ones (admin pages and pickers). */
+export function useGenres({ all = false }: { all?: boolean } = {}) {
   return useQuery({
-    queryKey: qk.genres(false),
-    queryFn: async () => (await unwrap(client.api.genres.$get({ query: {} }))).genres,
+    queryKey: qk.genres(all),
+    queryFn: async () => (await unwrap(client.api.genres.$get({ query: all ? { all: "1" } : {} }))).genres,
   });
 }
