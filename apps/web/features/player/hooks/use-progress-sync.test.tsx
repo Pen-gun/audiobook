@@ -4,6 +4,7 @@ import { http } from "msw";
 import { StrictMode } from "react";
 import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { applyIdentity } from "@/features/access-control/api/apply-identity";
 import type { BookDetail } from "@/lib/api-types";
 import { keepalivePut } from "@/lib/keepalive";
 import { makeQueryClient } from "@/lib/query-client";
@@ -229,5 +230,18 @@ describe("useProgressSync", () => {
     await advance(30_000);
     expect(puts).toHaveLength(1);
     expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("a book that was unavailable for one user syncs again for the next", async () => {
+    putStatus = "unavailable";
+    const { qc } = mount();
+    startPlaying();
+    await advance(16_000);
+    expect(puts).toHaveLength(1);
+    act(() => applyIdentity(qc, null));
+    putStatus = "ok";
+    startPlaying();
+    await advance(16_000);
+    expect(puts).toHaveLength(2);
   });
 });

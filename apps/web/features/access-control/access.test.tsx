@@ -7,7 +7,6 @@ import { API, fail, ok } from "@/test/msw/envelope";
 import { server } from "@/test/msw/server";
 import { useMe } from "./api/use-me";
 import { usePermissions } from "./api/use-permissions";
-import { refreshAuthState } from "./api/refresh-auth-state";
 import { Can } from "./components/can";
 
 const me = { id: "u1", name: "Ann", email: "a@b.c", image: null };
@@ -116,14 +115,5 @@ describe("<Can>", () => {
     render(<Can fallback={<span>out</span>}>in</Can>, { wrapper: wrapper() });
     await screen.findByText("out");
     expect(screen.queryByText("in")).toBeNull();
-  });
-});
-
-describe("refreshAuthState", () => {
-  it("invalidates every query", async () => {
-    const qc = makeClient();
-    const spy = vi.spyOn(qc, "invalidateQueries");
-    await refreshAuthState(qc);
-    expect(spy).toHaveBeenCalledWith();
   });
 });

@@ -26,10 +26,8 @@ const me = {
   roles: [],
 };
 
-let lastQc: QueryClient;
 function renderNavbar() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  lastQc = qc;
   return render(
     <QueryClientProvider client={qc}>
       <Navbar />
@@ -205,7 +203,7 @@ describe("Account menu", () => {
     expect(label.className).toMatch(/max-w-/);
   });
 
-  it("sign out clears the user, then refreshes, then goes home", async () => {
+  it("sign out clears the user, then goes home", async () => {
     signedInAs();
     const calls: string[] = [];
     auth.signOut.mockImplementation(async () => {
@@ -214,14 +212,11 @@ describe("Account menu", () => {
     });
     nav.push.mockImplementation(() => calls.push("push"));
     renderNavbar();
-    vi.spyOn(lastQc, "invalidateQueries").mockImplementation(async () => {
-      calls.push("invalidate");
-    });
     await openMenu();
     await userEvent.click(screen.getByRole("menuitem", { name: "Sign out" }));
     await waitFor(() => expect(nav.push).toHaveBeenCalledWith("/"));
-    expect(calls).toEqual(["signOut", "invalidate", "push"]);
-    // No flash of the old avatar while the refetch is in flight.
+    expect(calls).toEqual(["signOut", "push"]);
+    // The old avatar is gone and nothing refetches it.
     expect(await screen.findByRole("link", { name: "Sign in" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Account menu" })).toBeNull();
     expect(toastError).not.toHaveBeenCalled();

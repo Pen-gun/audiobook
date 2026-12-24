@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { delay, http } from "msw";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { applyIdentity } from "@/features/access-control/api/apply-identity";
 import { API, fail, ok } from "@/test/msw/envelope";
 import { qk } from "@/lib/query-keys";
 import { server } from "@/test/msw/server";
@@ -128,6 +129,20 @@ describe("SignUpGate navigation and focus", () => {
 });
 
 describe("useRequireListener", () => {
+  it("an identity change closes the gate and silently drops an action waiting on the old user", async () => {
+    server.use(http.get(`${API}/me`, () => delay("infinite")));
+    const { result } = setup();
+    let allowed: Promise<boolean> = Promise.resolve(true);
+    act(() => {
+      allowed = result.current("play");
+      useGate.getState().openVerify("old@example.com");
+    });
+    act(() => applyIdentity(lastQc, null));
+    await expect(allowed).resolves.toBe(false);
+    expect(useGate.getState().state.open).toBe(false);
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
   it("opens signup for signed-out play", async () => {
     server.use(http.get(`${API}/me`, () => fail(401, "Unauthorized")));
     const { result } = setup();

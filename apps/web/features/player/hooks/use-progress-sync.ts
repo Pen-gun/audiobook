@@ -2,6 +2,7 @@
 
 import { MutationObserver, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
+import { onIdentityChange } from "@/features/access-control/api/apply-identity";
 import { ApiError } from "@/lib/api-error";
 import { keepalivePut } from "@/lib/keepalive";
 import { qk } from "@/lib/query-keys";
@@ -34,6 +35,11 @@ export function cancelPendingSeek(): void {
 export function clearUnavailable(bookId: string): void {
   unavailable.delete(bookId);
 }
+
+onIdentityChange(() => {
+  unavailable.clear();
+  cancelPendingSeek();
+});
 
 /** Test helper: forget the registered client and unavailable books. */
 export function resetProgressSync() {

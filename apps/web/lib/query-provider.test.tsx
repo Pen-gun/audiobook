@@ -1,5 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
-import { render, waitFor } from "@testing-library/react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { render, screen, waitFor } from "@testing-library/react";
 import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "./api-error";
@@ -41,5 +41,27 @@ describe("QueryProvider", () => {
     ];
     expect(out).toBeLessThan(toasted);
     expect(toasted).toBeLessThan(redirected);
+  });
+
+  it("a ban takes the user's data off screen, mounted observers included", async () => {
+    let ban = false;
+    function Page() {
+      const qc = useQueryClient();
+      const shelf = useQuery({
+        queryKey: ["library", "saved"],
+        queryFn: () => (ban ? Promise.reject(new ApiError("Account banned", 403, "BANNED")) : Promise.resolve("Ann's shelf")),
+      });
+      return <button onClick={() => void qc.invalidateQueries()}>{shelf.data ?? "empty"}</button>;
+    }
+    render(
+      <QueryProvider>
+        <Page />
+      </QueryProvider>,
+    );
+    const button = await screen.findByText("Ann's shelf");
+    ban = true;
+    button.click();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/sign-in"));
+    expect(await screen.findByText("empty")).toBeInTheDocument();
   });
 });

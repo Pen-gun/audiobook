@@ -251,10 +251,19 @@ describe("sign-up success panel", () => {
     expect(h.replace).not.toHaveBeenCalled();
   });
 
-  it("invalidates the other cached queries", async () => {
-    qc.setQueryData(["library"], [1]);
+  it("drops everything the previous user had cached", async () => {
+    qc.setQueryData(qk.bookmarks("b1"), ["another user's note"]);
     await succeed();
-    expect(qc.getQueryState(["library"])?.isInvalidated).toBe(true);
+    expect(qc.getQueryData(qk.bookmarks("b1"))).toBeUndefined();
+  });
+
+  it("the previous user is gone even when the me lookup fails", async () => {
+    server.use(http.get(`${API}/me`, () => fail(500, "boom")));
+    qc.setQueryData(qk.me, { user: { id: "old" }, roles: [] });
+    qc.setQueryData(qk.bookmarks("b1"), ["another user's note"]);
+    await succeed();
+    expect(qc.getQueryData(qk.me)).toBeUndefined();
+    expect(qc.getQueryData(qk.bookmarks("b1"))).toBeUndefined();
   });
 
   it("still shows the panel when the me lookup fails", async () => {

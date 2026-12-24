@@ -1,9 +1,10 @@
 "use client";
 
-import { useQueryClient } from "@tanstack/react-query";
+import { CancelledError, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { toast } from "sonner";
 import { create } from "zustand";
+import { onIdentityChange } from "@/features/access-control/api/apply-identity";
 import { meQueryFn } from "@/features/access-control/api/use-me";
 import type { Me } from "@/lib/api-types";
 import { qk } from "@/lib/query-keys";
@@ -39,6 +40,9 @@ export const useGate = create<GateStore>((set) => ({
   close: () => set({ state: { open: false }, opener: null }),
 }));
 
+// The verify dialog names the previous user's email.
+onIdentityChange(() => useGate.getState().close());
+
 /**
  * Returns `requireListener(reason)`. It waits for `me`, resolves `true` when the
  * action may proceed, otherwise opens the sign-up or verify dialog and resolves `false`.
@@ -62,6 +66,8 @@ export function useRequireListener(): (reason: GateReason) => Promise<boolean> {
           ...(recheck ? { staleTime: 0 } : {}),
         });
       } catch (error) {
+        // The user signed out or changed while this waited: the action was the previous user's.
+        if (error instanceof CancelledError) return false;
         toast.error(error instanceof Error ? error.message : "Something went wrong. Try again.");
         return false;
       }

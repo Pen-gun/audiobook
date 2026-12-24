@@ -222,16 +222,29 @@ describe("SignInForm submit", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("invalidates the other cached queries but not the me query it just seeded", async () => {
+  it("drops everything the previous user had cached, but not the me query it just seeded", async () => {
     signInEmail.mockResolvedValue({ data: {}, error: null } as never);
-    const other = ["library"] as const;
-    qc.setQueryData(other, [1]);
+    qc.setQueryData(qk.permissions, { isSuperAdmin: true, permissions: [] });
+    qc.setQueryData(qk.bookmarks("b1"), ["another user's note"]);
     const { user } = setup();
     await fillAndSubmit(user);
     await waitFor(() => expect(h.replace).toHaveBeenCalledWith("/"));
-    expect(qc.getQueryState(other)?.isInvalidated).toBe(true);
+    expect(qc.getQueryData(qk.permissions)).toBeUndefined();
+    expect(qc.getQueryData(qk.bookmarks("b1"))).toBeUndefined();
     expect(qc.getQueryState(qk.me)?.isInvalidated).toBe(false);
     expect(qc.getQueryData(qk.me)).toEqual(me);
+  });
+
+  it("the previous user is gone even when the me lookup fails", async () => {
+    signInEmail.mockResolvedValue({ data: {}, error: null } as never);
+    server.use(http.get(`${API}/me`, () => fail(500, "boom")));
+    qc.setQueryData(qk.me, { user: { id: "old" }, roles: [] });
+    qc.setQueryData(qk.bookmarks("b1"), ["another user's note"]);
+    const { user } = setup();
+    await fillAndSubmit(user);
+    await screen.findByRole("alert");
+    expect(qc.getQueryData(qk.me)).toBeUndefined();
+    expect(qc.getQueryData(qk.bookmarks("b1"))).toBeUndefined();
   });
 
   it("clears an old alert when the next submit is invalid", async () => {

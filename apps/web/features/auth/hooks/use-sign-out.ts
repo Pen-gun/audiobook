@@ -4,9 +4,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { refreshAuthState } from "@/features/access-control/api/refresh-auth-state";
+import { applyIdentity } from "@/features/access-control/api/apply-identity";
 import { authClient } from "@/lib/auth-client";
-import { qk } from "@/lib/query-keys";
 
 /**
  * Signs out, clears the cached identity, then goes home. Failures toast and stay put.
@@ -31,10 +30,7 @@ export function useSignOut(): { signOut: () => Promise<void>; pending: boolean }
         toast.error(error instanceof Error && error.message ? error.message : "Couldn't sign out");
         return;
       }
-      // Drop the cached user first so the navbar doesn't flash the old avatar during the refetch.
-      qc.setQueryData(qk.me, null);
-      qc.removeQueries({ queryKey: qk.permissions });
-      await refreshAuthState(qc);
+      applyIdentity(qc, null);
       router.push("/");
     } finally {
       inFlight.current = false;

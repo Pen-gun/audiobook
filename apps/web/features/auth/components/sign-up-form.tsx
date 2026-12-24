@@ -7,10 +7,8 @@ import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { refreshAuthState } from "@/features/access-control/api/refresh-auth-state";
-import { meQueryFn } from "@/features/access-control/api/use-me";
+import { adoptSession } from "@/features/access-control/api/apply-identity";
 import { authClient } from "@/lib/auth-client";
-import { qk } from "@/lib/query-keys";
 import { returnToSuffix, safeReturnTo } from "@/lib/return-to";
 import { authErrorMessage } from "../auth-error";
 import { passwordLengthError, signUpSchema, type SignUpValues } from "../schemas";
@@ -67,11 +65,10 @@ export function SignUpForm({ returnTo }: { returnTo: string }) {
       return fail(err);
     }
 
-    // The account exists and is signed in, so the panel shows even if refreshing the session state fails.
+    // The account exists and is signed in, so the panel shows even if loading the new user fails.
     // No router.refresh(): the server page redirects signed-in visitors and would skip the panel.
     try {
-      await refreshAuthState(qc);
-      qc.setQueryData(qk.me, await meQueryFn());
+      await adoptSession(qc);
     } catch {
       // The navbar refetches me on its own.
     }

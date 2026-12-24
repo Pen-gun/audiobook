@@ -8,10 +8,8 @@ import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { refreshAuthState } from "@/features/access-control/api/refresh-auth-state";
-import { meQueryFn } from "@/features/access-control/api/use-me";
+import { adoptSession } from "@/features/access-control/api/apply-identity";
 import { authClient } from "@/lib/auth-client";
-import { qk } from "@/lib/query-keys";
 import { returnToSuffix, safeReturnTo } from "@/lib/return-to";
 import { authErrorMessage, GOOGLE_FAILED } from "../auth-error";
 import { signInSchema, type SignInValues } from "../schemas";
@@ -54,10 +52,9 @@ export function SignInForm({ returnTo, googleError }: { returnTo: string; google
       const res = await authClient.signIn.email(values);
       if (res.error) return fail(res.error);
 
-      // Call the query function directly: going through the query cache would run the global onBanned handler.
       let me;
       try {
-        me = await meQueryFn();
+        me = await adoptSession(qc);
       } catch (err) {
         if ((err as { code?: string }).code === "BANNED") {
           await authClient.signOut().catch(() => undefined);
@@ -66,8 +63,6 @@ export function SignInForm({ returnTo, googleError }: { returnTo: string; google
       }
       if (!me) return fail(null); // the session cookie was not accepted
 
-      await refreshAuthState(qc);
-      qc.setQueryData(qk.me, me);
       router.replace(target); // stay loading until the navigation lands
     } catch (err) {
       fail(err);

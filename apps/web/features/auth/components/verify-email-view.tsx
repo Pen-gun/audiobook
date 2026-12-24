@@ -5,10 +5,9 @@ import { Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { refreshAuthState } from "@/features/access-control/api/refresh-auth-state";
-import { meQueryFn, useMe } from "@/features/access-control/api/use-me";
+import { adoptSession } from "@/features/access-control/api/apply-identity";
+import { useMe } from "@/features/access-control/api/use-me";
 import { authClient } from "@/lib/auth-client";
-import { qk } from "@/lib/query-keys";
 import { useResendVerification } from "../hooks/use-resend-verification";
 import { verifyViewFor, type VerifyView } from "../verify-state";
 import { AuthHeading } from "./auth-heading";
@@ -79,17 +78,9 @@ export function VerifyEmailView({ token }: { token?: string }) {
           view = verifyViewFor("throw");
         }
         if (view === "success") {
-          // Two best-effort steps: the email is verified either way, and one failing must not skip the other.
-          try {
-            await refreshAuthState(qc);
-          } catch {
-            // ignored
-          }
-          try {
-            qc.setQueryData(qk.me, await meQueryFn());
-          } catch {
-            // ignored
-          }
+          // The link may belong to another account than the signed-in one. Best effort: the email is
+          // verified either way, and useMe refetches on its own.
+          await adoptSession(qc).catch(() => undefined);
         }
         setResults((r) => ({ ...r, [forToken]: view }));
       } finally {

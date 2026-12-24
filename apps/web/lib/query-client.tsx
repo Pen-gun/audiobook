@@ -4,12 +4,13 @@ import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@ta
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
+import { applyIdentity } from "@/features/access-control/api/apply-identity";
 import { ApiError } from "./api-error";
 import { authClient } from "./auth-client";
 
 type Opts = {
   /** Runs once per ban burst. The burst ends when the returned promise settles. */
-  onBanned: () => void | Promise<void>;
+  onBanned: (client: QueryClient) => void | Promise<void>;
   retryDelay?: number;
 };
 
@@ -26,7 +27,7 @@ export function makeQueryClient({ onBanned, retryDelay }: Opts): QueryClient {
         bannedHandled = false;
       };
       try {
-        Promise.resolve(onBanned()).then(reset, reset);
+        Promise.resolve(onBanned(client)).then(reset, reset);
       } catch {
         reset();
       }
@@ -34,7 +35,7 @@ export function makeQueryClient({ onBanned, retryDelay }: Opts): QueryClient {
     return true;
   };
 
-  return new QueryClient({
+  const client = new QueryClient({
     defaultOptions: {
       queries: {
         staleTime: 30_000,
@@ -57,6 +58,7 @@ export function makeQueryClient({ onBanned, retryDelay }: Opts): QueryClient {
       },
     }),
   });
+  return client;
 }
 
 export function QueryProvider({ children }: { children: ReactNode }) {
@@ -70,11 +72,12 @@ export function QueryProvider({ children }: { children: ReactNode }) {
   }, [pathname]);
   const [queryClient] = useState(() =>
     makeQueryClient({
-      onBanned: async () => {
+      onBanned: async (client) => {
+        // At once, not after the request: a hanging sign-out must not keep the user's data on screen.
+        applyIdentity(client, null);
         try {
           await authClient.signOut();
         } finally {
-          queryClient.clear();
           toast("Your account has been suspended.");
           const landed = new Promise<void>((resolve) => {
             navigated.current = resolve;

@@ -98,12 +98,10 @@ describe("VerifyEmailView", () => {
   it("shows success, refreshes auth state and focuses the heading", async () => {
     resolveOk();
     server.use(http.get(`${API}/me`, () => ok(meOf(true))));
-    const invalidate = vi.spyOn(qc, "invalidateQueries");
     render(tree("t"));
     const h1 = await screen.findByRole("heading", { name: "Your email is verified" });
     expect(screen.getByText("You can start listening now.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Start listening" })).toHaveAttribute("href", "/");
-    expect(invalidate).toHaveBeenCalled();
     expect(h1).toHaveFocus();
     await waitFor(() => expect(qc.getQueryData(qk.me)).toMatchObject({ user: { emailVerified: true } }));
   });
@@ -233,13 +231,18 @@ describe("VerifyEmailView", () => {
     expect(verifyEmail).toHaveBeenCalledTimes(2);
   });
 
-  it("a failed auth refresh does not skip seeding the me query", async () => {
+  it.each([
+    ["applies the verified user", () => ok(meOf(true)), "ada@example.com"],
+    ["leaves nobody when the me lookup fails", () => fail(500, "boom"), undefined],
+  ])("a link for a different user than the signed-in one: %s", async (_name, answer, email) => {
     resolveOk();
-    server.use(http.get(`${API}/me`, () => ok(meOf(true))));
-    vi.spyOn(qc, "invalidateQueries").mockRejectedValue(new Error("refresh failed"));
+    server.use(http.get(`${API}/me`, answer));
+    qc.setQueryData(qk.me, { user: { id: "other", email: "other@example.com" }, roles: [] });
+    qc.setQueryData(qk.bookmarks("b1"), ["the other user's note"]);
     render(tree("t"));
     expect(await screen.findByRole("heading", { name: "Your email is verified" })).toBeInTheDocument();
-    expect(qc.getQueryData(qk.me)).toMatchObject({ user: { emailVerified: true } });
+    expect(qc.getQueryData<{ user: { email: string } }>(qk.me)?.user.email).toBe(email);
+    expect(qc.getQueryData(qk.bookmarks("b1"))).toBeUndefined();
   });
 
   it("verifies a new token and ignores a late result for the old one", async () => {
