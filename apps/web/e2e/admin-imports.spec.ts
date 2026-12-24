@@ -37,7 +37,7 @@ type Answer = { status?: number; data?: unknown; code?: string; message?: string
 /** Answers the import routes from `state`, which a test may change as it goes. Returns what was posted. */
 async function mockImports(page: Page) {
   const state = {
-    search: (_q: string): Answer => ({ data: { results: [] } }),
+    search: (): Answer => ({ data: { results: [] } }),
     start: (): Answer => ({ status: 201, data: { job: job() } }),
     jobs: [] as ImportJob[],
     posted: [] as unknown[],
@@ -50,7 +50,7 @@ async function mockImports(page: Page) {
     if (url.pathname.endsWith("/search")) {
       const q = url.searchParams.get("q") ?? "";
       state.searched.push(q);
-      answer = state.search(q);
+      answer = state.search();
     } else if (request.method() === "POST") {
       state.posted.push(request.postDataJSON());
       answer = state.start();
