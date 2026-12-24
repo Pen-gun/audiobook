@@ -44,6 +44,8 @@ export const auth = betterAuth({
     enabled: true,
     // Unverified users may sign in and browse; streaming checks emailVerified.
     requireEmailVerification: false,
+    // A reset usually follows a lost or leaked password: any session already holding it must end.
+    revokeSessionsOnPasswordReset: true,
     sendResetPassword: async ({ user, token }) => {
       const link = `${webUrl}/reset-password?token=${encodeURIComponent(token)}`;
       void sendEmail({
