@@ -29,7 +29,7 @@ export function DiscardDialog({
   const returnFocus = useReturnFocus(open);
   return (
     <Dialog open={open} onOpenChange={(next) => (next ? undefined : onKeep())}>
-      <DialogContent showCloseButton={false} onCloseAutoFocus={returnFocus}>
+      <DialogContent className="wrap-anywhere" showCloseButton={false} onCloseAutoFocus={returnFocus}>
         <DialogHeader>
           <DialogTitle>Discard changes to {name}?</DialogTitle>
           <DialogDescription className="sr-only">Your unsaved changes will be lost.</DialogDescription>

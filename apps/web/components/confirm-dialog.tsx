@@ -103,7 +103,7 @@ export function ConfirmDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent ref={content} showCloseButton={false} onCloseAutoFocus={restoreFocus}>
+      <DialogContent ref={content} className="wrap-anywhere" showCloseButton={false} onCloseAutoFocus={restoreFocus}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription asChild>
