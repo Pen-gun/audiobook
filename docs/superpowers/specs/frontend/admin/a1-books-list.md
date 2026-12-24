@@ -15,6 +15,7 @@ This is where admins find any book to edit or review. It is a searchable table w
 |---|---|
 | Super admin, or `book:update:any` / `book:publish` | Every book |
 | `book:update:own` only (phase 3 authors) | Their own books (the API filters by `ownerId`) |
+| `book:create` without any update right or `book:publish` | None: the API answers 403, so the list is not requested. The header stays, with **You can create books, but not open them** / **An editor will continue with each book you create.** in place of the search, filter and table. |
 
 ## Wireframes
 
