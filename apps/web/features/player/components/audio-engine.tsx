@@ -43,7 +43,10 @@ export function AudioEngine() {
     /** Bumped on every load and on teardown, so stale async results can be dropped. */
     let requestId = 0;
     let loaded: Loaded | null = null;
-    /** Seconds to restore once metadata is available; null when nothing is pending. */
+    /**
+     * Seconds to restore once metadata is available: set from the moment a load starts, so seeks made during
+     * the load land here. Null once the element itself holds the position.
+     */
     let pendingSeek: number | null = null;
     /**
      * Where the stream failed when the one automatic refresh was used; null while a refresh is available.
@@ -61,7 +64,9 @@ export function AudioEngine() {
 
     const fail = (message: string | null) => {
       if (message) toast.error(message);
-      loaded = null; // later events and seeks have no working source to act on
+      // Later events and seeks have no working source to act on; a retry starts from the store's position.
+      loaded = null;
+      pendingSeek = null;
       store.setState({ status: "error", autoplay: false, buffering: false });
     };
 
@@ -76,6 +81,8 @@ export function AudioEngine() {
 
     const startPlayback = () => {
       if (!audio.paused) return; // already started
+      // A position is waiting for metadata: onLoadedMetadata restores it and then starts, so nothing plays from 0.
+      if (pendingSeek !== null && pendingSeek > 0) return;
       const id = requestId;
       void Promise.resolve(audio.play()).then(
         () => {
@@ -164,11 +171,9 @@ export function AudioEngine() {
         audio.src = stream.url;
         audio.load();
         applyPrefs();
-        // With a position to restore, playback starts after metadata so it never plays from 0.
-        if (wantsPlayback(store.getState()) && restoreSec <= 0) startPlayback();
+        if (wantsPlayback(store.getState())) startPlayback();
       } catch (error) {
         if (id !== requestId) return;
-        pendingSeek = null;
         await handleStreamError(error, id);
       }
     };
@@ -191,9 +196,11 @@ export function AudioEngine() {
         return;
       }
 
-      if (state.position !== prev.position && loaded) {
-        if (pendingSeek !== null) pendingSeek = state.position;
-        else if (Math.abs(state.position - audio.currentTime) > SEEK_EPSILON_SEC) {
+      if (state.position !== prev.position) {
+        if (pendingSeek !== null) {
+          failedAt = null;
+          pendingSeek = state.position;
+        } else if (loaded && Math.abs(state.position - audio.currentTime) > SEEK_EPSILON_SEC) {
           failedAt = null;
           if (isNearExpiry()) void loadChapter(state.position);
           else audio.currentTime = state.position;

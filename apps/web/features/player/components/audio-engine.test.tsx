@@ -561,6 +561,62 @@ describe("AudioEngine", () => {
     });
   });
 
+  it("a seek made while the stream URL is loading is applied, and nothing plays before it", async () => {
+    stream({ delays: { c1: 60 } });
+    renderEngine();
+    act(() => {
+      s().load(book, {});
+      s().play();
+    });
+    act(() => s().skip(30));
+    await waitFor(() => expect(audioEl().src).toContain("c1"));
+    expect(play).not.toHaveBeenCalled();
+    metadata();
+    expect(audioEl().currentTime).toBe(30);
+    expect(s().position).toBe(30);
+    expect(play).toHaveBeenCalled();
+  });
+
+  it("restores a non-zero position before playing when play was pressed during the load", async () => {
+    stream({ delays: { c1: 60 } });
+    const startedAt: number[] = [];
+    play.mockImplementation(() => {
+      startedAt.push(audioEl().currentTime);
+      return Promise.resolve();
+    });
+    renderEngine();
+    act(() => s().load(book, { positionSec: 40 }));
+    act(() => s().play());
+    await waitFor(() => expect(audioEl().src).toContain("c1"));
+    metadata();
+    await waitFor(() => expect(s().status).toBe("playing"));
+    play.mockImplementation(() => Promise.resolve());
+    expect(startedAt[0]).toBe(40);
+    expect(new Set(startedAt)).toEqual(new Set([40]));
+  });
+
+  it("pause then play during a refresh still waits for the position", async () => {
+    const calls = stream({ delays: { c1: 30 } });
+    renderEngine();
+    act(() => {
+      s().load(book, { positionSec: 40 });
+      s().play();
+    });
+    await waitFor(() => expect(audioEl().src).toContain("c1-1"));
+    metadata();
+    await waitFor(() => expect(s().status).toBe("playing"));
+    mediaError(2);
+    await waitFor(() => expect(calls).toHaveLength(2));
+    await waitFor(() => expect(audioEl().src).toContain("c1-2"));
+    play.mockClear();
+    act(() => s().pause());
+    act(() => s().play());
+    expect(play).not.toHaveBeenCalled();
+    metadata();
+    expect(audioEl().currentTime).toBe(40);
+    expect(play).toHaveBeenCalled();
+  });
+
   it("the verify dialog does not open after close() during the me fetch", async () => {
     server.use(
       http.get(`${API}/chapters/:id/stream`, () => fail(403, "verify", "EMAIL_NOT_VERIFIED")),

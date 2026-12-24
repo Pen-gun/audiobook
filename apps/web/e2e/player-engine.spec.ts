@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { API_URL } from "../lib/env";
-import { mockChapterAudio, mockStreamUrl, startFaultyAudioServer } from "./helpers/audio";
+import { mockChapterAudio, mockStreamUrl, SILENCE_URL, startFaultyAudioServer } from "./helpers/audio";
 import { authFile, isApiReachable } from "./helpers/auth";
 
 // Audio behaviour that only a real media element shows: errors, stalls, pauses and seeks.
@@ -116,4 +116,25 @@ test("Back 15 after the book finished continues from there, not from chapter 1",
   expect((await saved).postDataJSON()).toMatchObject({ chapterId: chapters.at(-1)!.id });
   await expect(bar(page).getByText(`Ch. ${chapters.length} ·`, { exact: false })).toBeVisible();
   await expect.poll(() => page.evaluate(() => document.querySelector("audio")!.currentTime)).toBeGreaterThan(45.2);
+});
+
+test("a skip while the chapter loads is kept, and nothing plays before it is applied", async ({ page }) => {
+  await mockChapterAudio(page);
+  await mockStreamUrl(page, SILENCE_URL, 1500); // the later route wins: the same audio, but a slow URL
+  await page.addInitScript(() => {
+    const started: number[] = [];
+    Object.assign(window, { started });
+    document.addEventListener("playing", (e) => started.push((e.target as HTMLAudioElement).currentTime), true);
+  });
+  await play(page, { order: 0, positionSec: 10 });
+  await expect(button(page, "Pause")).toHaveAttribute("aria-busy", "true");
+  await button(page, "Forward 30 seconds").click();
+  await expect(button(page, "Pause")).not.toHaveAttribute("aria-busy", { timeout: 10_000 });
+  const [first, now] = await page.evaluate(() => [
+    (window as unknown as { started: number[] }).started[0]!,
+    document.querySelector("audio")!.currentTime,
+  ]);
+  expect(first).toBeGreaterThanOrEqual(39.9);
+  expect(now).toBeGreaterThanOrEqual(39.9);
+  await expect(bar(page).getByText(/^0:4\d$/)).toBeVisible();
 });
