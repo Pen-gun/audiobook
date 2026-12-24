@@ -307,7 +307,10 @@ test.describe("infinite scroll", () => {
 
   const tiles = (page: Page) => results(page).getByRole("listitem");
 
-  test("scrolling loads the second page once, with no duplicates, then ends", async ({ page, baseURL }) => {
+  test("scrolling loads the second page once, with no duplicates, then ends", async ({ page, baseURL, isMobile }) => {
+    // Four desktop rows end about 1400px down, right where an 800px window plus the 600px margin reaches: with
+    // that height the second page may load at once. A lower window keeps it out of reach until the scroll.
+    if (!isMobile) await page.setViewportSize({ width: 1280, height: 600 });
     const state = await serveCatalogue(page, baseURL!);
     await openBrowse(page);
     await expect(tiles(page)).toHaveCount(FIRST_PAGE);

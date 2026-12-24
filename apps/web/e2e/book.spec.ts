@@ -130,7 +130,8 @@ test.describe("listener", () => {
   test("plays chapter 2 from the list, then resumes after a reload", async ({ page, request }) => {
     await mockChapterAudio(page);
     await openBook(page, OWNED);
-    await expect(main(page).getByRole("button", { name: "Start listening" })).toBeVisible();
+    // beforeAll leaves a saved position at 0:00: "Start listening" is only what shows while that loads.
+    await expect(main(page).getByRole("button", { name: "Resume · Ch. 1, 0:00" })).toBeVisible();
     await main(page).getByRole("button", { name: /^Play chapter 2:/ }).click();
     const player = page.getByRole("region", { name: "Audio player" });
     await expect(player.getByText(/Ch\. 2 · /)).toBeVisible({ timeout: 15_000 });

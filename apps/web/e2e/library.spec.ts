@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mockChapterAudio } from "./helpers/audio";
-import { authFile, EMPTY_STORAGE_STATE } from "./helpers/auth";
+import { authFile, EMPTY_STORAGE_STATE, signInAs, submitSignIn } from "./helpers/auth";
 import { skipUnlessApi } from "./helpers/api";
 import { axeViolations } from "./helpers/axe";
 import { bookBySlug, getProgress, putProgress, setSaved } from "./helpers/fixture-api";
@@ -40,14 +40,45 @@ test.describe("signed out", () => {
   });
 
   test("returnTo keeps the tab through sign in", async ({ page }) => {
+    test.setTimeout(90_000); // the form may meet the sign-in rate limit
     await page.goto("/library?tab=finished");
     await expect(page).toHaveURL(/\/sign-in\?returnTo=%2Flibrary%3Ftab%3Dfinished$/);
-    await page.getByLabel("Email").fill(E2E_USERS.listener.email);
-    await page.getByLabel("Password", { exact: true }).fill(E2E_USERS.listener.password);
     await hydrated(page.getByRole("button", { name: "Sign in" }));
-    await page.getByRole("button", { name: "Sign in" }).click();
+    await submitSignIn(page, E2E_USERS.listener);
     await expect(page).toHaveURL(/\/library\?tab=finished$/);
     await expect(tab(page, "Finished")).toHaveAttribute("aria-selected", "true");
+  });
+});
+
+// Sessions of their own, never the shared listener state: these end them.
+test.describe("session end", () => {
+  test.use({ storageState: EMPTY_STORAGE_STATE });
+  test.beforeEach(async ({ page, baseURL }) => {
+    test.setTimeout(90_000); // signInAs may wait out the sign-in rate limit
+    await skipUnlessApi(page);
+    await signInAs(page, E2E_USERS.listener, baseURL!);
+  });
+
+  test("a deliberate sign-out ends on the home page, never on sign-in", async ({ page }) => {
+    const visited: string[] = [];
+    page.on("framenavigated", (frame) => visited.push(frame.url()));
+    await openLibrary(page, "?tab=finished");
+    await page.getByRole("button", { name: "Account menu" }).click();
+    await page.getByRole("menuitem", { name: "Sign out" }).click();
+    await expect(page.getByRole("banner").getByRole("link", { name: "Sign in" })).toBeVisible();
+    await expect(page).toHaveURL(/^[^?#]*\/$/);
+    expect(visited.filter((url) => url.includes("/sign-in"))).toEqual([]);
+  });
+
+  test("an expired session goes to sign-in and keeps the tab", async ({ page, context }) => {
+    await openLibrary(page);
+    // The page's own first requests must be over, or one of them would already meet the missing session.
+    await page.waitForLoadState("networkidle");
+    await context.clearCookies();
+    await tab(page, "Finished").click();
+    await expect(page).toHaveURL(/\/sign-in\?returnTo=%2Flibrary%3Ftab%3Dfinished$/);
+    await expect(page.getByLabel("Email")).toBeVisible();
+    await expect(tab(page, "Finished")).toHaveCount(0);
   });
 });
 

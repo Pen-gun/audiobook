@@ -57,3 +57,16 @@ export async function signInAs(
     throw new Error(`signInAs(${user.email}) failed: ${res.status()} ${await res.text()}`);
   }
 }
+
+/** Types the credentials into the real form and submits. A 429 is waited out and the form is resubmitted. */
+export async function submitSignIn(page: Page, user: Credentials) {
+  for (let attempt = 0; ; attempt++) {
+    await page.getByLabel("Email").fill(user.email);
+    await page.getByLabel("Password", { exact: true }).fill(user.password);
+    const [res] = await Promise.all([
+      page.waitForResponse((r) => r.url().endsWith("/api/auth/sign-in/email") && r.request().method() === "POST"),
+      page.getByRole("button", { name: "Sign in" }).click(),
+    ]);
+    if (attempt >= 4 || !(await waitOutRateLimit(res))) return res;
+  }
+}

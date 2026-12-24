@@ -1,22 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { API_URL } from "../lib/env";
 import { axeViolations } from "./helpers/axe";
-import { authFile, waitOutRateLimit } from "./helpers/auth";
+import { authFile, submitSignIn } from "./helpers/auth";
 import { skipUnlessApi } from "./helpers/api";
 import { E2E_USERS } from "./helpers/users";
-
-/** Types the credentials into the real form and submits. A 429 is waited out and the form is resubmitted. */
-async function submitSignIn(page: Page, user: { email: string; password: string }) {
-  for (let attempt = 0; ; attempt++) {
-    await page.getByLabel("Email").fill(user.email);
-    await page.getByLabel("Password", { exact: true }).fill(user.password);
-    const [res] = await Promise.all([
-      page.waitForResponse((r) => r.url().endsWith("/api/auth/sign-in/email") && r.request().method() === "POST"),
-      page.getByRole("button", { name: "Sign in" }).click(),
-    ]);
-    if (attempt >= 4 || !(await waitOutRateLimit(res))) return res;
-  }
-}
 
 async function noHorizontalScroll(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
