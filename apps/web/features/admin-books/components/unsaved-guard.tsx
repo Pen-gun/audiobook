@@ -11,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useReturnFocus } from "@/lib/use-return-focus";
 
 /** Where a click would take this tab inside the app, or null when it leaves the page alone. */
 function destination(event: MouseEvent): string | null {
@@ -32,6 +33,7 @@ function destination(event: MouseEvent): string | null {
 export function UnsavedGuard({ when }: { when: boolean }) {
   const router = useRouter();
   const [target, setTarget] = useState<string | null>(null);
+  const returnFocus = useReturnFocus(target !== null);
 
   useEffect(() => {
     if (!when) return;
@@ -54,7 +56,7 @@ export function UnsavedGuard({ when }: { when: boolean }) {
 
   return (
     <Dialog open={target !== null} onOpenChange={(open) => (open ? undefined : setTarget(null))}>
-      <DialogContent showCloseButton={false}>
+      <DialogContent showCloseButton={false} onCloseAutoFocus={returnFocus}>
         <DialogHeader>
           <DialogTitle>Leave without saving?</DialogTitle>
           <DialogDescription>Your changes to this book will be lost.</DialogDescription>

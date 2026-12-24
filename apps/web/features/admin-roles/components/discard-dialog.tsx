@@ -9,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useReturnFocus } from "@/lib/use-return-focus";
 
 /** Asks before unsaved role changes are dropped. Esc and a click outside keep them. */
 export function DiscardDialog({
@@ -25,9 +26,10 @@ export function DiscardDialog({
   onDiscard: () => void;
   onKeep: () => void;
 }) {
+  const returnFocus = useReturnFocus(open);
   return (
     <Dialog open={open} onOpenChange={(next) => (next ? undefined : onKeep())}>
-      <DialogContent showCloseButton={false}>
+      <DialogContent showCloseButton={false} onCloseAutoFocus={returnFocus}>
         <DialogHeader>
           <DialogTitle>Discard changes to {name}?</DialogTitle>
           <DialogDescription className="sr-only">Your unsaved changes will be lost.</DialogDescription>

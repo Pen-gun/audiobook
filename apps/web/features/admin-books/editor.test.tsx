@@ -410,6 +410,7 @@ describe("unsaved changes", () => {
     await user.click(within(dialog).getByRole("button", { name: "Stay" }));
     expect(h.push).not.toHaveBeenCalled();
     expect(screen.getByLabelText("Title")).toHaveValue("The Silent Signal!");
+    await waitFor(() => expect(screen.getByRole("link", { name: "Books" })).toHaveFocus());
 
     await user.click(screen.getByRole("link", { name: "Books" }));
     await user.click(await screen.findByRole("button", { name: "Leave" }));

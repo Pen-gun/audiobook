@@ -406,6 +406,7 @@ describe("switching with unsaved changes", () => {
     expect(await editor("Moderator")).toBeInTheDocument();
     expect(box("genre:manage")).toBeChecked();
     expect(updates.at(-1)?.searchParams.get("role")).toBe("r2");
+    expect(await item("Author")).toHaveFocus();
   });
 
   it("discards and switches", async () => {
