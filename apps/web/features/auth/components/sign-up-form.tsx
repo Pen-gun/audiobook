@@ -90,7 +90,7 @@ export function SignUpForm({ returnTo }: { returnTo: string }) {
       {errors.email.type === "taken" ? (
         <>
           {" "}
-          <Link href={`/sign-in${carry}`} className="text-primary underline-offset-4 hover:underline">
+          <Link href={`/sign-in${carry}`} className="text-primary underline underline-offset-4">
             Sign in instead
           </Link>
         </>
@@ -135,7 +135,7 @@ export function SignUpForm({ returnTo }: { returnTo: string }) {
 
       <p className="text-small text-muted-foreground">
         Already have an account?{" "}
-        <Link href={`/sign-in${carry}`} className="text-primary underline-offset-4 hover:underline">
+        <Link href={`/sign-in${carry}`} className="text-primary underline underline-offset-4">
           Sign in
         </Link>
       </p>

@@ -217,6 +217,11 @@ describe("SignUpForm chrome", () => {
     );
   });
 
+  it("underlines the inline link so it is not told apart by colour alone", () => {
+    setup("/books/x");
+    expect(screen.getByRole("link", { name: "Sign in" }).className).toContain("underline");
+  });
+
   it("falls back to a plain sign-in link for an unsafe returnTo", () => {
     setup("https://evil.com");
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/sign-in");

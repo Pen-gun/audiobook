@@ -118,7 +118,7 @@ export function SignInForm({ returnTo, googleError }: { returnTo: string; google
 
       <p className="text-small text-muted-foreground">
         New to Earmark?{" "}
-        <Link href={`/sign-up${carry}`} className="text-primary underline-offset-4 hover:underline">
+        <Link href={`/sign-up${carry}`} className="text-primary underline underline-offset-4">
           Create an account
         </Link>
       </p>
