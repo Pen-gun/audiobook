@@ -18,6 +18,8 @@ const MEDIA_ERR_SRC_NOT_SUPPORTED = 4;
 const SEEK_EPSILON_SEC = 0.75;
 /** Playback this far past a failure means the refreshed stream works, so a later failure may refresh again. */
 const RECOVERED_SEC = 1;
+/** The element rounds the times it is given, so a seek to the end can read back slightly before it. */
+const END_EPSILON_SEC = 0.05;
 
 const PLAY_FAILED = "We couldn't play this chapter. Try again.";
 const STREAM_MESSAGES: Record<string, string> = {
@@ -53,6 +55,8 @@ export function AudioEngine() {
      * Loading metadata does not clear it: a broken file can load its metadata every time and still fail.
      */
     let failedAt: number | null = null;
+    /** The listener asked for sound and none has come yet, as opposed to playback that is already running. */
+    let playPressed = false;
 
     const applyPrefs = () => {
       const { rate, volume, muted } = store.getState();
@@ -79,11 +83,27 @@ export function AudioEngine() {
       audio.load();
     };
 
+    /** The store counts too: a seek too short to move the element leaves it just before the end. */
+    const isAtEnd = () =>
+      pendingSeek === null &&
+      Number.isFinite(audio.duration) &&
+      Math.max(audio.currentTime, store.getState().position) >= audio.duration - END_EPSILON_SEC;
+
     const startPlayback = () => {
       if (!audio.paused) return; // already started
       // A position is waiting for metadata: onLoadedMetadata restores it and then starts, so nothing plays from 0.
       if (pendingSeek !== null && pendingSeek > 0) return;
       const id = requestId;
+      if (isAtEnd()) {
+        // Nothing left to play: play() would restart the chapter from 0. Deferred, because this may run inside a
+        // store update, and changing the store there would show the other subscribers the two changes in reverse.
+        queueMicrotask(() => {
+          if (id !== requestId || !wantsPlayback(store.getState())) return;
+          if (isAtEnd()) store.getState().onChapterEnded({ playPressed });
+          else startPlayback();
+        });
+        return;
+      }
       void Promise.resolve(audio.play()).then(
         () => {
           if (id !== requestId) return;
@@ -188,6 +208,7 @@ export function AudioEngine() {
         if (prev.book) clearSource();
         return;
       }
+      if (wantsPlayback(state) && !wantsPlayback(prev)) playPressed = true;
       const chapterChanged = state.book !== prev.book || state.chapterIndex !== prev.chapterIndex;
       const reentered = state.status === "loading" && prev.status !== "loading";
       if (state.status === "loading" && (chapterChanged || reentered)) {
@@ -278,6 +299,7 @@ export function AudioEngine() {
       store.setState({ buffering: false });
       // Resumed from outside, for example after a phone call.
       if (store.getState().status === "paused") store.getState().setStatus("playing");
+      playPressed = false;
     };
 
     const onEnded = () => {
@@ -296,6 +318,7 @@ export function AudioEngine() {
 
     applyPrefs();
     const initial = store.getState();
+    playPressed = wantsPlayback(initial);
     if (initial.book && initial.status === "loading") void loadChapter(initial.position);
 
     return () => {

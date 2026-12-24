@@ -165,7 +165,8 @@ export function useProgressSync(): void {
       }
       if (!sameBook) return;
       if (prev.status === "playing" && next.status === "paused") saveProgressNow("pause");
-      else if (prev.status === "playing" && next.status === "ended") saveProgressNow("ended");
+      // Also straight from "loading": a book opened at its very end finishes without playing.
+      else if (prev.status !== "ended" && next.status === "ended") saveProgressNow("ended");
       else if (
         // A seek keeps the status, except on a finished book: that one becomes paused.
         (next.status === prev.status || (prev.status === "ended" && next.status === "paused")) &&

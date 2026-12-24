@@ -183,6 +183,16 @@ describe("player UI", () => {
     expect(screen.getByRole("slider", { name: "Seek" })).toHaveAttribute("aria-valuenow", "724");
   });
 
+  it("seeking to the end of the slider reaches the end of a file with a fractional length", () => {
+    render(<PlayerHost />);
+    open({ duration: 60.4, position: 10 });
+    const seek = screen.getByRole("slider", { name: "Seek" });
+    fireEvent.keyDown(seek, { key: "End" });
+    expect(s().position).toBe(60.4);
+    fireEvent.keyDown(seek, { key: "ArrowLeft" });
+    expect(s().position).toBe(59);
+  });
+
   it("announces chapter change once, not on load", () => {
     render(<PlayerHost />);
     open();

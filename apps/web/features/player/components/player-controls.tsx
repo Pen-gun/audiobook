@@ -112,7 +112,8 @@ export function SeekSlider({ className }: { className?: string }) {
       disabled={disabled}
       onValueChange={([v]) => setDragging(v ?? 0)}
       onValueCommit={([v = 0]) => {
-        seek(v);
+        // The slider moves in whole seconds, so its last stop can lie just before a fractional end.
+        seek(duration - v < 0.5 ? duration : v);
         setDragging(null);
       }}
       className={cn("h-6 pointer-coarse:h-11", className)}

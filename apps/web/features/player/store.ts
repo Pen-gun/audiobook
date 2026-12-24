@@ -43,7 +43,8 @@ export type PlayerActions = {
   nextChapter(): void;
   prevChapter(): void;
   goToChapter(index: number, positionSec?: number): void;
-  onChapterEnded(): void;
+  /** `playPressed`: Play was pressed at the end of the chapter, so an "End of chapter" sleep must not pause. */
+  onChapterEnded(opts?: { playPressed?: boolean }): void;
   setRate(r: Rate): void;
   stepRate(dir: 1 | -1): void;
   setVolume(v: number): void;
@@ -186,7 +187,7 @@ export const usePlayer = create<PlayerState & PlayerActions>()((set, get) => ({
     }
     goToChapter(chapterIndex - 1);
   },
-  onChapterEnded: () => {
+  onChapterEnded: ({ playPressed = false } = {}) => {
     const { book, chapterIndex, sleep } = get();
     if (!book) return;
     const isLast = chapterIndex >= book.chapters.length - 1;
@@ -199,7 +200,7 @@ export const usePlayer = create<PlayerState & PlayerActions>()((set, get) => ({
       }));
       return;
     }
-    if (sleep.kind === "chapterEnd") {
+    if (sleep.kind === "chapterEnd" && !playPressed) {
       // Pause at the boundary: the next chapter loads ready at 0:00, so resuming continues the book.
       set({
         chapterIndex: chapterIndex + 1,
@@ -211,7 +212,7 @@ export const usePlayer = create<PlayerState & PlayerActions>()((set, get) => ({
       });
       return;
     }
-    // The chapter ended on its own, so playback continues into the next one.
+    // Playback continues into the next chapter.
     set({ chapterIndex: chapterIndex + 1, position: 0, duration: 0, status: "loading", autoplay: true });
   },
 

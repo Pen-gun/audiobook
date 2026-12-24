@@ -94,6 +94,27 @@ test("Back 15 after the book finished continues from there, not from chapter 1",
   await expect.poll(() => page.evaluate(() => document.querySelector("audio")!.currentTime)).toBeGreaterThan(45.2);
 });
 
+test("Play after pausing and skipping to the end goes to the next chapter", async ({ page }) => {
+  await mockChapterAudio(page);
+  const { chapters } = await playBook(page, { order: 0, positionSec: 45 });
+  await expect(button(page, "Pause")).not.toHaveAttribute("aria-busy");
+  await button(page, "Pause").click();
+  await button(page, "Forward 30 seconds").click();
+  await expect(bar(page).getByText("1:00", { exact: true })).toHaveCount(2); // position and length
+  await expect(bar(page).getByText(/^Ch\. 1 ·/)).toBeVisible();
+
+  const saves: { chapterId: string; positionSec: number }[] = [];
+  page.on("request", (r) => {
+    if (r.method() === "PUT" && r.url().includes("/api/progress/")) saves.push(r.postDataJSON());
+  });
+  await button(page, "Play").click();
+  await expect(bar(page).getByText(/^Ch\. 2 ·/)).toBeVisible();
+  await expect(button(page, "Pause")).not.toHaveAttribute("aria-busy");
+  await expect.poll(() => page.evaluate(() => document.querySelector("audio")!.currentTime)).toBeGreaterThan(0.5);
+  expect(saves).toContainEqual({ chapterId: chapters[1]!.id, positionSec: 0 });
+  expect(saves).not.toContainEqual({ chapterId: chapters[0]!.id, positionSec: 0 });
+});
+
 test("a skip while the chapter loads is kept, and nothing plays before it is applied", async ({ page }) => {
   await mockChapterAudio(page);
   await mockStreamUrl(page, SILENCE_URL, 1500); // the later route wins: the same audio, but a slow URL

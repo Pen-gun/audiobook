@@ -8,6 +8,7 @@ import { useGate } from "@/features/auth/hooks/use-gate";
 import { qk } from "@/lib/query-keys";
 import { API, fail, ok } from "@/test/msw/envelope";
 import { server } from "@/test/msw/server";
+import { resetProgressSync, useProgressSync } from "../hooks/use-progress-sync";
 import { initialState, isLoading, usePlayer } from "../store";
 import { AudioEngine } from "./audio-engine";
 
@@ -635,5 +636,193 @@ describe("AudioEngine", () => {
     await new Promise((r) => setTimeout(r, 200));
     expect(useGate.getState().state.open).toBe(false);
     expect(s().status).toBe("idle");
+  });
+
+  describe("Play at the end of a chapter", () => {
+    let puts: { chapterId: string; positionSec: number }[];
+    let el: { time: number; duration: number; paused: boolean };
+
+    /** As in PlayerHost: the engine subscribes to the store before the progress sync does. */
+    function Host() {
+      useProgressSync();
+      return <AudioEngine />;
+    }
+
+    /** A 60 s file: like a real element, seeks clamp to its length and a new source starts at 0. */
+    function mount(expiresAt: string | null = null) {
+      const calls = stream({ expiresAt });
+      server.use(
+        http.put(`${API}/progress/:bookId`, async ({ request }) => {
+          puts.push((await request.json()) as never);
+          return ok({ progress: {} });
+        }),
+      );
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <Host />
+        </QueryClientProvider>,
+      );
+      Object.defineProperties(audioEl(), {
+        currentTime: {
+          configurable: true,
+          get: () => el.time,
+          set: (t: number) => (el.time = Math.min(t, Number.isNaN(el.duration) ? t : el.duration)),
+        },
+        duration: { configurable: true, get: () => el.duration },
+        paused: { configurable: true, get: () => el.paused },
+      });
+      return calls;
+    }
+    const ready = async (src: string, duration = 60) => {
+      await waitFor(() => expect(audioEl().src).toContain(src));
+      el.duration = duration;
+      metadata();
+    };
+    /** Paused in `chapterId` at `positionSec`. */
+    async function pausedAt(chapterId: string, positionSec: number, duration = 60) {
+      mount();
+      act(() => s().load(book, { chapterId, positionSec }));
+      await ready(chapterId, duration);
+      expect(s()).toMatchObject({ status: "paused", position: positionSec });
+    }
+    const fire = (type: string) => act(() => void audioEl().dispatchEvent(new Event(type)));
+    async function expectPlaying(id: string) {
+      await ready(id);
+      await waitFor(() => expect(s().status).toBe("playing"));
+      expect(book.chapters[s().chapterIndex]!.id).toBe(id);
+    }
+
+    beforeEach(() => {
+      resetProgressSync();
+      puts = [];
+      el = { time: 0, duration: Number.NaN, paused: true };
+      load.mockImplementation(() => void Object.assign(el, { time: 0, duration: Number.NaN, paused: true }));
+      pause.mockImplementation(() => void (el.paused = true));
+      play.mockImplementation(() => {
+        el.paused = false;
+        return Promise.resolve();
+      });
+      return () => {
+        load.mockReset();
+        pause.mockReset();
+      };
+    });
+
+    it("after a skip to the end moves on to the next chapter", async () => {
+      await pausedAt("c1", 46);
+      act(() => s().skip(30));
+      expect(s().position).toBe(60);
+      act(() => s().play());
+      await expectPlaying("c2");
+      await waitFor(() => expect(puts).toEqual([{ chapterId: "c2", positionSec: 0 }]));
+    });
+
+    it("on the last chapter finishes the book and saves its end", async () => {
+      await pausedAt("c3", 46);
+      let seen = s();
+      const off = usePlayer.subscribe((next) => (seen = next));
+      act(() => {
+        s().skip(30);
+        s().play();
+      });
+      await waitFor(() => expect(s()).toMatchObject({ status: "ended", chapterIndex: 2, position: 60 }));
+      off();
+      expect(seen).toBe(s()); // subscribers see the changes in order, so none is left thinking it plays
+      expect(play).not.toHaveBeenCalled();
+      await waitFor(() => expect(puts).toEqual([{ chapterId: "c3", positionSec: 60 }]));
+    });
+
+    it("after the book finished: Back 15, Forward 30, Play finishes it again instead of restarting", async () => {
+      await pausedAt("c3", 58);
+      act(() => s().play());
+      await waitFor(() => expect(s().status).toBe("playing"));
+      Object.assign(el, { time: 60, paused: true });
+      fire("ended");
+      expect(s().status).toBe("ended");
+      act(() => s().skip(-15));
+      act(() => s().skip(30));
+      expect(s()).toMatchObject({ status: "paused", position: 60 });
+      act(() => s().play());
+      await waitFor(() => expect(s()).toMatchObject({ status: "ended", chapterIndex: 2, position: 60 }));
+      await waitFor(() => expect(puts).toHaveLength(2));
+      expect(puts).toEqual(puts.map(() => ({ chapterId: "c3", positionSec: 60 })));
+    });
+
+    it.each([
+      ["the element rounds its time down", 46, 60.0000004, () => (s().skip(30), (el.time = 60))],
+      ["the skip was too short to move the element", 59.5, 60, () => s().skip(30)],
+    ])("still counts as the end when %s", async (_name, from, duration, move) => {
+      await pausedAt("c1", from, duration);
+      act(() => void move());
+      act(() => s().play());
+      await expectPlaying("c2");
+    });
+
+    it("a position just before the end plays", async () => {
+      await pausedAt("c1", 59);
+      act(() => s().play());
+      await waitFor(() => expect(s().status).toBe("playing"));
+      expect(s().chapterIndex).toBe(0);
+    });
+
+    it("a skip to the end while the chapter loads moves on once it is ready", async () => {
+      mount();
+      act(() => {
+        s().load(book, { positionSec: 80 });
+        s().play();
+      });
+      act(() => s().skip(30));
+      expect(s().position).toBe(100); // the stored length; the file is shorter
+      await ready("c1");
+      await expectPlaying("c2");
+      expect(puts.filter((p) => p.chapterId === "c1")).toEqual([]);
+    });
+
+    it("a book opened at the end of a chapter continues with the next", async () => {
+      mount();
+      act(() => {
+        s().load(book, { chapterId: "c2", positionSec: 60 });
+        s().play();
+      });
+      await ready("c2");
+      await expectPlaying("c3");
+    });
+
+    it("a book opened at the end of its last chapter is finished, and that is saved", async () => {
+      mount();
+      act(() => {
+        s().load(book, { chapterId: "c3", positionSec: 60 });
+        s().play();
+      });
+      await ready("c3");
+      await waitFor(() => expect(s()).toMatchObject({ status: "ended", position: 60 }));
+      await waitFor(() => expect(puts).toEqual([{ chapterId: "c3", positionSec: 60 }]));
+    });
+
+    it("an armed End of chapter sleep does not hold the next chapter back", async () => {
+      await pausedAt("c1", 46);
+      act(() => s().setSleep("chapterEnd"));
+      act(() => s().skip(30));
+      act(() => s().play());
+      await expectPlaying("c2");
+      expect(s().sleep).toEqual({ kind: "chapterEnd" }); // still armed, now for this chapter
+    });
+
+    it("the sleep still fires when playback itself reaches the end, also through a refreshed URL", async () => {
+      const calls = mount(new Date(Date.now() + 30_000).toISOString());
+      act(() => {
+        s().load(book, {});
+        s().play();
+      });
+      await ready("c1");
+      await waitFor(() => expect(s().status).toBe("playing"));
+      fire("playing");
+      act(() => s().setSleep("chapterEnd"));
+      act(() => s().seek(100)); // near expiry, so this fetches a new URL first; no new press
+      await waitFor(() => expect(calls).toHaveLength(2));
+      await ready("c1-2");
+      await ready("c2");
+      expect(s()).toMatchObject({ status: "paused", chapterIndex: 1, sleep: { kind: "off" } });
+    });
   });
 });
