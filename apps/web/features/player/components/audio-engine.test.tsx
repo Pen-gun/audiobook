@@ -190,8 +190,9 @@ describe("AudioEngine", () => {
     expect(s().status).toBe("error");
   });
 
-  it("UNAUTHENTICATED opens the sign-up gate for play", async () => {
-    server.use(http.get(`${API}/chapters/:id/stream`, () => fail(401, "no", "UNAUTHENTICATED")));
+  it("an expired session opens the sign-up gate for play", async () => {
+    // What the API answers without a session: a 401 with no code.
+    server.use(http.get(`${API}/chapters/:id/stream`, () => fail(401, "Unauthorized")));
     window.history.pushState({}, "", "/books/x?a=1");
     renderEngine();
     act(() => {

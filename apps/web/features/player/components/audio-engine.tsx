@@ -142,7 +142,8 @@ export function AudioEngine() {
 
     const handleStreamError = async (error: unknown, id: number) => {
       const code = error instanceof ApiError ? error.code : undefined;
-      if (code === "UNAUTHENTICATED") {
+      // The session is gone. By status, because the API's 401 has no code.
+      if (error instanceof ApiError && error.status === 401) {
         fail(null);
         useGate.getState().openSignup("play", window.location.pathname + window.location.search);
         return;

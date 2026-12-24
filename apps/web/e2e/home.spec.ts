@@ -171,9 +171,12 @@ test.describe("listener", () => {
   test("an expired session on play shows the gate", async ({ page, context }, testInfo) => {
     test.skip(testInfo.project.name !== "chromium", "tile Play buttons are hidden on touch devices");
     await skipUnlessApi(page);
+    // Read while the session is still good, so the page goes on trusting it and the stream is the first to say no.
+    const meRead = page.waitForResponse((res) => new URL(res.url()).pathname === "/api/me");
     await page.goto("/");
     await expect(main(page).getByRole("heading", { level: 1, name: "Welcome back, Ada" })).toBeVisible();
     await ready(page);
+    await (await meRead).finished();
     // Only this context's copy of the cookies goes; the shared session on the server stays valid.
     await context.clearCookies();
     await row(page, "New releases").getByRole("button", { name: /^Play / }).first().click();
