@@ -10,7 +10,7 @@ import {
 import { useTheme } from "next-themes"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 
-// Design system §8.9: bottom-centre, token colours, CircleAlert on errors.
+// Bottom-centre, token colours, CircleAlert on errors.
 const Toaster = ({ ...props }: ToasterProps) => {
   const { resolvedTheme } = useTheme()
   const theme: ToasterProps["theme"] =

@@ -2,7 +2,6 @@
 
 **Piece id:** S6 · **Needs:** S3 · **Used by:** P1 (resume tiles), P3 (Play, chapters, bookmarks), P4 (resume)
 **Read with:**
-- [Design system](../2026-12-24-design-system.md): §4 (player 80/64px, `--player-h`), §8.1 (PlayButton), §8.2 (Slider), §10, §11 (shortcuts, targets, live regions)
 - [S2](s2-api-auth.md): `client`, `unwrap`, `keepalivePut`, `qk`, `useMe`
 - [S3](s3-layout.md): `PlayerHost` stub to replace, `useRequireListener`
 - [Platform spec](../../2026-12-22-audiobook-platform-design.md) §9: player bar, bookmarks

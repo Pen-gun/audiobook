@@ -2,7 +2,6 @@
 
 **Piece id:** S7 · **Needs:** S3 · **Used by:** A1–A7
 **Read with:**
-- [Design system](../2026-12-24-design-system.md) §4 (admin may be full width with a 240px sidebar), §8.8–§8.11
 - [S2](s2-api-auth.md): `getServerMe`, `usePermissions`, `<Can>`
 - [S4](s4-navbar.md): `ADMIN_PERMISSIONS`, `useSignOut` (from S5)
 - [Platform spec](../../2026-12-22-audiobook-platform-design.md) §7 (permissions) and §9 (admin)

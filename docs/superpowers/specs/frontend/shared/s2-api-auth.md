@@ -1,7 +1,7 @@
 # S2 API, auth and permissions client
 
 **Piece id:** S2 · **Needs:** S1 · **Used by:** every piece that reads or writes data
-**Read with:** [Index](../README.md) (global constraints and open questions 1, 2, 4, 5) · [Design system](../2026-12-24-design-system.md) §9 (states), §12 (copy)
+**Read with:** [Index](../README.md) (global constraints and open questions 1, 2, 4, 5)
 
 ## Purpose and audience
 

@@ -2,7 +2,6 @@
 
 **Piece id:** P5 · **Needs:** S3 · **Route:** `app/(auth)/sign-in/page.tsx`
 **Read with:**
-- [Design system](../2026-12-24-design-system.md) §8.1, §8.2 (inputs: label above, errors under the field), §11.8
 - [S2](../shared/s2-api-auth.md): `authClient`, `adoptSession`, `safeReturnTo`, `GOOGLE_AUTH_ENABLED`, `ApiError`
 - [S3](../shared/s3-layout.md): `(auth)` layout
 - [Research](../2026-12-24-competitor-research.md): P2, P13

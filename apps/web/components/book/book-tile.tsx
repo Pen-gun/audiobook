@@ -21,7 +21,7 @@ type BookTileProps = {
   size?: "row" | "grid";
 };
 
-// Design system §8.3. Widths: 128 phone, 152 from md, 176 from lg; grids fill their column.
+// Widths: 128 phone, 152 from md, 176 from lg; grids fill their column.
 const widthClass = {
   row: "w-32 shrink-0 md:w-[152px] lg:w-44",
   grid: "w-full",

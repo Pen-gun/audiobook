@@ -17,7 +17,7 @@ type BookRowProps = {
   headingId: string;
 };
 
-// Design system §8.4. Show all has -mr-3 to cancel its padding, so the text ends at the container edge.
+// Show all has -mr-3 to cancel its padding, so the text ends at the container edge.
 // Below md the scroller bleeds to the screen edges (px-4 keeps the first tile on the gutter); -mt-1/pt-1 and
 // the side padding leave room for focus rings, which the scroller would otherwise clip.
 // Prev/next show only under pointer: fine, once the row overflows.

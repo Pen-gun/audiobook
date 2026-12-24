@@ -2,7 +2,6 @@
 
 **Piece id:** A2 · **Needs:** A1 · **Routes:** `app/(admin)/admin/books/new/page.tsx`, `app/(admin)/admin/books/[id]/page.tsx`
 **Read with:**
-- [Design system](../2026-12-24-design-system.md) §8.1, §8.2, §8.9 (Dialog), §8.11, §9
 - [S2](../shared/s2-api-auth.md): `AdminBook`, `PresignResult`, `Genre`, `qk.admin.books.*`, `qk.genres`, `usePermissions`, `useMe`
 - [S7](../shared/s7-admin-shell.md): `AdminPageHeader`, `requireSection("books")`
 - [A3](a3-chapters.md): fills the **Chapters** slot on the edit page

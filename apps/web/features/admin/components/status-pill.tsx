@@ -9,7 +9,7 @@ const TONES = {
   destructive: "bg-muted text-destructive",
 } as const;
 
-/** The admin status chip (design system §8.11) for statuses that are not a book's. The word is always shown. */
+/** The admin status chip for statuses that are not a book's. The word is always shown. */
 export function StatusPill({
   tone,
   icon = <Circle className="size-2 fill-current" aria-hidden />,

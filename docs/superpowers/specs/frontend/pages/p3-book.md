@@ -2,7 +2,6 @@
 
 **Piece id:** P3 · **Needs:** S4, S5, S6 · **Route:** `app/(main)/books/[slug]/page.tsx`
 **Read with:**
-- [Design system](../2026-12-24-design-system.md): §3, §8.1 (PlayButton), §8.5 (MetadataStrip), §8.6 (Rating), §8.9 (Dialog), §9
 - [S2](../shared/s2-api-auth.md): types `BookDetail`, `ProgressRow`, `Bookmark`, `ReviewDto`; `qk`, `serverFetchApi`
 - [S3](../shared/s3-layout.md): `useRequireListener`
 - [S6](../shared/s6-player.md): `usePlayBook`, `usePlayer`

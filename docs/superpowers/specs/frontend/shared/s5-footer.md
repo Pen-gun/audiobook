@@ -1,7 +1,7 @@
 # S5 Footer
 
 **Piece id:** S5 · **Needs:** S3 · **Used by:** every `(main)` page
-**Read with:** [Design system](../2026-12-24-design-system.md) §3, §4 · [S3](s3-layout.md) (stub to replace: `components/footer/footer.tsx`, export `Footer`, no props) · [S2](s2-api-auth.md) (`useMe`)
+**Read with:** [S3](s3-layout.md) (stub to replace: `components/footer/footer.tsx`, export `Footer`, no props) · [S2](s2-api-auth.md) (`useMe`)
 
 ## Purpose and audience
 

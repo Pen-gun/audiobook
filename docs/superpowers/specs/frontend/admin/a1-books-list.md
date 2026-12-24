@@ -2,7 +2,6 @@
 
 **Piece id:** A1 · **Needs:** S7 · **Route:** `app/(admin)/admin/books/page.tsx`
 **Read with:**
-- [Design system](../2026-12-24-design-system.md) §8.10 (Table), §8.11 (StatusBadge), §9
 - [S2](../shared/s2-api-auth.md): `AdminBookListItem`, `qk.admin.books.list`, `usePermissions`, `<Can>`
 - [S7](../shared/s7-admin-shell.md): `AdminPageHeader`, `requireSection("books")`
 - [Platform spec](../../2026-12-22-audiobook-platform-design.md) §7, §9 (Books: table with search and status filter)

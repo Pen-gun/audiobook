@@ -2,7 +2,6 @@
 
 **Piece id:** A3 · **Needs:** A2 · **Mounts in:** A2's **Chapters** slot
 **Read with:**
-- [Design system](../2026-12-24-design-system.md) §8.1, §8.2, §8.9, §8.10, §10 (motion), §11
 - [S2](../shared/s2-api-auth.md): `AdminBook` (`chapters[]`: `id`, `title`, `order`, `durationSec`, `audioKey`, `externalAudioUrl`), `qk.admin.books.detail`
 - [A2](a2-book-editor.md): `presignUpload`, `uploadToS3`, `bookAbilities`, `UnsavedGuard`
 - [S1](../shared/s1-foundation.md): `formatClock`, `formatDuration`

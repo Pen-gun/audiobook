@@ -1,7 +1,7 @@
 # S3 Layouts, error pages, sign-up gate, verify banner
 
 **Piece id:** S3 · **Needs:** S2 · **Used by:** every page
-**Read with:** [Design system](../2026-12-24-design-system.md) §4 (fixed chrome), §9 (states), §11 (accessibility) · [S2](s2-api-auth.md) (`useMe`, `safeReturnTo`, `authClient`)
+**Read with:** [S2](s2-api-auth.md) (`useMe`, `safeReturnTo`, `authClient`)
 
 ## Purpose and audience
 

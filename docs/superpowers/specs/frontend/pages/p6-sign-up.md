@@ -2,7 +2,6 @@
 
 **Piece id:** P6 · **Needs:** S3, P5 (shared auth parts) · **Route:** `app/(auth)/sign-up/page.tsx`
 **Read with:**
-- [Design system](../2026-12-24-design-system.md) §8.2, §11.8
 - [S2](../shared/s2-api-auth.md): `authClient`, `adoptSession`, `safeReturnTo`
 - [S3](../shared/s3-layout.md): `useResendVerification`
 - [P5](p5-sign-in.md): `AuthHeading`, `FormAlert`, `PasswordInput`, `GoogleButton`, `OrDivider`, `authErrorMessage`

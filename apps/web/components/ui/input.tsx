@@ -2,7 +2,7 @@ import * as React from "react"
 
 import { cn } from "@/lib/utils"
 
-// Design system §8.2: 40px tall, 1px border, hover border darkens, focus uses the global 2px ring outline.
+// 40px tall, 1px border, hover border darkens, focus uses the global 2px ring outline.
 function Input({ className, type, ...props }: React.ComponentProps<"input">) {
   return (
     <input

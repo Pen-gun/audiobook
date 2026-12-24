@@ -8,7 +8,7 @@
 
 **Tech Stack:** Next.js 16.5, React 19.3, Tailwind CSS 4.3, shadcn/ui, next-themes, lucide-react, sonner, Vitest 5 + Testing Library + jsdom, MSW 2, Playwright + @axe-core/playwright.
 
-**Spec:** `docs/superpowers/specs/frontend/shared/s1-foundation.md` · Design system: `docs/superpowers/specs/frontend/2026-12-24-design-system.md`
+**Spec:** `docs/superpowers/specs/frontend/shared/s1-foundation.md`
 
 ## Global Constraints
 

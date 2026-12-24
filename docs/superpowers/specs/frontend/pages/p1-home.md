@@ -2,7 +2,6 @@
 
 **Piece id:** P1 · **Needs:** S4, S5, S6 · **Route:** `app/(main)/page.tsx`
 **Read with:**
-- [Design system](../2026-12-24-design-system.md) §1, §8.3 (BookTile), §8.4 (BookRow), §9
 - [S2](../shared/s2-api-auth.md): `getServerMe`, `qk.home`, `HomeData`
 - [S3](../shared/s3-layout.md): gate
 - [S6](../shared/s6-player.md): `usePlayBook`

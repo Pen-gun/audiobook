@@ -5,13 +5,12 @@ Start here. The frontend (`apps/web`) is split into **shared pieces** and **page
 - a **design doc** in `docs/superpowers/specs/frontend/{shared,pages,admin}/`: purpose, audience, wireframes, copy, data, states, and the "done" checks
 - a **plan** in `docs/superpowers/plans/frontend/` with the same file name: tasks, files, interfaces, tests, commands
 
-A builder needs only: **that piece's design doc + its plan + the design system + the shared docs it links to.** Nothing else.
+A builder needs only: **that piece's design doc + its plan + the shared docs it links to.** Nothing else.
 
 ## Read first, always
 
 | Doc | What it fixes |
 |---|---|
-| [Design system](2026-12-24-design-system.md) | Tokens, type, spacing, components, states, motion, accessibility, copy voice. Every page follows it. |
 | [Research](2026-12-24-competitor-research.md) | Background only. Pattern ids (P1–P15) are cited in page docs. |
 | [Platform spec](../2026-12-22-audiobook-platform-design.md) | Product scope (phase 1) and access rules. Read it only when a doc points you to a section. |
 
@@ -53,7 +52,7 @@ These apply to every plan. Each plan repeats the lines that matter most to it.
   - Success: `{ statusCode, data, message, success: true }`. The payload is inside `data`.
   - Error: `{ statusCode, data: null, success: false, message, errors, code? }`.
   - Unwrap through S2's `unwrap()` and never read `res.json()` directly.
-- **Design:** only tokens and components from the design system. Copy follows design system §12. Every page has exactly one `<h1>` and implements the states in design system §9.
+- **Design:** only the tokens in `apps/web/app/globals.css` and the components in `apps/web/components`. Every page has exactly one `<h1>` and handles its loading, empty and error states.
 - **Permissions:** the UI checks permissions, never role names (`usePermissions().can("book:publish")`). A super admin passes every check. The API is the real gate. The UI only hides what would fail.
 - **Tests:**
   - Vitest + Testing Library + jsdom for units and components. MSW mocks the API there, through the helpers in `test/msw` (S1).

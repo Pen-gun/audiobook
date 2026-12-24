@@ -13,7 +13,7 @@ type PlayButtonProps = {
   onClick: () => void;
 };
 
-// Design system §8.1: the one round button. 32 / 40 / 56px; at least 44px on touch.
+// The one round button. 32 / 40 / 56px; at least 44px on touch.
 const sizeClass = {
   sm: "size-8 pointer-coarse:size-11",
   md: "size-10 pointer-coarse:size-11",

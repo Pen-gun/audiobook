@@ -2,7 +2,6 @@
 
 **Piece id:** A6 · **Needs:** A5 (`useAdminRoles`) · **Route:** `app/(admin)/admin/roles/page.tsx`
 **Read with:**
-- [Design system](../2026-12-24-design-system.md) §8.2, §8.9, §8.10
 - [S2](../shared/s2-api-auth.md): `AdminRole`, `qk.admin.roles`, `qk.admin.permissions`, `qk.permissions`
 - [S7](../shared/s7-admin-shell.md): `requireSection("roles")`
 - API: `apps/api/src/features/admin-roles/`. System roles (`isSystem`) can't be renamed or deleted (`SYSTEM_ROLE` 409), but their permissions can be changed.

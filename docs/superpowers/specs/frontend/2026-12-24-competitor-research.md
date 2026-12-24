@@ -1,7 +1,7 @@
 # Frontend research: audiobook services
 
 **Date:** 2026-12-24
-**Purpose:** Collect layout, type, spacing, navigation and state patterns from five audiobook services. The design system (`2026-12-24-design-system.md`) and the page docs build on these findings. We borrow patterns only. No branding, copy or images from these services go into the product.
+**Purpose:** Collect layout, type, spacing, navigation and state patterns from five audiobook services. The page docs build on these findings. We borrow patterns only. No branding, copy or images from these services go into the product.
 
 ## How this was gathered, and its limits
 

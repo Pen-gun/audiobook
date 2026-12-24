@@ -1,7 +1,7 @@
 # S1 Foundation: scaffold, theme, UI kit, test tooling
 
 **Piece id:** S1 · **Needs:** nothing · **Used by:** every other piece
-**Read with:** [Design system](../2026-12-24-design-system.md) (all of it) · [Index](../README.md)
+**Read with:** [Index](../README.md)
 
 ## Purpose and audience
 

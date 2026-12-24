@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-// Design system §9: one serif sentence, one small line, at most one button. No illustration.
+// One serif sentence, one small line, at most one button. No illustration.
 export function EmptyState({
   title,
   body,

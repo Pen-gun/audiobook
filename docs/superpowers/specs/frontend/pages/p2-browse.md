@@ -2,7 +2,6 @@
 
 **Piece id:** P2 · **Needs:** S4, S5 (S6 for tile play) · **Route:** `app/(main)/browse/page.tsx`
 **Read with:**
-- [Design system](../2026-12-24-design-system.md) §8.2 (search input), §8.3 (grid tiles), §8.7 (chips), §9
 - [S2](../shared/s2-api-auth.md): `client`, `unwrap`, `qk.books.list`, `qk.genres`, `Genre`
 - [S6](../shared/s6-player.md): `usePlayBook`
 - [Index](../README.md): open question 3 (languages)

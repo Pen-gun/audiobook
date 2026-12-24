@@ -7,7 +7,7 @@ import { Toggle as TogglePrimitive } from "radix-ui";
 import { Toggle } from "@/components/ui/toggle";
 import { cn } from "@/lib/utils";
 
-// Design system §8.7: 32px, full radius, 12px x-padding. Pressed shows a leading Check
+// 32px, full radius, 12px x-padding. Pressed shows a leading Check
 // so state is never carried by colour alone. Pressed state is exposed as `aria-pressed`.
 function Chip({
   className,

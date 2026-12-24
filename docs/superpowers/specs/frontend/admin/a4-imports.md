@@ -2,7 +2,6 @@
 
 **Piece id:** A4 · **Needs:** S7 · **Route:** `app/(admin)/admin/imports/page.tsx`
 **Read with:**
-- [Design system](../2026-12-24-design-system.md) §8.10, §8.11, §9
 - [S2](../shared/s2-api-auth.md): `LibrivoxSearchResult`, `ImportJob`, `qk.admin.imports.*`
 - [S7](../shared/s7-admin-shell.md): `AdminPageHeader`, `requireSection("imports")`
 - API: `apps/api/src/features/imports/` (route, service, queue). Jobs run one at a time in the API process. A finished import creates a **Draft** book.

@@ -2,7 +2,7 @@ import { CircleAlert } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 
-// Design system §9: inline where the content would be; the rest of the page keeps working.
+// Inline where the content would be; the rest of the page keeps working.
 export function SectionError({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
     <div role="alert" className="flex flex-col items-start gap-3 py-6">

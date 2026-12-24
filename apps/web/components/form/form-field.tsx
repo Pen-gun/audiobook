@@ -10,7 +10,7 @@ export type FormControlProps = {
 
 /**
  * Label, control, and under it the helper or, when there is one, the error in its place, with the
- * id / aria-invalid / aria-describedby wiring (design system §8.2). Used by the auth and admin forms.
+ * id / aria-invalid / aria-describedby wiring. Used by the auth and admin forms.
  * `aside` sits on the label row but last in the DOM, so Tab runs control, then aside.
  */
 export function FormField({

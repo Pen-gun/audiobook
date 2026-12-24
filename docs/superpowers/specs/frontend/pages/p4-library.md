@@ -2,7 +2,6 @@
 
 **Piece id:** P4 · **Needs:** P2, P3 · **Route:** `app/(main)/library/page.tsx`
 **Read with:**
-- [Design system](../2026-12-24-design-system.md) §8.3, §8.8 (Tabs), §9
 - [S2](../shared/s2-api-auth.md): `getServerMe`, `qk.library.shelf`, `LibraryItemDto`, `ProgressItem`
 - [S6](../shared/s6-player.md): `usePlayBook`
 - [P2](p2-browse.md): reuses `ResultsGrid` and `LoadMore`

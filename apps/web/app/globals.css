@@ -3,7 +3,7 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Design tokens: design system §2 (colour), §6 (radius), §10 (motion). */
+/* Design tokens: colour, radius, motion. */
 :root {
   --background: #faf8f5;
   --foreground: #1c1a17;
@@ -139,7 +139,7 @@
   }
 }
 
-/* Type scale: design system §3. Phone sizes apply below md (768px). */
+/* Type scale. Phone sizes apply below md (768px). */
 @utility text-wordmark {
   font-family: var(--font-serif);
   font-weight: 500;

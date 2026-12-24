@@ -3,7 +3,7 @@ import { Circle } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
-// Design system §8.11: the word is always shown, colour never carries the status alone.
+// The word is always shown, colour never carries the status alone.
 const config: Record<BookStatus, { word: string; className: string }> = {
   DRAFT: { word: "Draft", className: "bg-muted text-muted-foreground" },
   PENDING: { word: "Pending", className: "bg-muted text-warning" },

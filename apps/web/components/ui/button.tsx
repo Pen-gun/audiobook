@@ -5,7 +5,7 @@ import { Slot } from "radix-ui"
 
 import { cn } from "@/lib/utils"
 
-// Design system §8.1. Heights: sm 32, md 40, lg 48. Under pointer: coarse the hit area is at least 44px.
+// Heights: sm 32, md 40, lg 48. Under pointer: coarse the hit area is at least 44px.
 const buttonVariants = cva(
   "relative inline-flex shrink-0 items-center justify-center gap-2 rounded-md font-medium whitespace-nowrap transition-[color,background-color,border-color,transform] duration-fast ease-standard active:scale-[0.98] active:duration-[80ms] disabled:cursor-not-allowed disabled:opacity-50 disabled:pointer-events-none disabled:active:scale-100 aria-busy:cursor-progress aria-busy:[&>svg:not([data-slot=spinner])]:hidden [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {

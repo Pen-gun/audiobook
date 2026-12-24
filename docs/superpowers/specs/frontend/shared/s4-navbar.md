@@ -1,7 +1,7 @@
 # S4 Navbar
 
 **Piece id:** S4 · **Needs:** S3 · **Used by:** every `(main)` page
-**Read with:** [Design system](../2026-12-24-design-system.md) §4 (64px chrome), §8.1, §8.2, §11 · [S2](s2-api-auth.md) (`useMe`, `usePermissions`, `authClient`, `applyIdentity`, `useReturnTo`) · [S3](s3-layout.md) (stub to replace: `components/navbar/navbar.tsx`, export `Navbar`, no props)
+**Read with:** [S2](s2-api-auth.md) (`useMe`, `usePermissions`, `authClient`, `applyIdentity`, `useReturnTo`) · [S3](s3-layout.md) (stub to replace: `components/navbar/navbar.tsx`, export `Navbar`, no props)
 
 ## Purpose and audience
 

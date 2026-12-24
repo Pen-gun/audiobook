@@ -2,7 +2,6 @@
 
 **Piece id:** A7 · **Needs:** A3, P2 · **Route:** `app/(admin)/admin/genres/page.tsx`
 **Read with:**
-- [Design system](../2026-12-24-design-system.md) §8.2, §8.9, §8.10
 - [S2](../shared/s2-api-auth.md): `Genre` (`id`, `name`, `slug`, `bookCount`), `qk.genres`
 - [S7](../shared/s7-admin-shell.md): `requireSection("genres")`
 - API: `apps/api/src/features/genres/server/route.ts`. The name is 1–60 characters and the slug comes from the name. Renaming changes the slug. `bookCount` counts **published** books only. Deleting removes the genre from every book.

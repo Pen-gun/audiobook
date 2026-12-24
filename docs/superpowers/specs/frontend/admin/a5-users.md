@@ -2,7 +2,6 @@
 
 **Piece id:** A5 · **Needs:** S7 · **Routes:** `app/(admin)/admin/users/page.tsx`, `app/(admin)/admin/users/[id]/page.tsx`
 **Read with:**
-- [Design system](../2026-12-24-design-system.md) §8.2, §8.9, §8.10, §8.11
 - [S2](../shared/s2-api-auth.md): `AdminUser`, `AdminRole`, `qk.admin.users.*`, `qk.admin.roles`, `<Can>`, `useMe`
 - [S7](../shared/s7-admin-shell.md): `requireSection("users")`
 - API: `apps/api/src/features/admin-users/`
