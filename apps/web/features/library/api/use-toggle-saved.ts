@@ -9,7 +9,17 @@ import { unwrap, unwrapVoid } from "@/lib/unwrap";
 type Saved = { saved: boolean };
 type ShelfPages = InfiniteData<Paginated<{ book: { id: string } }>, string | undefined>;
 
-type Context = { previous: Saved | undefined; shelf: ShelfPages | undefined; userId: string | null };
+type Removed = { page: number; index: number; item: ShelfPages["pages"][number]["items"][number] };
+type Context = { previous: Saved | undefined; removed: Removed | undefined; userId: string | null };
+
+/** Where this book sits on the shelf, so a failed removal can put exactly that item back. */
+function locate(shelf: ShelfPages, bookId: string): Removed | undefined {
+  for (const [page, { items }] of shelf.pages.entries()) {
+    const index = items.findIndex((item) => item.book.id === bookId);
+    if (index >= 0) return { page, index, item: items[index]! };
+  }
+  return undefined;
+}
 
 /** Whether cached data is an infinite list (the Saved shelf) and not a per-book `{ saved }` entry under the same prefix. */
 const isShelf = (data: unknown): data is ShelfPages =>
@@ -49,22 +59,38 @@ export function useToggleSaved(bookId: string, { onAdded, onRemoved }: { onAdded
           pages: shelf.pages.map((page) => ({ ...page, items: page.items.filter((item) => item.book.id !== bookId) })),
         });
       }
-      return { previous, shelf: isShelf(shelf) ? shelf : undefined, userId: userId() };
+      // Located before the item is filtered out below.
+      return { previous, removed: !next && isShelf(shelf) ? locate(shelf, bookId) : undefined, userId: userId() };
     },
     onError: (_error, _next, context) => {
       // Another user signed in meanwhile: the snapshot is the previous user's.
       if (!context || context.userId !== userId()) return;
       if (context.previous) queryClient.setQueryData(qk.library.saved(bookId), context.previous);
       else void queryClient.invalidateQueries({ queryKey: qk.library.saved(bookId) });
-      if (context.shelf) queryClient.setQueryData(shelfKey, context.shelf);
+      // Only this book goes back, at its old place. Other removals may be in flight, and a snapshot of the
+      // whole shelf would bring their books back as well.
+      const { removed } = context;
+      const current = queryClient.getQueryData<unknown>(shelfKey);
+      if (removed && isShelf(current) && !locate(current, bookId)) {
+        queryClient.setQueryData<ShelfPages>(shelfKey, {
+          ...current,
+          pages: current.pages.map((page, i) => {
+            if (i !== Math.min(removed.page, current.pages.length - 1)) return page;
+            const items = [...page.items];
+            items.splice(Math.min(removed.index, items.length), 0, removed.item);
+            return { ...page, items };
+          }),
+        });
+      }
     },
     onSuccess: (_data, next, context) => {
       if (context && context.userId !== userId()) return;
       (next ? onAdded : onRemoved)?.();
     },
     onSettled: (_data, _error, _next, context) => {
-      // The last toggle in line brings the truth back; an earlier one would flicker the button.
-      if (queryClient.isMutating({ mutationKey: key }) > 1) return;
+      // The last toggle of any book brings the truth back: an earlier one would read pages that another
+      // removal is still changing.
+      if (queryClient.isMutating({ mutationKey: ["library", "toggle"] }) > 1) return;
       if (context && context.userId !== userId()) return;
       // The shelf prefix covers the per-book entry too. Refetching the pages one after another, each cursor
       // from the page before, also repairs every offset the removal shifted.

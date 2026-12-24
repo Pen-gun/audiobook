@@ -1,6 +1,6 @@
 import type { BookCard } from "@audiobook/shared";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, http, type RequestHandler } from "msw";
 import { withNuqsTestingAdapter, type UrlUpdateEvent } from "nuqs/adapters/testing";
@@ -12,7 +12,7 @@ import { bookFixture } from "@/test/fixtures/book";
 import { API, fail, ok } from "@/test/msw/envelope";
 import { server } from "@/test/msw/server";
 
-const h = vi.hoisted(() => ({ me: null as unknown, playBook: vi.fn(), pendingSlug: null as string | null, redirect: vi.fn() }));
+const h = vi.hoisted(() => ({ me: null as unknown, playBook: vi.fn(), pendingSlug: null as string | null, redirect: vi.fn(), replace: vi.fn() }));
 vi.mock("server-only", () => ({}));
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ cookie: "a=1" }) }));
 vi.mock("next/navigation", () => ({
@@ -20,7 +20,7 @@ vi.mock("next/navigation", () => ({
     h.redirect(url);
     throw new Error("NEXT_REDIRECT");
   },
-  useRouter: () => ({ replace: vi.fn() }),
+  useRouter: () => ({ replace: h.replace }),
   usePathname: () => "/library",
 }));
 vi.mock("@/lib/server/session", () => ({ getServerMe: async () => h.me }));
@@ -86,6 +86,7 @@ beforeEach(() => {
   h.me = ada;
   h.playBook.mockReset();
   h.redirect.mockReset();
+  h.replace.mockReset();
   h.pendingSlug = null;
   vi.mocked(toast).mockClear();
   vi.mocked(toast.error).mockClear();
@@ -231,7 +232,7 @@ describe("tiles", () => {
       shelf("in_progress", page([saved(1, { chapterId: "c2", positionSec: 300 })])),
     ]);
     await userEvent.click(await screen.findByRole("button", { name: "Resume Moby-Dick" }));
-    expect(h.playBook).toHaveBeenCalledWith({ slug: "book-1" }, { chapterId: "c2", positionSec: 300 });
+    expect(h.playBook).toHaveBeenCalledWith({ slug: "book-1" }, { chapterId: "c2", positionSec: 300 }, { resume: true });
     expect(screen.queryByRole("button", { name: /Remove/ })).not.toBeInTheDocument();
   });
 
@@ -332,14 +333,24 @@ describe("remove", () => {
   });
 
   it("remove failure restores", async () => {
+    // The DELETE waits for `release`, and the shelf is read once: after the failure only the rollback can bring
+    // the tile back.
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let reads = 0;
     renderLibrary("", [
-      shelf("saved", page([saved(1), saved(2)])),
+      http.get(`${API}/library`, () => {
+        reads += 1;
+        return reads === 1 ? ok(page([saved(1), saved(2)])) : delay("infinite");
+      }),
       http.delete(`${API}/library/:id`, async () => {
-        await delay(30);
+        await gate;
         return fail(500, "Could not remove the book");
       }),
     ]);
     await userEvent.click(await removeButton());
+    expect(tile("Moby-Dick")).not.toBeInTheDocument();
+    release();
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Could not remove the book"));
     expect(await screen.findByText("Moby-Dick")).toBeInTheDocument();
     expect(screen.getByText("Book 2")).toBeInTheDocument();
@@ -399,5 +410,110 @@ describe("remove", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Load more" }));
     await screen.findByText("Book 2");
     expect(screen.getAllByText("Moby-Dick")).toHaveLength(1);
+  });
+});
+
+describe("library fixes", () => {
+  const removeBtn = (title: string) => screen.findByRole("button", { name: `Remove ${title} from library` });
+
+  /** Two removals in flight at once; each DELETE waits for its own gate, and the shelf is read once. */
+  function twoRemovals(outcome: { b1: number; b2: number }) {
+    const gates: Record<string, () => void> = {};
+    const reads = { n: 0 };
+    renderLibrary("", [
+      http.get(`${API}/library`, () => {
+        reads.n += 1;
+        return reads.n === 1 ? ok(page([saved(1), saved(2), saved(3)])) : delay("infinite");
+      }),
+      http.delete(`${API}/library/:id`, async ({ params }) => {
+        const id = String(params.id);
+        await new Promise<void>((resolve) => (gates[id] = resolve));
+        const status = id === "b1" ? outcome.b1 : outcome.b2;
+        return status === 204 ? new Response(null, { status: 204 }) : fail(status, "Nope");
+      }),
+    ]);
+    return gates;
+  }
+
+  it("one of two overlapping removals fails: only its book returns, at its place", async () => {
+    const gates = twoRemovals({ b1: 204, b2: 500 });
+    await userEvent.click(await removeBtn("Moby-Dick"));
+    await userEvent.click(await removeBtn("Book 2"));
+    expect(screen.queryByText("Moby-Dick")).not.toBeInTheDocument();
+    await waitFor(() => expect(Object.keys(gates)).toHaveLength(2));
+    gates.b2!();
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    // Book 1 is still being removed: a whole-shelf snapshot would have brought it back here.
+    expect(await screen.findByText("Book 2")).toBeInTheDocument();
+    expect(screen.queryByText("Moby-Dick")).not.toBeInTheDocument();
+    const titles = within(screen.getByRole("list", { name: "Saved" })).getAllByRole("listitem");
+    expect(titles[0]).toHaveTextContent("Book 2");
+    expect(titles[1]).toHaveTextContent("Book 3");
+    gates.b1!();
+  });
+
+  it("both succeed: both stay gone", async () => {
+    const gates = twoRemovals({ b1: 204, b2: 204 });
+    await userEvent.click(await removeBtn("Moby-Dick"));
+    await userEvent.click(await removeBtn("Book 2"));
+    await waitFor(() => expect(Object.keys(gates)).toHaveLength(2));
+    gates.b1!();
+    gates.b2!();
+    await waitFor(() => expect(toast).toHaveBeenCalledTimes(2));
+    expect(screen.queryByText("Moby-Dick")).not.toBeInTheDocument();
+    expect(screen.queryByText("Book 2")).not.toBeInTheDocument();
+    expect(screen.getByText("Book 3")).toBeInTheDocument();
+  });
+
+  it("both fail: both return", async () => {
+    const gates = twoRemovals({ b1: 500, b2: 500 });
+    await userEvent.click(await removeBtn("Moby-Dick"));
+    await userEvent.click(await removeBtn("Book 2"));
+    await waitFor(() => expect(Object.keys(gates)).toHaveLength(2));
+    gates.b1!();
+    gates.b2!();
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(2));
+    const titles = within(screen.getByRole("list", { name: "Saved" })).getAllByRole("listitem");
+    // Each exactly once (their order depends on which failed first).
+    expect(titles).toHaveLength(3);
+    for (const title of ["Moby-Dick", "Book 2", "Book 3"]) expect(screen.getAllByText(title)).toHaveLength(1);
+  });
+
+  it("an unavailable book gets no Undo", async () => {
+    let items = [saved(1, { available: false })];
+    renderLibrary("", [
+      http.get(`${API}/library`, () => ok(page(items))),
+      http.delete(`${API}/library/:id`, () => ((items = []), new Response(null, { status: 204 }))),
+    ]);
+    await userEvent.click(await removeBtn("Moby-Dick"));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith("Removed from your library.", undefined));
+  });
+
+  it("Remove moves focus to the next tile, or the heading when it was the last", async () => {
+    let items = [saved(1), saved(2)];
+    renderLibrary("", [
+      http.get(`${API}/library`, () => ok(page(items))),
+      http.delete(`${API}/library/:id`, ({ params }) => {
+        items = items.filter((i) => i.book.id !== params.id);
+        return new Response(null, { status: 204 });
+      }),
+    ]);
+    await userEvent.click(await removeBtn("Moby-Dick"));
+    await waitFor(() => expect(screen.getByRole("link", { name: /Book 2/ })).toHaveFocus());
+    await userEvent.click(await removeBtn("Book 2"));
+    await waitFor(() => expect(screen.getByRole("heading", { level: 1, name: "Your library" })).toHaveFocus());
+  });
+
+  it("a session that ended sends the listener to sign-in, back to this tab", async () => {
+    renderLibrary("?tab=finished", [http.get(`${API}/library`, () => fail(401, "Unauthorized"))]);
+    await waitFor(() => expect(h.replace).toHaveBeenCalledWith("/sign-in?returnTo=%2Flibrary%3Ftab%3Dfinished"));
+    expect(screen.queryByText("We couldn't load your library.")).not.toBeInTheDocument();
+  });
+
+  it("when me becomes signed-out the listener is sent to sign-in", async () => {
+    renderLibrary("", [shelf("saved", page([saved(1)]))]);
+    await screen.findByText("Moby-Dick");
+    act(() => qc.setQueryData(qk.me, null));
+    await waitFor(() => expect(h.replace).toHaveBeenCalledWith("/sign-in?returnTo=%2Flibrary"));
   });
 });

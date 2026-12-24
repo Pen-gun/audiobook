@@ -149,7 +149,7 @@ describe("HomeView", () => {
     renderView(ada, { ...full, continueListening: [{ book: b[0], chapterId: "c9", positionSec: 42 } as never] });
     const region = (name: string) => within(screen.getByRole("region", { name }));
     await userEvent.click(region("Continue listening").getByRole("button", { name: "Resume Book 1" }));
-    expect(h.playBook).toHaveBeenLastCalledWith({ slug: "book-1" }, { chapterId: "c9", positionSec: 42 });
+    expect(h.playBook).toHaveBeenLastCalledWith({ slug: "book-1" }, { chapterId: "c9", positionSec: 42 }, { resume: true });
     await userEvent.click(region("Top rated").getByRole("button", { name: "Play Book 6" }));
     expect(h.playBook).toHaveBeenLastCalledWith({ slug: "book-6" });
   });

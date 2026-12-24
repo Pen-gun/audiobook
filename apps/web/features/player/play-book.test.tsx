@@ -383,6 +383,34 @@ describe("usePlayBook", () => {
     },
   );
 
+  it("a resume place does not move a book that is already loaded", async () => {
+    const { result } = setup();
+    usePlayer.getState().load(b1, { chapterId: "c2", positionSec: 100 });
+    usePlayer.getState().setPosition(120);
+    usePlayer.getState().setStatus("paused");
+    const load = stubLoad();
+    await act(() => result.current.playBook(b1, { chapterId: "c1", positionSec: 5 }, { resume: true }));
+    expect(load).not.toHaveBeenCalled();
+    expect(s()).toMatchObject({ chapterIndex: 1, position: 120, status: "playing" });
+  });
+
+  it("a resume place starts a book that is not loaded where the listener left off", async () => {
+    const { result } = setup();
+    const load = stubLoad();
+    await act(() => result.current.playBook(b1, { chapterId: "c2", positionSec: 100 }, { resume: true }));
+    expect(load).toHaveBeenCalledWith(b1, { chapterId: "c2", positionSec: 100 });
+  });
+
+  it("a start in a chapter the loaded snapshot does not know reloads the book", async () => {
+    const { result } = setup();
+    usePlayer.getState().load(b1, { chapterId: "c1", positionSec: 0 });
+    usePlayer.getState().setStatus("paused");
+    const fresh = { ...b1, chapters: [...b1.chapters, { id: "c9", title: "New", order: 4, durationSec: 100 }] } as BookDetail;
+    const load = stubLoad();
+    await act(() => result.current.playBook(fresh, { chapterId: "c9", positionSec: 7 }));
+    expect(load).toHaveBeenCalledWith(fresh, { chapterId: "c9", positionSec: 7 });
+  });
+
   it("same book without start just resumes a paused player", async () => {
     const { result } = setup();
     usePlayer.getState().load(b1, {});

@@ -21,7 +21,7 @@ export function HomeView({ me }: { me: Me | null }) {
     () => ({
       press(slug, rowId, start) {
         setPressed({ slug, rowId });
-        void (start ? playBook({ slug }, start) : playBook({ slug }));
+        void (start ? playBook({ slug }, start, { resume: true }) : playBook({ slug }));
       },
       isLoading: (slug, rowId) => pendingSlug === slug && pressed?.slug === slug && pressed.rowId === rowId,
     }),

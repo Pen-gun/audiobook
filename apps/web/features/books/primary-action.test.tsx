@@ -179,25 +179,36 @@ describe("library toggle", () => {
     expect(await screen.findByRole("heading", { name: "Sign up to keep a library" })).toBeInTheDocument();
   });
 
-  it("is optimistic: pressed before the response", async () => {
-    let put = 0;
-    renderBook({
-      me: listener,
+  /** Saved is read once; every later read hangs, so only the rollback itself can change the button. The PUT waits for `release`. */
+  function gatedPut(respond: () => Response) {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let reads = 0;
+    return {
+      release: () => release(),
       handlers: [
         serveProgress(null),
-        serveSaved(false),
+        http.get(`${API}/library/:id`, () => {
+          reads += 1;
+          return reads === 1 ? ok({ saved: false }) : delay("infinite");
+        }),
         http.put(`${API}/library/:id`, async () => {
-          put += 1;
-          await delay(100);
-          return ok({ saved: true });
+          await gate;
+          return respond();
         }),
       ],
-    });
+    };
+  }
+
+  it("is optimistic: pressed before the response", async () => {
+    const put = gatedPut(() => ok({ saved: true }));
+    renderBook({ me: listener, handlers: put.handlers });
     const button = await screen.findByRole("button", { name: "Add to library" });
     expect(button).toHaveAttribute("aria-pressed", "false");
     await userEvent.click(button);
+    // The API has not answered, and the shelf read is held: only the optimistic update can show this.
     expect(await screen.findByRole("button", { name: "In your library" })).toHaveAttribute("aria-pressed", "true");
-    expect(put).toBe(1);
+    put.release();
   });
 
   it("removes with DELETE", async () => {
@@ -219,25 +230,21 @@ describe("library toggle", () => {
   });
 
   it("library 404 reverts", async () => {
-    renderBook({
-      me: listener,
-      handlers: [
-        serveProgress(null),
-        serveSaved(false),
-        http.put(`${API}/library/:id`, () => fail(404, "Book not found", "BOOK_NOT_FOUND")),
-      ],
-    });
+    const put = gatedPut(() => fail(404, "Book not found", "BOOK_NOT_FOUND"));
+    renderBook({ me: listener, handlers: put.handlers });
     await userEvent.click(await screen.findByRole("button", { name: "Add to library" }));
+    expect(await screen.findByRole("button", { name: "In your library" })).toBeInTheDocument();
+    put.release();
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Book not found"));
     expect(await screen.findByRole("button", { name: "Add to library" })).toHaveAttribute("aria-pressed", "false");
   });
 
   it("reverts on a 500", async () => {
-    renderBook({
-      me: listener,
-      handlers: [serveProgress(null), serveSaved(false), http.put(`${API}/library/:id`, () => fail(500, "Server error"))],
-    });
+    const put = gatedPut(() => fail(500, "Server error"));
+    renderBook({ me: listener, handlers: put.handlers });
     await userEvent.click(await screen.findByRole("button", { name: "Add to library" }));
+    expect(await screen.findByRole("button", { name: "In your library" })).toBeInTheDocument();
+    put.release();
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
     expect(await screen.findByRole("button", { name: "Add to library" })).toHaveAttribute("aria-pressed", "false");
   });

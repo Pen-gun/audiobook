@@ -97,7 +97,7 @@ export function LibraryTile({ item, shelf }: { item: ShelfItem; shelf: Shelf }) 
         book={book}
         playLabel={label}
         playLoading={pendingSlug === book.slug}
-        onPlay={() => void (resume ? playBook({ slug: book.slug }, resume) : playBook({ slug: book.slug }))}
+        onPlay={() => void (resume ? playBook({ slug: book.slug }, resume, { resume: true }) : playBook({ slug: book.slug }))}
       />
       {remove}
     </div>
