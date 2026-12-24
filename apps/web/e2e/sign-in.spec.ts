@@ -1,10 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { API_URL } from "../lib/env";
 import { axeViolations } from "./helpers/axe";
-import { authFile, isApiReachable, waitOutRateLimit } from "./helpers/auth";
+import { authFile, waitOutRateLimit } from "./helpers/auth";
+import { skipUnlessApi } from "./helpers/api";
 import { E2E_USERS } from "./helpers/users";
-
-const API_DOWN = `API not reachable at ${API_URL}; start it with pnpm --filter @audiobook/api dev`;
 
 /** Types the credentials into the real form and submits. A 429 is waited out and the form is resubmitted. */
 async function submitSignIn(page: Page, user: { email: string; password: string }) {
@@ -112,7 +111,7 @@ test.describe("signed in", () => {
   test.use({ storageState: authFile("listener") });
 
   test("a signed-in visitor is redirected to a safe returnTo or home", async ({ page, baseURL }) => {
-    test.skip(!(await isApiReachable(page)) && !process.env.CI, API_DOWN);
+    await skipUnlessApi(page);
     await page.goto("/sign-in");
     await expect(page).toHaveURL(/^[^?#]*\/$/);
     // /library is not built yet, so only the URL is asserted.
@@ -130,7 +129,7 @@ test.describe("with the API", () => {
   test.describe.configure({ mode: "serial" });
   test.beforeEach(async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "chromium", "rate-limited API calls: desktop only");
-    test.skip(!(await isApiReachable(page)) && !process.env.CI, API_DOWN);
+    await skipUnlessApi(page);
   });
 
   test("a listener signs in from /sign-in?returnTo=/library and lands on /library", async ({ page }) => {

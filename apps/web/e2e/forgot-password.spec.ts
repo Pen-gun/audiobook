@@ -1,11 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
-import { API_URL } from "../lib/env";
 import { axeViolations } from "./helpers/axe";
-import { EMPTY_STORAGE_STATE, isApiReachable, waitOutRateLimit } from "./helpers/auth";
+import { EMPTY_STORAGE_STATE, waitOutRateLimit } from "./helpers/auth";
+import { skipUnlessApi } from "./helpers/api";
 import { mockAuthEndpoint } from "./helpers/mock-auth";
 import { E2E_USERS } from "./helpers/users";
 
-const API_DOWN = `API not reachable at ${API_URL}; start it with pnpm --filter @audiobook/api dev`;
 const RESET_ENDPOINT = /\/api\/auth\/request-password-reset/;
 const SEND = "Send reset link";
 
@@ -107,7 +106,7 @@ test.describe("signed out, with the API", () => {
   // Each submit sends one (logged, undeliverable) email, so this runs once, on desktop.
   test("a known and an unknown email give the same view", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "chromium", "sends real emails: desktop only");
-    test.skip(!(await isApiReachable(page)) && !process.env.CI, API_DOWN);
+    await skipUnlessApi(page);
     const main = page.getByRole("main");
     const views: string[] = [];
     for (const email of [E2E_USERS.listener.email, "nobody@e2e.test"]) {

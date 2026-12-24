@@ -1,10 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
-import { API_URL } from "../lib/env";
 import { axeViolations } from "./helpers/axe";
-import { EMPTY_STORAGE_STATE, isApiReachable, waitOutRateLimit } from "./helpers/auth";
+import { EMPTY_STORAGE_STATE, waitOutRateLimit } from "./helpers/auth";
+import { skipUnlessApi } from "./helpers/api";
 
-const API_DOWN = `API not reachable at ${API_URL}; start it with pnpm --filter @audiobook/api dev`;
 const PASSWORD = "signup-e2e-123";
 
 /** A reserved, undeliverable address, unique per project, run and retry. */
@@ -93,7 +92,7 @@ test.describe("with the API", () => {
     const email = uniqueEmail(testInfo.project.name);
     const ctx = await browser.newContext({ baseURL, storageState: EMPTY_STORAGE_STATE });
     const page = await ctx.newPage();
-    test.skip(!(await isApiReachable(page)) && !process.env.CI, API_DOWN);
+    await skipUnlessApi(page);
 
     try {
       await page.goto("/sign-up");

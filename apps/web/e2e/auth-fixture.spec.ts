@@ -1,17 +1,14 @@
 import { expect, test } from "@playwright/test";
 import { API_URL } from "../lib/env";
-import { authFile, isApiReachable } from "./helpers/auth";
+import { authFile } from "./helpers/auth";
+import { skipUnlessApi } from "./helpers/api";
 import { E2E_USERS } from "./helpers/users";
 
 // The session comes from the `setup` project (auth.setup.ts), not a fresh sign-in per test.
 test.use({ storageState: authFile("listener") });
 
 test("the saved listener session is valid", async ({ page }) => {
-  const reachable = await isApiReachable(page);
-  test.skip(
-    !reachable && !process.env.CI,
-    `API not reachable at ${API_URL}; start it with pnpm --filter @audiobook/api dev`,
-  );
+  await skipUnlessApi(page);
   const res = await page.request.get(`${API_URL}/api/me`);
   expect(res.ok()).toBe(true);
   const body = await res.json();

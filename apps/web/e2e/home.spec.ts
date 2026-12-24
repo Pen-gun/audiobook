@@ -2,15 +2,11 @@ import { expect, test, type Page } from "@playwright/test";
 import { API_URL } from "../lib/env";
 import { mockChapterAudio } from "./helpers/audio";
 import { authFile, isApiReachable } from "./helpers/auth";
+import { skipUnlessApi } from "./helpers/api";
 import { axeViolations } from "./helpers/axe";
 
-const API_DOWN = `API not reachable at ${API_URL}; start it with pnpm --filter @audiobook/api dev`;
 const BOOK = "harbor-lights";
 const BOOK_TITLE = "Harbor Lights";
-
-async function skipUnlessApi(page: Page) {
-  test.skip(!(await isApiReachable(page)) && !process.env.CI, API_DOWN);
-}
 
 const main = (page: Page) => page.getByRole("main");
 const row = (page: Page, name: string) => main(page).getByRole("region", { name, exact: true });

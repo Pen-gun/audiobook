@@ -1,13 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { API_URL } from "../lib/env";
-import { authFile, EMPTY_STORAGE_STATE, isApiReachable } from "./helpers/auth";
-
-const API_DOWN = `API not reachable at ${API_URL}; start it with pnpm --filter @audiobook/api dev`;
-
-async function skipUnlessApi(page: Page) {
-  test.skip(!(await isApiReachable(page)) && !process.env.CI, API_DOWN);
-}
+import { authFile, EMPTY_STORAGE_STATE } from "./helpers/auth";
+import { skipUnlessApi } from "./helpers/api";
 
 /** The admin nav landmark. The site header and footer are not rendered here, but scoping keeps it explicit. */
 const adminNav = (page: Page) => page.getByRole("navigation", { name: "Admin" });

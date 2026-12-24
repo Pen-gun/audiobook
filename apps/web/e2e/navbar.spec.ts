@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { API_URL } from "../lib/env";
-import { authFile, EMPTY_STORAGE_STATE, isApiReachable, signInAs } from "./helpers/auth";
+import { authFile, EMPTY_STORAGE_STATE, signInAs } from "./helpers/auth";
+import { skipUnlessApi } from "./helpers/api";
 import { E2E_USERS } from "./helpers/users";
 
 // Radix modal menus mark the rest of the page aria-hidden while open (Tab is trapped inside the menu,
@@ -10,12 +10,6 @@ import { E2E_USERS } from "./helpers/users";
 // axe's isModalOpen() recognises [role=dialog]/[aria-modal=true] and waives hidden-focusable content; it
 // does not recognise role=menu. The menu itself is checked with every rule via include("[role=menu]").
 const MODAL_MENU_RULES = ["aria-hidden-focus", "landmark-one-main", "page-has-heading-one", "region"];
-
-const API_DOWN = `API not reachable at ${API_URL}; start it with pnpm --filter @audiobook/api dev`;
-
-async function skipUnlessApi(page: Page) {
-  test.skip(!(await isApiReachable(page)) && !process.env.CI, API_DOWN);
-}
 
 /** Let open/close animations settle so axe measures final colours. */
 async function settle(page: Page) {
@@ -51,7 +45,7 @@ test("sign out from menu", async ({ browser, baseURL }) => {
   const context = await browser.newContext({ storageState: EMPTY_STORAGE_STATE, baseURL });
   try {
     const page = await context.newPage();
-    test.skip(!(await isApiReachable(page)) && !process.env.CI, API_DOWN);
+    await skipUnlessApi(page);
     await signInAs(page, E2E_USERS.listener, baseURL!);
     await page.goto("/library");
     await page.getByRole("button", { name: "Account menu" }).click();

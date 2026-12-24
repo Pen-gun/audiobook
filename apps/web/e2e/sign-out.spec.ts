@@ -1,11 +1,9 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { API_URL } from "../lib/env";
 import { mockChapterAudio } from "./helpers/audio";
-import { EMPTY_STORAGE_STATE, isApiReachable, signInAs, type Credentials } from "./helpers/auth";
+import { EMPTY_STORAGE_STATE, signInAs, type Credentials } from "./helpers/auth";
+import { skipUnlessApi } from "./helpers/api";
 import { playBook } from "./helpers/player";
 import { E2E_USERS } from "./helpers/users";
-
-const API_DOWN = `API not reachable at ${API_URL}; start it with pnpm --filter @audiobook/api dev`;
 
 /** A fresh session of its own: signing out revokes it, and must not touch the shared storage states. */
 async function withFreshSession(
@@ -17,7 +15,7 @@ async function withFreshSession(
   const context = await browser.newContext({ storageState: EMPTY_STORAGE_STATE, baseURL });
   try {
     const page = await context.newPage();
-    test.skip(!(await isApiReachable(page)) && !process.env.CI, API_DOWN);
+    await skipUnlessApi(page);
     await signInAs(page, user(), baseURL);
     await run(page);
   } finally {

@@ -1,10 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
-import { API_URL } from "../lib/env";
 import { axeViolations } from "./helpers/axe";
 import { mockAuthEndpoint } from "./helpers/mock-auth";
-import { EMPTY_STORAGE_STATE, isApiReachable, waitOutRateLimit } from "./helpers/auth";
+import { EMPTY_STORAGE_STATE, waitOutRateLimit } from "./helpers/auth";
+import { skipUnlessApi } from "./helpers/api";
 
-const API_DOWN = `API not reachable at ${API_URL}; start it with pnpm --filter @audiobook/api dev`;
 const RESET_ENDPOINT = /\/api\/auth\/reset-password/;
 const EXPIRED = "This reset link has expired";
 const SUCCESS = "Your password has been changed";
@@ -121,7 +120,7 @@ test.describe("signed out, with the API", () => {
   // A bogus token cannot change any account, so no fixture user is touched.
   test("a bogus token with a valid password shows the expired view", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "chromium", "one real request is enough: desktop only");
-    test.skip(!(await isApiReachable(page)) && !process.env.CI, API_DOWN);
+    await skipUnlessApi(page);
     await page.goto("/reset-password?token=bogus");
     const main = page.getByRole("main");
     for (let attempt = 0; ; attempt++) {

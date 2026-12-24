@@ -2,14 +2,10 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { API_URL } from "../lib/env";
 import { mockChapterAudio } from "./helpers/audio";
-import { authFile, isApiReachable } from "./helpers/auth";
+import { authFile } from "./helpers/auth";
+import { skipUnlessApi } from "./helpers/api";
 
 const FIXTURE = "/e2e-fixtures/player";
-const API_DOWN = `API not reachable at ${API_URL}; start it with pnpm --filter @audiobook/api dev`;
-
-async function skipUnlessApi(page: Page) {
-  test.skip(!(await isApiReachable(page)) && !process.env.CI, API_DOWN);
-}
 
 async function startPlaying(page: Page) {
   await mockChapterAudio(page);

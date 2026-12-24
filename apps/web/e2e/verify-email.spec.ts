@@ -1,9 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
-import { API_URL } from "../lib/env";
 import { axeViolations } from "./helpers/axe";
-import { authFile, EMPTY_STORAGE_STATE, isApiReachable, waitOutRateLimit } from "./helpers/auth";
-
-const API_DOWN = `API not reachable at ${API_URL}; start it with pnpm --filter @audiobook/api dev`;
+import { authFile, EMPTY_STORAGE_STATE, waitOutRateLimit } from "./helpers/auth";
+import { skipUnlessApi } from "./helpers/api";
 
 // Real verification tokens are signed by the API and cannot be read here, so the success path is covered
 // by Vitest. A bogus token reaches the real API and comes back as a 4xx, which is the expired view.
@@ -49,7 +47,7 @@ test.describe("signed out, with the API", () => {
   test.use({ storageState: EMPTY_STORAGE_STATE });
 
   test("a bogus token shows the expired view with Sign in", async ({ page }) => {
-    test.skip(!(await isApiReachable(page)) && !process.env.CI, API_DOWN);
+    await skipUnlessApi(page);
     await page.goto("/verify-email?token=bogus");
     const main = page.getByRole("main");
     const heading = main.getByRole("heading", { level: 1, name: "This link has expired" });
@@ -69,7 +67,7 @@ test.describe("unverified user, with the API", () => {
   // Resending sends one (logged, undeliverable) email, so it runs once, on desktop.
   test("a bogus token offers Send a new link, then Email sent", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "chromium", "sends a real email: desktop only");
-    test.skip(!(await isApiReachable(page)) && !process.env.CI, API_DOWN);
+    await skipUnlessApi(page);
     await page.goto("/verify-email?token=bogus");
     const main = page.getByRole("main");
     await expect(main.getByRole("heading", { level: 1, name: "This link has expired" })).toBeVisible();

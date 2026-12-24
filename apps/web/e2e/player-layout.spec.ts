@@ -1,16 +1,14 @@
 import { expect, test, type Page } from "@playwright/test";
-import { API_URL } from "../lib/env";
 import { mockChapterAudio } from "./helpers/audio";
-import { authFile, isApiReachable } from "./helpers/auth";
+import { authFile } from "./helpers/auth";
+import { skipUnlessApi } from "./helpers/api";
 import { playBook } from "./helpers/player";
-
-const API_DOWN = `API not reachable at ${API_URL}; start it with pnpm --filter @audiobook/api dev`;
 
 // Not the listener: player.spec.ts asserts on the listener's saved progress in parallel.
 test.use({ storageState: authFile("moderator") });
 
 async function startPlaying(page: Page) {
-  test.skip(!(await isApiReachable(page)) && !process.env.CI, API_DOWN);
+  await skipUnlessApi(page);
   await mockChapterAudio(page);
   await playBook(page);
   await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeVisible({ timeout: 10_000 });

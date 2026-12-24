@@ -1,19 +1,17 @@
 import { expect, test, type Page } from "@playwright/test";
-import { API_URL } from "../lib/env";
 import { mockChapterAudio, mockStreamUrl, SILENCE_URL, startFaultyAudioServer } from "./helpers/audio";
-import { authFile, isApiReachable } from "./helpers/auth";
+import { authFile } from "./helpers/auth";
+import { skipUnlessApi } from "./helpers/api";
 import { playBook } from "./helpers/player";
 
 // Audio behaviour that only a real media element shows: errors, stalls, pauses and seeks.
-
-const API_DOWN = `API not reachable at ${API_URL}; start it with pnpm --filter @audiobook/api dev`;
 
 // Not the listener: player.spec.ts asserts on the listener's saved progress in parallel.
 test.use({ storageState: authFile("moderator") });
 
 test.beforeEach(async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "the engine is the same on every viewport");
-  test.skip(!(await isApiReachable(page)) && !process.env.CI, API_DOWN);
+  await skipUnlessApi(page);
 });
 
 const bar = (page: Page) => page.getByRole("region", { name: "Audio player" });
