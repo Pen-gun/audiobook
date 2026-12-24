@@ -1,6 +1,7 @@
 "use client";
 
 import { Container } from "@/components/container";
+import { BookmarkList } from "@/features/bookmarks/components/bookmark-list";
 import { useBook } from "../api/use-book";
 import { AboutBook } from "./about-book";
 import { BookHero } from "./book-hero";
@@ -29,6 +30,7 @@ export function BookView({ slug }: { slug: string }) {
         <div className="flex min-w-0 flex-col gap-12 lg:col-span-8 lg:col-start-5 lg:gap-16">
           <AboutBook description={book.description} />
           <ChapterList book={book} />
+          <BookmarkList book={book} />
         </div>
       </div>
     </Container>
