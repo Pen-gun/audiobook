@@ -71,6 +71,7 @@ describe("page", () => {
   });
 });
 
+// The heading takes focus in an effect, which can run after findBy has already seen it: wait for the focus.
 describe("VerifyEmailView", () => {
   it("shows the busy state while verifying, without focusing the heading", () => {
     verifyEmail.mockReturnValue(new Promise(() => {}));
@@ -102,7 +103,7 @@ describe("VerifyEmailView", () => {
     const h1 = await screen.findByRole("heading", { name: "Your email is verified" });
     expect(screen.getByText("You can start listening now.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Start listening" })).toHaveAttribute("href", "/");
-    expect(h1).toHaveFocus();
+    await waitFor(() => expect(h1).toHaveFocus());
     await waitFor(() => expect(qc.getQueryData(qk.me)).toMatchObject({ user: { emailVerified: true } }));
   });
 
@@ -120,7 +121,7 @@ describe("VerifyEmailView", () => {
     const user = userEvent.setup();
     render(tree("t"));
     const h1 = await screen.findByRole("heading", { name: "This link has expired" });
-    expect(h1).toHaveFocus();
+    await waitFor(() => expect(h1).toHaveFocus());
     expect(
       screen.getByText("Verification links work once and expire after a while. Send yourself a new one."),
     ).toBeInTheDocument();
@@ -188,7 +189,8 @@ describe("VerifyEmailView", () => {
   it("network view: the heading takes focus", async () => {
     verifyEmail.mockRejectedValueOnce(new TypeError("fetch failed"));
     render(tree("t"));
-    expect(await screen.findByRole("heading", { name: "We couldn't verify your email" })).toHaveFocus();
+    const h1 = await screen.findByRole("heading", { name: "We couldn't verify your email" });
+    await waitFor(() => expect(h1).toHaveFocus());
   });
 
   it("Try again shows the verifying view before the result", async () => {
@@ -202,7 +204,8 @@ describe("VerifyEmailView", () => {
     expect(busy).not.toHaveFocus();
     expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
     await act(async () => finish({ data: { status: true }, error: null }));
-    expect(await screen.findByRole("heading", { name: "Your email is verified" })).toHaveFocus();
+    const h1 = await screen.findByRole("heading", { name: "Your email is verified" });
+    await waitFor(() => expect(h1).toHaveFocus());
   });
 
   it("returning to an earlier token shows its result without verifying it again", async () => {
