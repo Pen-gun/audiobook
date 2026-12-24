@@ -5,7 +5,7 @@ export type AuthErrorContext = "sign-in" | "sign-up" | "reset";
 /** Shown when the Google flow fails: as a toast from the button, as the alert after the `?error=google` redirect. */
 export const GOOGLE_FAILED = "Google sign-in didn't work. Try again or use your email.";
 
-const GENERIC ="Something went wrong. Try again.";
+const GENERIC = "Something went wrong. Try again.";
 
 /**
  * Maps an auth failure to its form-level alert copy. Accepts a Better Auth `error`

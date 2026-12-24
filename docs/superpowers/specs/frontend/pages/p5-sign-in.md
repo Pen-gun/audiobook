@@ -43,7 +43,7 @@ Signed-out visitors sign in with email + password, or Google when enabled, and r
 | Banned (after sign-in, `GET /api/me` → 403 `BANNED`) | Sign out immediately. Alert: **This account has been suspended.** |
 | Rate limited (429) | Alert: **Too many attempts. Wait a minute and try again.** |
 | Network | Alert: the S2 offline message. |
-| Google | **Continue with Google** (shown when `GOOGLE_AUTH_ENABLED`) → `authClient.signIn.social({ provider: "google", callbackURL: origin + returnTo, errorCallbackURL: origin + "/sign-in?error=google" })` |
+| Google | **Continue with Google** (shown when `GOOGLE_AUTH_ENABLED`) → `authClient.signIn.social({ provider: "google", callbackURL: origin + returnTo, errorCallbackURL: origin + "/sign-in?error=google" + (returnTo !== "/" ? "&returnTo=" + encodeURIComponent(returnTo) : "") })` |
 | `?error=google` | Alert: **Google sign-in didn't work. Try again or use your email.** |
 | Switch link | **New to Earmark?** + link **Create an account** → `/sign-up?returnTo=…` |
 

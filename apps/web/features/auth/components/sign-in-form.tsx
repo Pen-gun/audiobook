@@ -78,13 +78,14 @@ export function SignInForm({ returnTo, googleError }: { returnTo: string; google
 
   return (
     <div className="flex flex-col gap-6">
-      <form method="post" noValidate onSubmit={(e) => void handleSubmit(onValid)(e)} className="flex flex-col gap-4">
+      <form method="post" noValidate onSubmit={(e) => void handleSubmit(onValid, () => setMessage(null))(e)} className="flex flex-col gap-4">
         <div className="grid gap-2">
           <Label htmlFor="email">Email</Label>
           <Input
             id="email"
             type="email"
             autoComplete="email"
+            required
             readOnly={pending}
             aria-invalid={!!errors.email}
             aria-describedby={errors.email ? "email-error" : undefined}
@@ -106,6 +107,7 @@ export function SignInForm({ returnTo, googleError }: { returnTo: string; google
             <PasswordInput
               id="password"
               autoComplete="current-password"
+              required
               readOnly={pending}
               aria-invalid={!!errors.password}
               aria-describedby={errors.password ? "password-error" : undefined}

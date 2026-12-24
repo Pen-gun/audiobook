@@ -162,15 +162,31 @@ describe("GoogleButton and OrDivider", () => {
     expect(social).toHaveBeenCalledWith({
       provider: "google",
       callbackURL: `${window.location.origin}/books/x`,
-      errorCallbackURL: `${window.location.origin}/sign-in?error=google`,
+      errorCallbackURL: `${window.location.origin}/sign-in?error=google&returnTo=%2Fbooks%2Fx`,
     });
+  });
+
+  it("keeps the returnTo on the error callback so a failed attempt keeps the visitor's place", () => {
+    social.mockReturnValue(new Promise(() => {}) as never);
+    render(<GoogleButton returnTo="/books/x?a=1" />);
+    fireEvent.click(screen.getByRole("button", { name: "Continue with Google" }));
+    expect(social).toHaveBeenCalledWith(
+      expect.objectContaining({
+        errorCallbackURL: `${window.location.origin}/sign-in?error=google&returnTo=${encodeURIComponent("/books/x?a=1")}`,
+      }),
+    );
   });
 
   it("sanitises an unsafe returnTo", () => {
     social.mockReturnValue(new Promise(() => {}) as never);
     render(<GoogleButton returnTo="https://evil.com" />);
     fireEvent.click(screen.getByRole("button", { name: "Continue with Google" }));
-    expect(social).toHaveBeenCalledWith(expect.objectContaining({ callbackURL: `${window.location.origin}/` }));
+    expect(social).toHaveBeenCalledWith(
+      expect.objectContaining({
+        callbackURL: `${window.location.origin}/`,
+        errorCallbackURL: `${window.location.origin}/sign-in?error=google`,
+      }),
+    );
   });
 
   it("ignores a second click while redirecting", () => {

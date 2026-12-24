@@ -30,10 +30,12 @@ export function GoogleButton({ returnTo }: { returnTo: string }) {
     setPending(true);
     try {
       const { origin } = window.location;
+      const target = safeReturnTo(returnTo);
+      const carry = target === "/" ? "" : `&returnTo=${encodeURIComponent(target)}`;
       const res = await authClient.signIn.social({
         provider: "google",
-        callbackURL: origin + safeReturnTo(returnTo),
-        errorCallbackURL: origin + "/sign-in?error=google",
+        callbackURL: origin + target,
+        errorCallbackURL: origin + `/sign-in?error=google${carry}`,
       });
       if (res.error) throw new Error(res.error.message);
       // On success the browser is navigating away; stay pending.

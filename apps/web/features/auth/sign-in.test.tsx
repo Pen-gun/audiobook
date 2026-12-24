@@ -222,6 +222,29 @@ describe("SignInForm submit", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
+  it("invalidates the other cached queries but not the me query it just seeded", async () => {
+    signInEmail.mockResolvedValue({ data: {}, error: null } as never);
+    const other = ["library"] as const;
+    qc.setQueryData(other, [1]);
+    const { user } = setup();
+    await fillAndSubmit(user);
+    await waitFor(() => expect(h.replace).toHaveBeenCalledWith("/"));
+    expect(qc.getQueryState(other)?.isInvalidated).toBe(true);
+    expect(qc.getQueryState(qk.me)?.isInvalidated).toBe(false);
+    expect(qc.getQueryData(qk.me)).toEqual(me);
+  });
+
+  it("clears an old alert when the next submit is invalid", async () => {
+    signInEmail.mockResolvedValue({ data: null, error: { status: 401 } } as never);
+    const { user } = setup();
+    await fillAndSubmit(user);
+    expect(await screen.findByRole("alert")).toHaveTextContent(MISMATCH);
+    await user.clear(screen.getByLabelText("Password"));
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(await screen.findByText("Enter your password.")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("sends an unsafe returnTo home", async () => {
     signInEmail.mockResolvedValue({ data: {}, error: null } as never);
     const { user } = setup({ returnTo: "https://evil.com" });
@@ -231,6 +254,14 @@ describe("SignInForm submit", () => {
 });
 
 describe("SignInForm chrome", () => {
+  it("marks both inputs required while keeping the visible labels as they are", () => {
+    setup();
+    expect(screen.getByLabelText("Email")).toBeRequired();
+    expect(screen.getByLabelText("Password")).toBeRequired();
+    expect(screen.getByText("Email")).toHaveTextContent(/^Email$/);
+    expect(screen.getByText("Password")).toHaveTextContent(/^Password$/);
+  });
+
   it("shows the Google failure alert for ?error=google", () => {
     setup({ googleError: true });
     expect(screen.getByRole("alert")).toHaveTextContent(GOOGLE_COPY);
@@ -295,19 +326,19 @@ describe("sign-in page", () => {
   it("redirects a signed-in visitor to a safe returnTo", async () => {
     h.getServerMe.mockResolvedValue(me);
     await expect(SignInPage({ searchParams: Promise.resolve({ returnTo: "/library" }) })).rejects.toThrow(
-      "REDIRECT:/library",
+      /^REDIRECT:\/library$/,
     );
-    await expect(SignInPage({ searchParams: Promise.resolve({ returnTo: "https://evil.com" }) })).rejects.toThrow(
-      "REDIRECT:/",
-    );
-    await expect(SignInPage({ searchParams: Promise.resolve({}) })).rejects.toThrow("REDIRECT:/");
+    for (const returnTo of ["https://evil.com", "//evil.com"]) {
+      await expect(SignInPage({ searchParams: Promise.resolve({ returnTo }) })).rejects.toThrow(/^REDIRECT:\/$/);
+    }
+    await expect(SignInPage({ searchParams: Promise.resolve({}) })).rejects.toThrow(/^REDIRECT:\/$/);
   });
 
   it("uses the first entry of an array returnTo", async () => {
     h.getServerMe.mockResolvedValue(me);
     await expect(
       SignInPage({ searchParams: Promise.resolve({ returnTo: ["/library", "/other"] }) }),
-    ).rejects.toThrow("REDIRECT:/library");
+    ).rejects.toThrow(/^REDIRECT:\/library$/);
   });
 
   function propsOf(el: ReactElement) {
