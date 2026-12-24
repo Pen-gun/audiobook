@@ -84,6 +84,12 @@ describe("ConfirmDialog", () => {
     await waitFor(() => expect(screen.getByTestId("state")).toHaveTextContent("closed"));
   });
 
+  it("shows every space of the text to type", () => {
+    render(<Harness onConfirm={vi.fn()} requireText="Two  spaces" />);
+    const text = screen.getByText((_, el) => el?.tagName === "STRONG" && el.textContent === "Two  spaces");
+    expect(text).toHaveClass("whitespace-pre-wrap");
+  });
+
   it("requireText keeps Confirm disabled until the text matches exactly", async () => {
     const onConfirm = vi.fn().mockResolvedValue(undefined);
     const user = userEvent.setup();

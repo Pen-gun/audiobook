@@ -379,6 +379,31 @@ describe("reorder", () => {
   });
 });
 
+describe("a refusal", () => {
+  const forbid = () => fail(403, "Forbidden", "FORBIDDEN");
+  it.each(["rename", "delete", "reorder", "preview"])("of a %s reads the permissions again", async (action) => {
+    const { user } = setup();
+    qc.setQueryData(qk.permissions, { isSuperAdmin: false, permissions: [] });
+    server.use(
+      http.patch(`${API}/admin/books/b1/chapters/:id`, forbid),
+      http.delete(`${API}/admin/books/b1/chapters/:id`, forbid),
+      http.put(`${API}/admin/books/b1/chapters/order`, forbid),
+      http.get(`${API}/admin/chapters/:id/stream`, forbid),
+    );
+    if (action === "preview") await user.click(screen.getByRole("button", { name: "Preview Static" }));
+    if (action === "reorder") await menu(user, "Static", "Move down");
+    if (action === "rename") {
+      await menu(user, "Static", "Rename");
+      await user.type(await screen.findByRole("textbox", { name: "Title" }), "!{Enter}");
+    }
+    if (action === "delete") {
+      await menu(user, "Static", "Delete chapter");
+      await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete chapter" }));
+    }
+    await waitFor(() => expect(qc.getQueryState(qk.permissions)?.isInvalidated).toBe(true));
+  });
+});
+
 describe("preview", () => {
   const press = (user: User, name: string) => user.click(screen.getByRole("button", { name }));
 
@@ -443,6 +468,28 @@ describe("preview", () => {
     await menu(user, "Static", "Delete chapter");
     await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete chapter" }));
     await waitFor(() => expect(h.toast).toHaveBeenCalledWith("Chapter deleted."));
+    expect(FakeAudio.playing()).toEqual([]);
+  });
+
+  it("stops when the chapter leaves the list some other way", async () => {
+    const { user } = setup();
+    await press(user, "Preview Static");
+    await waitFor(() => expect(FakeAudio.playing()).toHaveLength(1));
+    stored = { ...stored, chapters: stored.chapters.slice(1) };
+    await act(() => qc.invalidateQueries({ queryKey: qk.admin.books.detail("b1") }));
+    await waitFor(() => expect(titles()).toEqual(["The Relay", "Signal Lost"]));
+    expect(FakeAudio.playing()).toEqual([]);
+  });
+
+  it("stops when its row is renamed, which hides the Stop button", async () => {
+    const { user } = setup();
+    await press(user, "Preview Static");
+    await waitFor(() => expect(FakeAudio.playing()).toHaveLength(1));
+    await menu(user, "The Relay", "Rename");
+    await screen.findByRole("textbox", { name: "Title" });
+    expect(FakeAudio.playing()).toHaveLength(1);
+    await menu(user, "Static", "Rename");
+    await waitFor(() => expect(screen.getAllByRole("textbox", { name: "Title" })).toHaveLength(2));
     expect(FakeAudio.playing()).toEqual([]);
   });
 

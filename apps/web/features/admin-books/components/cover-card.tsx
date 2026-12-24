@@ -1,6 +1,7 @@
 "use client";
 
 import type { AdminBook } from "@audiobook/shared";
+import { useQueryClient } from "@tanstack/react-query";
 import { CircleAlert } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
@@ -11,6 +12,7 @@ import { checkCover, COVER_TYPES } from "@/features/uploads/check-image";
 import { UploadProgress } from "@/features/uploads/components/upload-progress";
 import { UPLOAD_FAILED } from "@/features/uploads/upload-to-s3";
 import { ApiError } from "@/lib/api-error";
+import { refreshAfterError } from "../api/book-cache";
 import { useUpdateBook } from "../api/use-update-book";
 import { EditorCard } from "./editor-card";
 import { UnsavedGuard } from "./unsaved-guard";
@@ -23,6 +25,7 @@ function messageFor(err: unknown): string {
 export function CoverCard({ book, canEdit }: { book: AdminBook; canEdit: boolean }) {
   const { upload, progress } = useFileUpload("cover", book.id);
   const update = useUpdateBook(book.id);
+  const qc = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -31,6 +34,15 @@ export function CoverCard({ book, canEdit }: { book: AdminBook; canEdit: boolean
   useEffect(() => () => void (pick.current += 1), []);
 
   const busy = progress !== null || update.isPending;
+
+  // Remove goes away with the cover, and Upload takes focus only once it is enabled again.
+  const uploadButton = useRef<HTMLButtonElement>(null);
+  const removed = useRef(false);
+  useEffect(() => {
+    if (busy || book.coverUrl || !removed.current) return;
+    removed.current = false;
+    uploadButton.current?.focus();
+  }, [busy, book.coverUrl]);
 
   async function replace(file: File) {
     const mine = ++pick.current;
@@ -46,6 +58,7 @@ export function CoverCard({ book, canEdit }: { book: AdminBook; canEdit: boolean
       await update.mutateAsync({ coverKey });
       toast("Cover updated.");
     } catch (err) {
+      refreshAfterError(qc, err);
       setError(messageFor(err));
     }
   }
@@ -54,8 +67,10 @@ export function CoverCard({ book, canEdit }: { book: AdminBook; canEdit: boolean
     setError(null);
     setWarning(null);
     try {
+      removed.current = true;
       await update.mutateAsync({ coverKey: null });
     } catch (err) {
+      removed.current = false;
       setError(messageFor(err));
     }
   }
@@ -89,7 +104,13 @@ export function CoverCard({ book, canEdit }: { book: AdminBook; canEdit: boolean
             }}
           />
           <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" variant="secondary" disabled={busy} onClick={() => input.current?.click()}>
+            <Button
+              ref={uploadButton}
+              type="button"
+              variant="secondary"
+              disabled={busy}
+              onClick={() => input.current?.click()}
+            >
               Upload cover
             </Button>
             {book.coverUrl ? (

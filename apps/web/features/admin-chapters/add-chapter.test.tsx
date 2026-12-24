@@ -129,6 +129,7 @@ describe("AddChapterPanel", () => {
     qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } });
     qc.setQueryData(qk.admin.books.detail("b1"), stored);
     qc.setQueryData(qk.admin.books.list({}), {});
+    qc.setQueryData(qk.permissions, { isSuperAdmin: true, permissions: [] });
     const view = render(
       <QueryClientProvider client={qc}>
         <Live />
@@ -225,6 +226,7 @@ describe("AddChapterPanel", () => {
     await user.click(screen.getByRole("button", { name: "Cancel upload" }));
     expect(first.aborted).toBe(true);
     expect(screen.queryByText(/Uploading/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Choose audio file" })).toHaveFocus();
     await first.finish(); // a late answer
     await user.type(length(), "45:00");
     expect(submit()).toBeDisabled();
@@ -310,8 +312,102 @@ describe("AddChapterPanel", () => {
     await user.type(length(), "1:00");
     await user.click(submit());
     expect(await screen.findByRole("alert")).toHaveTextContent("Forbidden");
+    expect(qc.getQueryState(qk.permissions)?.isInvalidated).toBe(true);
     expect(screen.getByLabelText("Audio URL")).toHaveValue("https://x.test/a.mp3");
     expect(screen.getByText("3 chapters · 1 h 12 min")).toBeInTheDocument();
+  });
+
+  it("each source keeps its own length", async () => {
+    const { user } = await setup();
+    await user.upload(fileInput(), mp3());
+    await (await put(1)).finish();
+    await metadata(2700);
+    await user.click(screen.getByRole("radio", { name: "Link to a file" }));
+    expect(length()).toHaveValue(""); // the file's length says nothing about the link
+    await user.type(screen.getByLabelText("Audio URL"), "https://x.test/a.mp3");
+    await user.click(submit());
+    expect(posts).toEqual([]);
+    await metadata(3900);
+    expect(length()).toHaveValue("1:05:00");
+    await user.click(screen.getByRole("radio", { name: "Upload a file" }));
+    expect(length()).toHaveValue("45:00");
+    await user.click(submit());
+    await waitFor(() => expect(posts).toMatchObject([{ durationSec: 2700, audioKey: "audio/b1/new-1.mp3" }]));
+  });
+
+  it("a length that arrives after the source was changed goes to its own source", async () => {
+    const { user } = await setup();
+    await user.upload(fileInput(), mp3());
+    await (await put(1)).finish();
+    await screen.findByText("Uploaded");
+    await user.click(screen.getByRole("radio", { name: "Link to a file" }));
+    await metadata(2700);
+    expect(length()).toHaveValue("");
+    await user.click(screen.getByRole("radio", { name: "Upload a file" }));
+    expect(length()).toHaveValue("45:00");
+  });
+
+  it("another link needs its own length, also when it is sent with Enter", async () => {
+    const { user } = await setup();
+    await user.click(screen.getByRole("radio", { name: "Link to a file" }));
+    const link = screen.getByLabelText("Audio URL");
+    await user.type(link, "https://x.test/a.mp3");
+    await user.tab();
+    await metadata(3900);
+    await user.type(link, "?v=2{Enter}");
+    expect(length()).toHaveValue("");
+    expect(posts).toEqual([]);
+  });
+
+  it("Try again keeps the length and does not read the file again", async () => {
+    const { user } = await setup();
+    await user.upload(fileInput(), mp3());
+    const first = await put(1);
+    await user.type(length(), "12:00");
+    await first.fail();
+    const reads = FakeAudio.all.length;
+    await user.click(await screen.findByRole("button", { name: "Try again" }));
+    expect(screen.getByRole("button", { name: "Choose audio file" })).toHaveFocus();
+    await (await put(2)).finish();
+    await screen.findByText("Uploaded");
+    expect(length()).toHaveValue("12:00");
+    expect(FakeAudio.all).toHaveLength(reads);
+  });
+
+  it("INVALID_KEY keeps the length for the same file, and a different file gets its own", async () => {
+    const { user } = await setup();
+    server.use(http.post(`${API}/admin/books/b1/chapters`, () => fail(400, "x", "INVALID_KEY")));
+    const file = mp3();
+    await user.upload(fileInput(), file);
+    await (await put(1)).finish();
+    await screen.findByText("Uploaded");
+    await user.type(length(), "1:00");
+    await user.click(submit());
+    await screen.findByText("The upload didn't finish. Upload the file again.");
+    expect(length()).toHaveValue("1:00");
+    const reads = FakeAudio.all.length;
+    await user.upload(fileInput(), file);
+    await (await put(2)).finish();
+    expect(length()).toHaveValue("1:00");
+    expect(FakeAudio.all).toHaveLength(reads);
+    await user.upload(fileInput(), mp3("other.mp3"));
+    await put(3);
+    expect(length()).toHaveValue("");
+    await metadata(Infinity);
+    expect(length()).toHaveValue("");
+  });
+
+  it("a wrong pick keeps the finished upload", async () => {
+    const { user } = await setup();
+    await user.upload(fileInput(), mp3());
+    await (await put(1)).finish();
+    await metadata(2700);
+    await user.upload(fileInput(), fileOf("a.wav", "audio/wav"));
+    expect(await screen.findByText("Use an MP3, M4A, AAC or OGG file.")).toBeInTheDocument();
+    expect(screen.getByText("Uploaded")).toBeInTheDocument();
+    expect(length()).toHaveValue("45:00");
+    await user.click(submit());
+    await waitFor(() => expect(posts).toMatchObject([{ durationSec: 2700, audioKey: "audio/b1/new-1.mp3" }]));
   });
 
   it("title is required", async () => {

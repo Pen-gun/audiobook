@@ -9,8 +9,9 @@ import type { AdminBooksParams } from "../hooks/use-admin-books-params";
 const PAGE_SIZE = "24";
 
 /** The books the caller may see, page by page. The API decides which: nothing is filtered here. */
-export function useAdminBooks({ q, status }: AdminBooksParams) {
+export function useAdminBooks({ q, status }: AdminBooksParams, { enabled = true } = {}) {
   return useInfiniteQuery({
+    enabled,
     queryKey: qk.admin.books.list({ q, status }),
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam, signal }) =>

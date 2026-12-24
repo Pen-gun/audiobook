@@ -4,7 +4,7 @@ import type { CreateBookBody } from "@audiobook/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { client } from "@/lib/rpc";
 import { unwrap } from "@/lib/unwrap";
-import { invalidateBookLists, sameUser, storeBook } from "./book-cache";
+import { invalidateBookLists, refreshAfterError, sameUser, storeBook } from "./book-cache";
 
 /** Creates a draft. The form shows a failure, so there is no toast for it. */
 export function useCreateBook() {
@@ -18,5 +18,6 @@ export function useCreateBook() {
       await storeBook(qc, book);
       invalidateBookLists(qc, { publicToo: false });
     },
+    onError: (error) => refreshAfterError(qc, error),
   });
 }

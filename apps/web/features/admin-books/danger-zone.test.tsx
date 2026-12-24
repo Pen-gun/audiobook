@@ -143,7 +143,7 @@ describe("delete permanently", () => {
     expect(qc.getQueryState(qk.books.detail("the-silent-signal"))).toBeUndefined();
     unmount();
     expect(qc.getQueryState(qk.admin.books.detail("b1"))).toBeUndefined();
-    expect(detailReads).toBe(0); // the deleted book is never asked for again
+    expect(detailReads).toBe(1); // the check before the delete; the deleted book is never asked for again
   });
 
   it("NOT_ARCHIVED keeps the book and says why", async () => {
@@ -160,23 +160,92 @@ describe("delete permanently", () => {
   });
 });
 
+describe("a book that changed elsewhere", () => {
+  const changedTo = (status: BookStatus) =>
+    server.use(http.get(`${API}/admin/books/b1`, () => ok({ book: { ...adminBookFixture, status } })));
+  const STALE = "This book's status changed. Check it and try again.";
+
+  it("is not archived", async () => {
+    const { user } = setup({ status: "PENDING" });
+    changedTo("PUBLISHED");
+    await user.click(screen.getByRole("button", { name: "Archive book" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Archive book" }));
+    await waitFor(() => expect(h.toast.error).toHaveBeenCalledExactlyOnceWith(STALE));
+    expect(writes).toEqual([]);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.getByText("Published")).toBeInTheDocument();
+    expect(h.toast).not.toHaveBeenCalled();
+  });
+
+  it("is not deleted when someone restored it", async () => {
+    const { user } = setup({ status: "ARCHIVED" });
+    changedTo("DRAFT");
+    await user.click(screen.getByRole("button", { name: "Delete permanently" }));
+    await user.type(screen.getByRole("dialog").querySelector("input")!, "The Silent Signal");
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete permanently" }));
+    await waitFor(() => expect(h.toast.error).toHaveBeenCalledExactlyOnceWith(STALE));
+    expect(writes).toEqual([]);
+    expect(h.replace).not.toHaveBeenCalled();
+    expect(await screen.findByText("Draft")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it.each(["the check", "the delete"])("counts as deleted when %s finds no book", async (where) => {
+    const { user } = setup({ status: "ARCHIVED" });
+    const gone = () => fail(404, "Book not found", "BOOK_NOT_FOUND");
+    server.use(where === "the check" ? http.get(`${API}/admin/books/b1`, gone) : http.delete(`${API}/admin/books/b1`, gone));
+    await user.click(screen.getByRole("button", { name: "Delete permanently" }));
+    await user.type(screen.getByRole("dialog").querySelector("input")!, "The Silent Signal");
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete permanently" }));
+    await waitFor(() => expect(h.replace).toHaveBeenCalledExactlyOnceWith("/admin/books"));
+    expect(h.toast).toHaveBeenCalledExactlyOnceWith("Book deleted.");
+    expect(qc.getQueryState(qk.home)?.isInvalidated).toBe(true);
+  });
+
+  it("a delete that finishes after the page was left does not navigate, and forgets the book", async () => {
+    const { user, unmount } = setup({ status: "ARCHIVED" });
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    let asked = false;
+    server.use(
+      http.delete(`${API}/admin/books/b1`, async () => {
+        asked = true;
+        await gate;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    await user.click(screen.getByRole("button", { name: "Delete permanently" }));
+    await user.type(screen.getByRole("dialog").querySelector("input")!, "The Silent Signal");
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete permanently" }));
+    await waitFor(() => expect(asked).toBe(true));
+    unmount();
+    release();
+    await waitFor(() => expect(h.toast).toHaveBeenCalledExactlyOnceWith("Book deleted."));
+    expect(h.replace).not.toHaveBeenCalled();
+    expect(qc.getQueryState(qk.admin.books.detail("b1"))).toBeUndefined();
+  });
+});
+
 describe("overlapping writes", () => {
   it("a publish answered before a rename, but received after it, does not bring the old title back", async () => {
     const { user } = setup();
+    let published = false;
     const renamed = adminBookFixture.chapters.map((c) => (c.id === "c1" ? { ...c, title: "Overture" } : c));
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
     server.use(
       http.post(`${API}/admin/books/b1/status`, async () => {
+        published = true;
         await gate;
         return ok({ book: { ...adminBookFixture, status: "PUBLISHED" } }); // read before the rename
       }),
       http.patch(`${API}/admin/books/b1/chapters/c1`, () => ok({ chapter: renamed[0] })),
       http.get(`${API}/admin/books/b1`, () =>
-        ok({ book: { ...adminBookFixture, status: "PUBLISHED", chapters: renamed } }),
+        ok({ book: published ? { ...adminBookFixture, status: "PUBLISHED", chapters: renamed } : adminBookFixture }),
       ),
     );
     await user.click(screen.getByRole("button", { name: "Publish" }));
+    await waitFor(() => expect(published).toBe(true));
     await user.click(screen.getByRole("button", { name: "Options for Static" }));
     await user.click(screen.getByRole("menuitem", { name: "Rename" }));
     const editor = await screen.findByDisplayValue("Static");

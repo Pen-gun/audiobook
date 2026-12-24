@@ -15,7 +15,7 @@ Create a book, then edit its details and cover, move it through its statuses, ar
 
 | Audience | Can |
 |---|---|
-| `book:create` | Use `/admin/books/new` |
+| `book:create` | Use `/admin/books/new`. Without an update right or `book:publish` they cannot open the book afterwards, so they stay on the page: the note reads **You can create books, but not open them. An editor will add the cover and chapters.**, the form empties and the toast says **Book created. An editor will continue with it.** |
 | `book:update:any`, or `:own` on their own book | Edit details and cover, change Draft ↔ Pending, unpublish, restore from Archived |
 | `book:publish` | Publish and unpublish. Without update rights the details are **read-only**. |
 | `book:delete:any`, or `:own` on their own book | Archive |
@@ -76,7 +76,7 @@ Cards here are allowed. The admin uses bordered `--card` panels (`--radius-lg`, 
 | `genreIds` | **Genres** | ≤ 5. Multi-select popover over `GET /api/genres?all=1`. At 5: **You can pick up to 5 genres.** Chips use the selected style. If the user has `genre:manage`, the popover footer has **Manage genres** → `/admin/genres` (new tab). |
 | `accessLevel` | **Access** | Radio: **Free** / **Premium**. Helper for Premium: **Premium books can't be streamed until subscriptions launch.** |
 
-- Submit (edit): **Save changes**. It sends only dirty fields via `PATCH`, and is disabled until something changes. Success toast: **Changes saved.**
+- Submit (edit): **Save changes**. It checks and sends only dirty fields via `PATCH`, and is disabled until something changes. Success toast: **Changes saved.**
 - Submit (new): **Create book** → `POST` → `router.replace("/admin/books/{id}")`, toast **Book created. Add chapters next.**
 - Unsaved changes: `beforeunload` prompt while dirty, plus an in-app link guard dialog **Leave without saving?** / **Your changes to this book will be lost.** / **Leave** + **Stay**.
 - Read-only mode (`!canEdit`): all fields disabled, and a note at the top of the card: **You can review and publish this book, but not edit it.**
@@ -120,8 +120,10 @@ Publish and unpublish happen immediately, followed by a toast: **Book published.
 - **Delete permanently** (super admin, status Archived) → Dialog:
   - **Delete "{title}" permanently?**
   - **This removes the book, its chapters and uploaded files. This can't be undone.**
-  - Input labelled **Type the book title to confirm**. The button **Delete permanently** (destructive) is enabled only on an exact match.
-  - → `DELETE`, then `router.replace("/admin/books")` and toast **Book deleted.**
+  - Input labelled **Type {title} to confirm** (the shared confirm dialog; the title keeps all its spaces). The button **Delete permanently** (destructive) is enabled only on an exact match.
+  - → `DELETE`, then `router.replace("/admin/books")` and toast **Book deleted.** `BOOK_NOT_FOUND` counts as deleted.
+
+**A status that changed elsewhere:** right before a status change, an archive or a permanent delete, the page fetches the book. If its status is not the one shown, nothing is sent, the page shows the fresh book and the toast says **This book's status changed. Check it and try again.** A change in the moment between that answer and the write is not caught, because the API has no conditional write.
 
 **Header**
 - Back link **← Books** → `/admin/books`.

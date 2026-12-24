@@ -1,6 +1,8 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { refreshAfterError } from "@/features/admin-books/api/book-cache";
 import { ApiError } from "@/lib/api-error";
 import { client } from "@/lib/rpc";
 import { unwrap } from "@/lib/unwrap";
@@ -14,9 +16,11 @@ function messageFor(err: unknown): string {
 
 /**
  * Plays one chapter at a time from the admin stream, which also serves drafts. It has its own audio element and
- * touches neither the listener's player nor their progress. Leaving the page stops it.
+ * touches neither the listener's player nor their progress. Leaving the page stops it, and so does the chapter
+ * leaving `chapters`.
  */
-export function useChapterPreview() {
+export function useChapterPreview(chapters: readonly { id: string }[]) {
+  const qc = useQueryClient();
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [error, setError] = useState<{ id: string; message: string } | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
@@ -37,6 +41,11 @@ export function useChapterPreview() {
     setPlayingId(null);
   }, [silence]);
 
+  const gone = playingId !== null && !chapters.some((c) => c.id === playingId);
+  useEffect(() => {
+    if (gone) silence();
+  }, [gone, silence]);
+
   const toggle = useCallback(
     async (id: string) => {
       const wasPlaying = playingId === id;
@@ -47,6 +56,7 @@ export function useChapterPreview() {
       const failed = (err: unknown) => {
         if (run.current !== mine) return;
         stop();
+        refreshAfterError(qc, err);
         setError({ id, message: messageFor(err) });
       };
       setPlayingId(id);
@@ -64,8 +74,8 @@ export function useChapterPreview() {
         failed(err);
       }
     },
-    [playingId, stop],
+    [playingId, qc, stop],
   );
 
-  return { playingId, error, toggle, stop };
+  return { playingId: gone ? null : playingId, error, toggle, stop };
 }

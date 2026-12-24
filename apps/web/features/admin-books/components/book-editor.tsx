@@ -1,6 +1,7 @@
 "use client";
 
 import type { AdminBook, Permissions } from "@audiobook/shared";
+import { useQueryClient } from "@tanstack/react-query";
 import { ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { NotFoundContent } from "@/components/states/not-found-content";
@@ -11,6 +12,7 @@ import { useMe } from "@/features/access-control/api/use-me";
 import { usePermissions } from "@/features/access-control/api/use-permissions";
 import { ChapterManager } from "@/features/admin-chapters/components/chapter-manager";
 import { ApiError } from "@/lib/api-error";
+import { qk } from "@/lib/query-keys";
 import { bookAbilities } from "../abilities";
 import { useAdminBook } from "../api/use-admin-book";
 import { CoverCard } from "./cover-card";
@@ -25,8 +27,9 @@ const NONE: Permissions = { isSuperAdmin: false, permissions: [] };
 
 export function BookEditor({ id, access }: { id: string; access: EditorAccess }) {
   const query = useAdminBook(id);
-  if (query.data) return <Editor book={query.data} access={access} />;
+  // Also when a refetch says so: the cached book is not theirs to see any more, or gone.
   if (query.error instanceof ApiError && [403, 404].includes(query.error.status)) return <NotFoundContent />;
+  if (query.data) return <Editor book={query.data} access={access} />;
   if (query.isError)
     return (
       <>
@@ -43,12 +46,15 @@ export function BookEditor({ id, access }: { id: string; access: EditorAccess })
 }
 
 function Editor({ book, access }: { book: AdminBook; access: EditorAccess }) {
+  const qc = useQueryClient();
   const me = useMe();
   const live = usePermissions();
   const meId = me.data?.user.id;
   // The server's answer stands in only for the user it was given for, never for one who signed in since.
   const fallback = me.data === undefined || meId === access.meId ? access.permissions : NONE;
-  const abilities = bookAbilities(live.isLoading ? fallback : live, meId ?? access.meId, book);
+  // Settled is not enough: a failed request for them reads as "no permissions".
+  const known = !live.isLoading && qc.getQueryData(qk.permissions) !== undefined;
+  const abilities = bookAbilities(known ? live : fallback, meId ?? access.meId, book);
 
   return (
     <>
@@ -82,7 +88,7 @@ function Editor({ book, access }: { book: AdminBook; access: EditorAccess }) {
         <div className="min-w-0 lg:col-span-8 lg:col-start-1 lg:row-start-4">
           <ChapterManager book={book} canEdit={abilities.canEdit} />
         </div>
-        <div className="min-w-0 empty:hiddenlg:col-span-4 lg:col-start-9 lg:row-start-3">
+        <div className="min-w-0 empty:hidden lg:col-span-4 lg:col-start-9 lg:row-start-3">
           <DangerZone book={book} abilities={abilities} />
         </div>
       </div>

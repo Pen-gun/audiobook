@@ -5,6 +5,6 @@ import { AdminBooksView } from "@/features/admin-books/components/admin-books-vi
 export const metadata: Metadata = { title: "Books · Admin" };
 
 export default async function AdminBooksPage() {
-  await requireSection("books");
-  return <AdminBooksView />;
+  const { permissions } = await requireSection("books");
+  return <AdminBooksView permissions={permissions} />;
 }

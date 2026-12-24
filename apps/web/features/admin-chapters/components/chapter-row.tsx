@@ -26,6 +26,7 @@ export function ChapterRow({
   previewing,
   previewError,
   onPreview,
+  onRenameStart,
   onRename,
   onMove,
   onDelete,
@@ -38,6 +39,7 @@ export function ChapterRow({
   previewing: boolean;
   previewError: string | null;
   onPreview: () => void;
+  onRenameStart: () => void;
   onRename: (title: string) => Promise<void>;
   onMove: (toIndex: number) => void;
   onDelete: () => void;
@@ -132,7 +134,14 @@ export function ChapterRow({
                     afterClose.current = null;
                   }}
                 >
-                  <DropdownMenuItem onSelect={() => void (afterClose.current = () => setRenaming(true))}>
+                  <DropdownMenuItem 
+                    onSelect={() =>
+                      void (afterClose.current = () => {
+                        onRenameStart();
+                        setRenaming(true);
+                      })
+                    }
+                  >
                     Rename
                   </DropdownMenuItem>
                   {position > 1 ? (

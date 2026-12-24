@@ -4,9 +4,11 @@ import type { AdminBook } from "@audiobook/shared";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { useIsMounted } from "usehooks-ts";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import type { BookAbilities } from "../abilities";
+import { StatusChangedError } from "../api/check-status";
 import { useDeleteBook } from "../api/use-delete-book";
 import { useSetStatus } from "../api/use-set-status";
 import { EditorCard } from "./editor-card";
@@ -14,19 +16,27 @@ import { EditorCard } from "./editor-card";
 /** Archive, and for a super admin deleting an archived book for good. Not rendered when neither is possible. */
 export function DangerZone({ book, abilities }: { book: AdminBook; abilities: BookAbilities }) {
   const router = useRouter();
-  const setStatus = useSetStatus(book.id);
+  const setStatus = useSetStatus(book);
   const remove = useDeleteBook(book);
+  const isMounted = useIsMounted();
   const [open, setOpen] = useState<"archive" | "delete" | null>(null);
   const close = () => setOpen(null);
 
-  // Archiving removes the button the dialog came from, and for some people this whole card.
+  // A new status removes the button the dialog came from, and for some people this whole card.
   const heading = useRef<HTMLHeadingElement>(null);
-  const archived = useRef(false);
+  const changed = useRef(false);
   useEffect(() => {
-    if (open !== null || !archived.current) return;
-    archived.current = false;
+    if (open !== null || !changed.current) return;
+    changed.current = false;
     (heading.current ?? document.getElementById("main"))?.focus();
   }, [open]);
+
+  /** The dialog asked about a book that is no longer like that, so it closes. Other failures stay in it. */
+  function closeIfChanged(err: unknown) {
+    if (!(err instanceof StatusChangedError)) throw err;
+    changed.current = true;
+    toast.error(err.message);
+  }
 
   const canArchive = abilities.canArchive && book.status !== "ARCHIVED";
   if (!canArchive && !abilities.canDeletePermanently) return null;
@@ -53,8 +63,12 @@ export function DangerZone({ book, abilities }: { book: AdminBook; abilities: Bo
         confirmLabel="Archive book"
         destructive
         onConfirm={async () => {
-          await setStatus.mutateAsync("ARCHIVED");
-          archived.current = true;
+          try {
+            await setStatus.mutateAsync("ARCHIVED");
+          } catch (err) {
+            return closeIfChanged(err);
+          }
+          changed.current = true;
           toast("Book archived.");
         }}
       />
@@ -67,8 +81,12 @@ export function DangerZone({ book, abilities }: { book: AdminBook; abilities: Bo
         destructive
         requireText={book.title}
         onConfirm={async () => {
-          await remove.mutateAsync();
-          router.replace("/admin/books");
+          try {
+            await remove.mutateAsync();
+          } catch (err) {
+            return closeIfChanged(err);
+          }
+          if (isMounted()) router.replace("/admin/books"); // not away from a page opened meanwhile
           toast("Book deleted.");
         }}
       />

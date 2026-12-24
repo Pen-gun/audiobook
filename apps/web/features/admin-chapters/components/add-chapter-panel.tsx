@@ -2,16 +2,19 @@
 
 import type { AdminChapter } from "@audiobook/shared";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useQueryClient } from "@tanstack/react-query";
 import { Check, CircleAlert } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
+import { useIsMounted } from "usehooks-ts";
 import { z } from "zod";
 import { FormField } from "@/components/form/form-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { refreshAfterError } from "@/features/admin-books/api/book-cache";
 import { UnsavedGuard } from "@/features/admin-books/components/unsaved-guard";
 import { FormAlert } from "@/features/auth/components/form-alert";
 import { useFileUpload } from "@/features/uploads/api/use-file-upload";
@@ -42,6 +45,11 @@ const schema = z
   });
 type Values = z.infer<typeof schema>;
 
+type Source = Values["source"];
+/** `audio` names the audio the length belongs to: a file or a link. `typed` lengths are not filled in over. */
+type LengthSlot = { audio: string | null; text: string; typed: boolean; unreadable: boolean };
+const NO_LENGTH: LengthSlot = { audio: null, text: "", typed: false, unreadable: false };
+
 const megabytes = (bytes: number) => `${Math.max(bytes / 1_048_576, 0.1).toFixed(1)} MB`;
 
 /** Adds one chapter, from an uploaded file or a link. The file uploads as soon as it is picked. */
@@ -57,6 +65,7 @@ export function AddChapterPanel({
   onClose: () => void;
 }) {
   const id = useId();
+  const qc = useQueryClient();
   const add = useAddChapter(bookId);
   const { upload, cancel, progress } = useFileUpload("audio", bookId);
   const [file, setFile] = useState<File | null>(null);
@@ -68,12 +77,10 @@ export function AddChapterPanel({
   const [pending, setPending] = useState(false);
   const busy = useRef(false);
   const input = useRef<HTMLInputElement>(null);
-  // Counts the audio sources: a length read for an older one, or for a panel that is gone, is dropped.
-  const current = useRef(0);
-  useEffect(() => () => void (current.current += 1), []);
-  /** The length field holds what the user typed for this audio, so it is not filled in. */
-  const typed = useRef(false);
-  const readUrl = useRef("");
+  const choose = useRef<HTMLButtonElement>(null);
+  const isMounted = useIsMounted();
+  /** One per source, so a file's length is never sent with a link. The field shows the chosen source's. */
+  const lengths = useRef<Record<Source, LengthSlot>>({ file: { ...NO_LENGTH }, link: { ...NO_LENGTH } });
 
   const { register, control, handleSubmit, setValue, clearErrors, getValues, formState } = useForm<Values>({
     resolver: zodResolver(schema),
@@ -83,39 +90,63 @@ export function AddChapterPanel({
   const { title = "", source = "file", url = "" } = useWatch({ control });
   const uploading = progress !== null;
 
-  /** Forgets the length of the audio before, then reads the new one's. */
-  async function fillLength(from: string | File) {
-    const mine = ++current.current;
-    if (!typed.current) setValue("length", "");
-    typed.current = false;
-    setUnreadable(false);
-    const seconds = await readDuration(from);
-    if (current.current !== mine || typed.current) return;
-    if (seconds === null) return setUnreadable(true);
-    setValue("length", formatClock(seconds));
+  function showLength(slot: LengthSlot) {
+    setValue("length", slot.text);
+    setUnreadable(slot.unreadable);
     clearErrors("length");
+  }
+
+  /**
+   * Reads the length of the audio a source now has. The same audio again (a retry) keeps what is there. A length
+   * typed before there was any audio is kept too, but one that belongs to other audio never is.
+   */
+  async function readLength(of: Source, audio: string, from: string | File) {
+    const slot = lengths.current[of];
+    if (slot.audio === audio) return;
+    if (slot.audio === null && slot.typed) {
+      slot.audio = audio;
+      return;
+    }
+    const next: LengthSlot = { ...NO_LENGTH, audio };
+    lengths.current[of] = next;
+    if (getValues("source") === of) showLength(next);
+    const seconds = await readDuration(from);
+    // Replaced by other audio, or typed meanwhile.
+    if (!isMounted() || lengths.current[of] !== next || next.typed) return;
+    if (seconds === null) next.unreadable = true;
+    else next.text = formatClock(seconds);
+    if (getValues("source") === of) showLength(next);
+  }
+
+  function forgetLength(of: Source) {
+    lengths.current[of] = { ...NO_LENGTH };
+    if (getValues("source") === of) showLength(lengths.current[of]);
   }
 
   function dropFile() {
     cancel();
-    current.current += 1;
     setFile(null);
     setAudioKey(null);
     setFileError(null);
-    setUnreadable(false);
-    if (!typed.current) setValue("length", "");
+  }
+
+  function cancelUpload() {
+    dropFile();
+    forgetLength("file");
   }
 
   async function pick(next: File) {
     const wrong = checkAudio(next);
+    // What was picked before stays as it is, a finished upload included.
+    if (wrong) return setFileError((was) => ({ message: wrong, retry: was?.retry ?? false }));
     dropFile();
-    if (wrong) return setFileError({ message: wrong, retry: false });
     setFile(next);
-    void fillLength(next);
+    void readLength("file", `${next.name}|${next.size}|${next.lastModified}`, next);
     try {
       const key = await upload(next);
       if (key !== null) setAudioKey(key); // null when it was cancelled or replaced
     } catch (err) {
+      refreshAfterError(qc, err);
       setFileError({ message: (err as Error).message, retry: true });
     }
   }
@@ -137,8 +168,7 @@ export function AddChapterPanel({
       onAdded(chapter);
     } catch (err) {
       if (err instanceof ApiError && (err.code === "INVALID_KEY" || err.code === "AUDIO_KEY_IN_USE")) {
-        typed.current = true; // the length still fits the file they will pick again
-        dropFile();
+        dropFile(); // its length stays: they will most likely pick the same file again
         setFileError({ message: "The upload didn't finish. Upload the file again.", retry: false });
       } else {
         setMessage(err instanceof Error && err.message ? err.message : "Something went wrong. Try again.");
@@ -171,8 +201,10 @@ export function AddChapterPanel({
           value={source}
           disabled={pending}
           onValueChange={(next) => {
-            if (uploading) dropFile();
-            setValue("source", next === "link" ? "link" : "file");
+            if (uploading) cancelUpload();
+            const to: Source = next === "link" ? "link" : "file";
+            setValue("source", to);
+            showLength(lengths.current[to]);
           }}
           className="flex flex-wrap gap-x-6 gap-y-3"
         >
@@ -206,6 +238,7 @@ export function AddChapterPanel({
             />
             <div className="flex flex-wrap items-center gap-3">
               <Button
+                ref={choose}
                 type="button"
                 variant="secondary"
                 size="sm"
@@ -225,7 +258,16 @@ export function AddChapterPanel({
                 {uploading ? (
                   <>
                     <UploadProgress value={progress} />
-                    <Button type="button" variant="ghost" size="sm" aria-label="Cancel upload" onClick={dropFile}>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      aria-label="Cancel upload"
+                      onClick={() => {
+                        cancelUpload();
+                        choose.current?.focus(); // this button goes away
+                      }}
+                    >
                       Cancel
                     </Button>
                   </>
@@ -247,7 +289,15 @@ export function AddChapterPanel({
                   {fileError.message}
                 </p>
                 {fileError.retry && file ? (
-                  <Button type="button" variant="secondary" size="sm" onClick={() => void pick(file)}>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      void pick(file);
+                      choose.current?.focus(); // this button goes away
+                    }}
+                  >
                     Try again
                   </Button>
                 ) : null}
@@ -263,12 +313,13 @@ export function AddChapterPanel({
                 readOnly={pending}
                 {...c}
                 {...register("url", {
+                  onChange: () => {
+                    const { audio } = lengths.current.link;
+                    if (audio !== null && audio !== getValues("url").trim()) forgetLength("link");
+                  },
                   onBlur: () => {
                     const link = getValues("url").trim();
-                    if (isWebLink(link) && link !== readUrl.current) {
-                      readUrl.current = link;
-                      void fillLength(link);
-                    }
+                    if (isWebLink(link)) void readLength("link", link, link);
                   },
                 })}
               />
@@ -293,7 +344,13 @@ export function AddChapterPanel({
             readOnly={pending}
             className="max-w-32"
             {...c}
-            {...register("length", { onChange: () => void (typed.current = true) })}
+            {...register("length", {
+              onChange: () => {
+                const slot = lengths.current[getValues("source")];
+                slot.typed = true;
+                slot.text = getValues("length");
+              },
+            })}
           />
         )}
       </FormField>

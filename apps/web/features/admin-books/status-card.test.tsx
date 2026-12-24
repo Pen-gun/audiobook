@@ -192,18 +192,68 @@ describe("StatusCard", () => {
   it("a response after a sign-out is not cached for the next user", async () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
+    let asked = false;
     const user = setup();
     qc.setQueryData(qk.me, { user: { id: "u1" }, roles: [] });
     server.use(
       http.post(`${API}/admin/books/b1/status`, async () => {
+        asked = true;
         await gate;
         return ok({ book: { ...adminBookFixture, status: "PUBLISHED" } });
       }),
     );
     await user.click(screen.getByRole("button", { name: "Publish" }));
+    await waitFor(() => expect(asked).toBe(true));
     qc.setQueryData(qk.me, { user: { id: "u2" }, roles: [] });
     release();
     await waitFor(() => expect(qc.isMutating()).toBe(0));
     expect(qc.getQueryData<AdminBook>(qk.admin.books.detail("b1"))?.status).toBe("DRAFT");
+  });
+
+  it("a status changed elsewhere is shown, and nothing is sent", async () => {
+    const user = setup();
+    server.use(http.get(`${API}/admin/books/b1`, () => ok({ book: { ...adminBookFixture, status: "ARCHIVED" } })));
+    await user.click(screen.getByRole("button", { name: "Publish" }));
+    await waitFor(() =>
+      expect(h.toast.error).toHaveBeenCalledExactlyOnceWith("This book's status changed. Check it and try again."),
+    );
+    expect(posts).toEqual([]);
+    expect(await screen.findByText("Archived")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Restore to draft" })).toBeEnabled();
+    expect(invalidated(qk.admin.books.list({}))).toBe(true);
+    expect(document.body).not.toHaveFocus();
+  });
+
+  it("nothing is sent for the next user after a sign-out during the check", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    let asked = false;
+    const user = setup();
+    qc.setQueryData(qk.me, { user: { id: "u1" }, roles: [] });
+    server.use(
+      http.get(`${API}/admin/books/b1`, async () => {
+        asked = true;
+        await gate;
+        return ok({ book: adminBookFixture });
+      }),
+    );
+    await user.click(screen.getByRole("button", { name: "Publish" }));
+    await waitFor(() => expect(asked).toBe(true));
+    qc.setQueryData(qk.me, { user: { id: "u2" }, roles: [] });
+    release();
+    await waitFor(() => expect(qc.isMutating()).toBe(0));
+    expect(posts).toEqual([]);
+  });
+
+  it.each([
+    [403, true],
+    [500, false],
+  ])("a %i reads the permissions again: %s", async (status, again) => {
+    const user = setup();
+    qc.setQueryData(qk.permissions, { isSuperAdmin: true, permissions: [] });
+    server.use(http.post(`${API}/admin/books/b1/status`, () => fail(status, "x", "FORBIDDEN")));
+    await user.click(screen.getByRole("button", { name: "Publish" }));
+    await waitFor(() => expect(h.toast.error).toHaveBeenCalled());
+    expect(invalidated(qk.permissions)).toBe(again);
   });
 });

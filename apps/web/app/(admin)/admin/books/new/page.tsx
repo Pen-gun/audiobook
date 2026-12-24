@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireSection } from "@/features/admin/server/require-section";
+import { canOpenBooks } from "@/features/admin-books/abilities";
 import { DetailsCard } from "@/features/admin-books/components/details-card";
 import { EditorHeader } from "@/features/admin-books/components/editor-header";
 
@@ -13,7 +14,7 @@ export default async function NewBookPage() {
   return (
     <div className="max-w-[720px]">
       <EditorHeader title="New book" />
-      <DetailsCard canEdit />
+      <DetailsCard canEdit canOpen={canOpenBooks(permissions)} />
     </div>
   );
 }
