@@ -37,9 +37,9 @@ The library is the listener's own shelf, in three tabs: books they saved, books 
 | h1 | **Your library** |
 | Tabs | **Saved** (`saved`) · **In progress** (`in_progress`) · **Finished** (`finished`). URL param `tab` (nuqs literal), default `saved`. A tab change uses history `replace`. Tabs are links-as-tabs (`role="tablist"`), with the panel `role="tabpanel"`. |
 | Saved tile | `BookTile` with `onPlay → playBook({ slug })`, plus a link-button **Remove** under it (`aria-label="Remove {title} from library"`). It removes optimistically, with toast **Removed from your library.** and action **Undo** (re-PUTs). |
-| In-progress tile | `onPlay → playBook({ slug }, { chapterId, positionSec })`. Play label **Resume {title}**. |
+| In-progress tile | `onPlay → playBook({ slug }, { chapterId, positionSec }, { resume: true })`: a book that is already loaded keeps its place and is not moved back to the saved position. Play label **Resume {title}**. |
 | Finished tile | `onPlay → playBook({ slug })`. S6 restarts a completed book from chapter 1. Play label **Listen again {title}**. |
-| Unavailable item (`available === false`) | Not a link and no play. Cover is 40% opacity and grayscale. Caption under the author: **No longer available**. On Saved, **Remove** still works. |
+| Unavailable item (`available === false`) | Not a link and no play. Cover is 40% opacity and grayscale. Caption under the author: **No longer available**. On Saved, **Remove** still works, with the toast but without **Undo** (an unavailable book cannot be saved again). |
 | Load more | As in P2: **Load more** / **That's everything.** |
 
 ## Data
@@ -66,6 +66,7 @@ The hook is `useLibraryShelf(shelf)` → `useInfiniteQuery(qk.library.shelf(shel
 | Empty In progress | **Nothing in progress** / **Books you start will appear here.** / **Browse books** |
 | Empty Finished | **No finished books yet** / **Books you finish will appear here.** / no action |
 | Error | `SectionError` **We couldn't load your library.** |
+| Session ended while the page is open | Replaced by `/sign-in?returnTo=/library` (with the tab). Not an error that can never recover. |
 | Remove failure | Toast with the API message, and the tile returns |
 | Success | Grid |
 

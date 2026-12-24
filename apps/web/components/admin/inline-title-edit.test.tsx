@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { InlineTitleEdit } from "./inline-title-edit";
@@ -88,5 +88,21 @@ describe("InlineTitleEdit", () => {
   it("shows the helper under the input", () => {
     setup(undefined, { helper: "Renaming changes the Browse link." });
     expect(screen.getByRole("textbox")).toHaveAccessibleDescription("Renaming changes the Browse link.");
+  });
+
+  it("Enter that confirms an IME candidate does not save", async () => {
+    const { user, save, input } = setup();
+    await user.clear(input);
+    await user.type(input, "Kapitel");
+    fireEvent.keyDown(input, { key: "Enter", isComposing: true });
+    expect(save).not.toHaveBeenCalled();
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(save).toHaveBeenCalledWith("Kapitel"));
+  });
+
+  it("its buttons never submit an enclosing form", () => {
+    setup();
+    expect(screen.getByRole("button", { name: "Save" })).toHaveAttribute("type", "button");
+    expect(screen.getByRole("button", { name: "Cancel" })).toHaveAttribute("type", "button");
   });
 });

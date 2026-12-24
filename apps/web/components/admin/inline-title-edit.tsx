@@ -55,6 +55,8 @@ export function InlineTitleEdit({
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
+    // Enter that confirms an IME candidate (Japanese, Chinese, Korean) is not "save".
+    if (e.nativeEvent.isComposing) return;
     if (e.key === "Enter") {
       e.preventDefault();
       void save();
@@ -83,10 +85,10 @@ export function InlineTitleEdit({
           onKeyDown={onKeyDown}
           className="min-w-0 flex-1"
         />
-        <Button size="sm" loading={pending} onClick={() => void save()}>
+        <Button type="button" size="sm" loading={pending} onClick={() => void save()}>
           Save
         </Button>
-        <Button size="sm" variant="ghost" disabled={pending} onClick={onCancel}>
+        <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={onCancel}>
           Cancel
         </Button>
       </div>

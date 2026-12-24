@@ -176,11 +176,11 @@ test.describe("listener", () => {
     });
   }
 
-  test("no sideways scroll at 390 and 320 px", async ({ page, request, baseURL }) => {
+  test("no sideways scroll at 700, 390 and 320 px", async ({ page, request, baseURL }) => {
     await setSaved(request, baseURL!, bookId, true);
     await openLibrary(page);
     await expect(tile(page, "Saved")).toBeVisible();
-    for (const width of [390, 320]) {
+    for (const width of [700, 390, 320]) {
       await page.setViewportSize({ width, height: 844 });
       expect(await scrollWidth(page), `${width}px`).toBeLessThanOrEqual(width);
     }

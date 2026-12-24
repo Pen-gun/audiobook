@@ -106,7 +106,7 @@ The sections below the hero line up with the details column (column 5 onwards). 
 | In progress (`completedAt === null`) | **Resume · Ch. {order}, {formatClock(positionSec)}** | `playBook(book)`, which resumes from progress |
 | Completed | **Listen again** | `playBook(book, { chapterId: chapters[0].id, positionSec: 0 })` |
 | This book is playing | **Pause** | `usePlayer().pause()` |
-| This book is loaded and paused | **Resume** | `usePlayer().play()` |
+| This book is loaded and paused, loading or failed | **Resume** | `usePlayer().play()`. A loaded book is judged by the player: only `ended` offers **Listen again**, whatever cached progress says. |
 | `accessLevel === "PREMIUM"` | **Not available yet** (disabled, `Lock` icon), with caption below: **This book isn't available to stream yet.** | none |
 | No chapters | **No audio yet** (disabled) | none |
 
@@ -133,7 +133,7 @@ The sections below the hero line up with the details column (column 5 onwards). 
 
 **Reviews**
 - h2 **Reviews**.
-- Summary: `formatRating(ratingAvg)` in `h2` size, then 5 stars (filled to the nearest half, `aria-hidden`), then **{formatCount(ratingCount)} ratings** (sr-only text: **Rated {avg} out of 5 from {count} ratings**). Zero ratings → summary hidden.
+- Summary: `formatRating(ratingAvg)` in `h2` size, then 5 stars (filled to the nearest half, `aria-hidden`), then **{formatCount(ratingCount)} ratings** (**1 rating** for one) (sr-only text: **Rated {avg} out of 5 from {count} ratings**). Zero ratings → summary hidden.
 - **Your review form** (signed in, no review yet, or editing):
 
   | Part | Detail |
@@ -179,6 +179,7 @@ The sections below the hero line up with the details column (column 5 onwards). 
 | Section | Loading | Empty | Error |
 |---|---|---|---|
 | Hero and metadata | Server-rendered, no skeleton | — | 404 → not-found page. Other errors → the `(main)` error boundary. |
+| Own review (signed in) | Skeleton block while loading | the form | `SectionError` **We couldn't load your review.** with Try again. Never the blank form: posting from it would erase the old text. |
 | Primary action (signed in) | While progress loads: the button shows **Start listening** at 60% opacity with `aria-busy`, and clicks wait for the data | — | Progress error → behaves as no progress |
 | Library toggle | Disabled skeleton width until known | — | Toast, revert |
 | Bookmarks | 2 skeleton rows | copy above | `SectionError` **We couldn't load your bookmarks.** |

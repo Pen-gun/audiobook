@@ -74,7 +74,7 @@ test.describe("signed out", () => {
     });
   }
 
-  for (const width of [390, 320]) {
+  for (const width of [700, 390, 320]) {
     test(`no sideways scroll at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 844 });
       await openBook(page, READ_ONLY);
@@ -250,10 +250,10 @@ test.describe("listener", () => {
     });
   }
 
-  test("no sideways scroll at 390 and 320 px", async ({ page }) => {
+  test("no sideways scroll at 700, 390 and 320 px", async ({ page }) => {
     await openBook(page, OWNED);
     await expect(main(page).getByRole("form", { name: "Your review" })).toBeVisible();
-    for (const width of [390, 320]) {
+    for (const width of [700, 390, 320]) {
       await page.setViewportSize({ width, height: 844 });
       expect(await scrollWidth(page), `${width}px`).toBeLessThanOrEqual(width);
     }

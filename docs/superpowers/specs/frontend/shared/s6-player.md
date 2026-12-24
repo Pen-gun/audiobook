@@ -155,7 +155,7 @@ If the same book is already loaded, `playBook` does not reload it. A start in th
 - on close
 - on `pagehide`, using `keepalivePut`
 
-After saves triggered by pause, chapter change or close, invalidate `qk.progress.book(bookId)`, `qk.home` and `qk.progress.list("in_progress")`. A `BOOK_UNAVAILABLE` (404) response stops syncing for that book with no message.
+After saves triggered by pause, chapter change or close, invalidate `qk.progress.book(bookId)`, `qk.home`, `qk.progress.list("in_progress")` and the `["library"]` prefix (the library shelves read the same progress). `usePlayBook(target, start?, { resume? })`: a `start` seeks, even in the loaded book. With `{ resume: true }` the start is only where the listener left off, so a book that is already loaded keeps playing from where it is (library In progress tiles, home Continue listening). A start in a chapter the loaded snapshot does not know reloads the book. A `BOOK_UNAVAILABLE` (404) response stops syncing for that book with no message.
 
 **Pauses from outside.** The browser can pause the audio itself: headphones unplugged, another app taking the audio focus, a media control. The store follows to `paused` (which saves progress), and back to `playing` when the browser resumes it. The engine's own pauses (chapter switch, URL refresh, end of a chapter) do not change the state.
 

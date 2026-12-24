@@ -2,10 +2,13 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render as rtlRender, screen, waitFor } from "@testing-library/react";
 import type { ReactElement } from "react";
 import userEvent from "@testing-library/user-event";
+import { http } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { authClient } from "@/lib/auth-client";
 import { qk } from "@/lib/query-keys";
 import { OFFLINE } from "@/lib/unwrap";
+import { API, fail, ok } from "@/test/msw/envelope";
+import { server } from "@/test/msw/server";
 
 vi.mock("@/lib/auth-client", () => ({ authClient: { resetPassword: vi.fn() } }));
 
@@ -147,11 +150,23 @@ describe("ResetPasswordForm", () => {
 
   it("clears the signed-in identity on success, since the API ended every session", async () => {
     reset.mockResolvedValue({ data: { status: true }, error: null } as never);
+    server.use(http.get(`${API}/me`, () => fail(401, "Unauthenticated")));
     qc.setQueryData(qk.me, { user: { id: "u1" }, roles: [] });
     const { user } = setup("tok123");
     await submit(user);
     await screen.findByRole("heading", { level: 1, name: "Your password has been changed" });
     expect(qc.getQueryData(qk.me)).toBeNull();
+  });
+
+  it("keeps a different account signed in when the reset was for someone else", async () => {
+    const other = { user: { id: "u2", name: "Bea", email: "b@x.com", image: null, emailVerified: true, isSuperAdmin: false }, roles: [] };
+    server.use(http.get(`${API}/me`, () => ok(other)));
+    reset.mockResolvedValue({ data: { status: true }, error: null } as never);
+    qc.setQueryData(qk.me, { user: { id: "u1" }, roles: [] });
+    const { user } = setup("tok123");
+    await submit(user);
+    await screen.findByRole("heading", { level: 1, name: "Your password has been changed" });
+    expect(qc.getQueryData(qk.me)).toEqual(other);
   });
 
   it("keeps the identity when the reset fails", async () => {

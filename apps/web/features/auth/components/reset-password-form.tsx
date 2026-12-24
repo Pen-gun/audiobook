@@ -7,7 +7,7 @@ import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { FormField } from "@/components/form/form-field";
 import { Button } from "@/components/ui/button";
-import { applyIdentity } from "@/features/access-control/api/apply-identity";
+import { adoptSession } from "@/features/access-control/api/apply-identity";
 import { authClient } from "@/lib/auth-client";
 import { authErrorMessage } from "../auth-error";
 import { passwordLengthError, resetPasswordSchema, type ResetPasswordValues } from "../schemas";
@@ -56,8 +56,9 @@ export function ResetPasswordForm({ token }: { token: string | undefined }) {
     } catch (err) {
       return fail(err);
     }
-    // The API ended every session of this user, this browser's included: show Sign in, not a stale identity.
-    applyIdentity(qc, null);
+    // The API ended every session of the account that was reset, which may or may not be this browser's: read
+    // who is signed in now instead of assuming nobody is. The previous identity is purged either way.
+    await adoptSession(qc).catch(() => null);
     busy.current = false;
     setPending(false);
     setView("done");
