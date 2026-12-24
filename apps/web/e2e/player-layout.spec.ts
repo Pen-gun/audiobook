@@ -78,3 +78,32 @@ test.describe("desktop bar", () => {
     await expect(dialog.getByRole("slider", { name: "Volume" })).toBeVisible();
   });
 });
+
+for (const { name, width, project } of [
+  { name: "phone", width: 390, project: "mobile" },
+  { name: "desktop", width: 1280, project: "chromium" },
+]) {
+  test(`toasts sit above the player on ${name}`, async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== project, `${project} project only`);
+    await page.setViewportSize({ width, height: 844 });
+    await startPlaying(page);
+    // A chapter without audio is the quickest real toast.
+    await page.route("**/api/chapters/*/stream", (route) =>
+      route.fulfill({
+        status: 404,
+        contentType: "application/json",
+        body: JSON.stringify({ statusCode: 404, data: null, message: "No audio", success: false, code: "AUDIO_MISSING" }),
+      }),
+    );
+    // The page shortcut works on both layouts; the phone bar has no Next button.
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press("Shift+ArrowRight");
+    const toast = page.locator("[data-sonner-toast]").filter({ hasText: "This chapter has no audio yet." });
+    await expect(toast).toBeVisible();
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+    const bar = (await page.getByRole("region", { name: "Audio player" }).boundingBox())!;
+    const box = (await toast.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(bar.y);
+    expect(bar.y - (box.y + box.height)).toBeLessThanOrEqual(24);
+  });
+}

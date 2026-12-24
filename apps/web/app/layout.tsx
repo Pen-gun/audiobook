@@ -40,7 +40,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <QueryProvider>{children}</QueryProvider>
           </NuqsAdapter>
           <FocusMainOnRouteChange />
-          <Toaster position="bottom-center" />
+          <Toaster
+            position="bottom-center"
+            offset={{ bottom: "calc(var(--player-h, 0px) + 24px)" }}
+            mobileOffset={{ bottom: "calc(var(--player-h, 0px) + 16px)" }}
+          />
         </ThemeProvider>
       </body>
     </html>
