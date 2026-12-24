@@ -4,9 +4,14 @@ import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@ta
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
+import { useEventListener } from "usehooks-ts";
 import { applyIdentity } from "@/features/access-control/api/apply-identity";
+import { meQueryFn } from "@/features/access-control/api/use-me";
 import { ApiError } from "./api-error";
+import type { Me } from "./api-types";
 import { authClient } from "./auth-client";
+import { reloadPage } from "./navigation";
+import { qk } from "./query-keys";
 
 type Opts = {
   /** Runs once per ban burst. The burst ends when the returned promise settles. */
@@ -83,10 +88,24 @@ export function QueryProvider({ children }: { children: ReactNode }) {
             navigated.current = resolve;
           });
           router.replace("/sign-in");
+          router.refresh(); // drops the rendered pages Back would show
           await landed;
         }
       },
     }),
   );
+
+  // The back/forward cache restores a whole page as it was, signed-in content included.
+  useEventListener("pageshow", async (event) => {
+    if (!event.persisted) return;
+    const shown = queryClient.getQueryData<Me | null>(qk.me)?.user.id;
+    try {
+      const me = await meQueryFn();
+      if (me?.user.id !== shown) reloadPage();
+    } catch {
+      // Offline or an API error: nothing to compare with.
+    }
+  });
+
   return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
 }

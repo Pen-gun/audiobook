@@ -17,6 +17,8 @@ vi.mock("next/navigation", () => ({
 }));
 const auth = vi.hoisted(() => ({ signOut: vi.fn() }));
 vi.mock("@/lib/auth-client", () => ({ authClient: { signOut: auth.signOut } }));
+const leaveTo = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/navigation", () => ({ leaveTo }));
 const toastError = vi.hoisted(() => vi.fn());
 vi.mock("sonner", () => ({ toast: { error: toastError } }));
 vi.mock("next-themes", () => ({ useTheme: () => ({ theme: "light", setTheme: vi.fn() }) }));
@@ -53,6 +55,7 @@ beforeEach(() => {
   nav.search = "";
   nav.push.mockClear();
   auth.signOut.mockReset();
+  leaveTo.mockReset();
   toastError.mockClear();
   server.use(http.get(`${API}/me`, () => fail(401, "Unauthorized")));
 });
@@ -210,12 +213,12 @@ describe("Account menu", () => {
       calls.push("signOut");
       return { data: { success: true }, error: null };
     });
-    nav.push.mockImplementation(() => calls.push("push"));
+    leaveTo.mockImplementation(() => calls.push("leave"));
     renderNavbar();
     await openMenu();
     await userEvent.click(screen.getByRole("menuitem", { name: "Sign out" }));
-    await waitFor(() => expect(nav.push).toHaveBeenCalledWith("/"));
-    expect(calls).toEqual(["signOut", "push"]);
+    await waitFor(() => expect(leaveTo).toHaveBeenCalledWith("/"));
+    expect(calls).toEqual(["signOut", "leave"]);
     // The old avatar is gone and nothing refetches it.
     expect(await screen.findByRole("link", { name: "Sign in" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Account menu" })).toBeNull();
@@ -229,7 +232,7 @@ describe("Account menu", () => {
     await openMenu();
     await userEvent.click(screen.getByRole("menuitem", { name: "Sign out" }));
     await waitFor(() => expect(toastError).toHaveBeenCalledWith("Network down"));
-    expect(nav.push).not.toHaveBeenCalled();
+    expect(leaveTo).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Account menu" })).toBeInTheDocument();
   });
 
@@ -240,6 +243,6 @@ describe("Account menu", () => {
     await openMenu();
     await userEvent.click(screen.getByRole("menuitem", { name: "Sign out" }));
     await waitFor(() => expect(toastError).toHaveBeenCalledWith("Session expired"));
-    expect(nav.push).not.toHaveBeenCalled();
+    expect(leaveTo).not.toHaveBeenCalled();
   });
 });

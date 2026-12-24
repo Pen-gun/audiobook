@@ -1,20 +1,22 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { applyIdentity } from "@/features/access-control/api/apply-identity";
+import { holdProgressSync } from "@/features/player/hooks/use-progress-sync";
 import { authClient } from "@/lib/auth-client";
+import { leaveTo } from "@/lib/navigation";
 
 /**
- * Signs out, clears the cached identity, then goes home. Failures toast and stay put.
+ * Saves the player's progress while the session still allows it, signs out, clears the cached identity
+ * (which also closes the player), then goes home with a full page load so Back cannot show a page
+ * rendered for the old user. Failures toast and stay put, with the player still loaded.
  * Calls made while a sign-out is in flight are ignored; the ref guards two synchronous clicks
- * that state alone would miss.
+ * that state alone would miss. `pending` stays true after a success, until the page is gone.
  */
 export function useSignOut(): { signOut: () => Promise<void>; pending: boolean } {
   const qc = useQueryClient();
-  const router = useRouter();
   const inFlight = useRef(false);
   const [pending, setPending] = useState(false);
 
@@ -22,20 +24,19 @@ export function useSignOut(): { signOut: () => Promise<void>; pending: boolean }
     if (inFlight.current) return;
     inFlight.current = true;
     setPending(true);
+    const resumeSync = await holdProgressSync();
     try {
-      try {
-        const result = await authClient.signOut();
-        if (result?.error) throw new Error(result.error.message || "Couldn't sign out");
-      } catch (error) {
-        toast.error(error instanceof Error && error.message ? error.message : "Couldn't sign out");
-        return;
-      }
-      applyIdentity(qc, null);
-      router.push("/");
-    } finally {
+      const result = await authClient.signOut();
+      if (result?.error) throw new Error(result.error.message || "Couldn't sign out");
+    } catch (error) {
+      resumeSync();
+      toast.error(error instanceof Error && error.message ? error.message : "Couldn't sign out");
       inFlight.current = false;
       setPending(false);
+      return;
     }
+    applyIdentity(qc, null);
+    leaveTo("/");
   }
 
   return { signOut, pending };

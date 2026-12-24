@@ -25,6 +25,12 @@ const unavailable = new Set<string>();
 /** Debounce timer for the post-seek save. Module-level so a book switch or close can cancel it. */
 let seekTimer: ReturnType<typeof setTimeout> | undefined;
 
+/** Saves in flight, so signing out can wait for them. */
+const saving = new Set<Promise<void>>();
+/** While true nothing is saved: the session is being signed out. */
+let held = false;
+const HOLD_WAIT_MS = 3000;
+
 /** Cancels a pending debounced seek save (it would otherwise fire for whatever is loaded next). */
 export function cancelPendingSeek(): void {
   clearTimeout(seekTimer);
@@ -39,12 +45,16 @@ export function clearUnavailable(bookId: string): void {
 onIdentityChange(() => {
   unavailable.clear();
   cancelPendingSeek();
+  held = false;
+  // No save here: the session that could save is already gone. Sign-out saves first (holdProgressSync).
+  usePlayer.getState().close();
 });
 
 /** Test helper: forget the registered client and unavailable books. */
 export function resetProgressSync() {
   queryClient = null;
   unavailable.clear();
+  held = false;
   cancelPendingSeek();
   clearTimeout(unmountClose);
   unmountClose = undefined;
@@ -55,7 +65,7 @@ export function saveProgressNow(reason: SaveReason): void {
   const state = usePlayer.getState();
   const chapter = currentChapter(state);
   const book = state.book;
-  if (!book || !chapter || state.status === "idle" || unavailable.has(book.id)) return;
+  if (!book || !chapter || state.status === "idle" || held || unavailable.has(book.id)) return;
 
   const bookId = book.id;
   const body = {
@@ -70,7 +80,7 @@ export function saveProgressNow(reason: SaveReason): void {
   const qc = queryClient;
   if (!qc) return;
 
-  new MutationObserver(qc, {
+  const save = new MutationObserver(qc, {
     mutationFn: () =>
       unwrap(client.api.progress[":bookId"].$put({ param: { bookId }, json: body })),
     // Progress errors are silent (see the MutationCache handler in lib/query-client.tsx).
@@ -87,7 +97,27 @@ export function saveProgressNow(reason: SaveReason): void {
     },
   })
     .mutate()
-    .catch(() => {});
+    .then(
+      () => {},
+      () => {},
+    );
+  saving.add(save);
+  void save.then(() => saving.delete(save));
+}
+
+/**
+ * For sign-out: saves the current position, waits for every save in flight (3 s at most, so a hanging
+ * request cannot block signing out), then holds back further saves, which would fail with a 401.
+ * Call the returned function if the sign-out fails.
+ */
+export async function holdProgressSync(): Promise<() => void> {
+  cancelPendingSeek();
+  saveProgressNow("interval"); // not "close": nothing should refetch lists for a user who is leaving
+  held = true;
+  await Promise.race([Promise.all(saving), new Promise((resolve) => setTimeout(resolve, HOLD_WAIT_MS))]);
+  return () => {
+    held = false;
+  };
 }
 
 /** Use instead of `usePlayer.getState().close()` from the UI: saves first, then resets the store. */

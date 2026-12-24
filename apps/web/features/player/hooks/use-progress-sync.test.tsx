@@ -232,6 +232,15 @@ describe("useProgressSync", () => {
     expect(toast.error).not.toHaveBeenCalled();
   });
 
+  it("an identity change (sign-out, ban) closes the player without saving", async () => {
+    const { qc } = mount();
+    startPlaying(42.9);
+    act(() => applyIdentity(qc, null));
+    await advance(31_000);
+    expect(s().status).toBe("idle");
+    expect(puts).toHaveLength(0);
+  });
+
   it("a book that was unavailable for one user syncs again for the next", async () => {
     putStatus = "unavailable";
     const { qc } = mount();
