@@ -16,9 +16,10 @@ function messageFor(err: unknown): string {
 
 /**
  * Plays one chapter at a time from the admin stream, which also serves drafts. It has its own audio element and
- * touches neither the listener's player nor their progress. Leaving the page stops it.
+ * touches neither the listener's player nor their progress. Leaving the page stops it, and so does the chapter
+ * leaving `chapters`.
  */
-export function useChapterPreview() {
+export function useChapterPreview(chapters: readonly { id: string }[]) {
   const qc = useQueryClient();
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [error, setError] = useState<{ id: string; message: string } | null>(null);
@@ -39,6 +40,11 @@ export function useChapterPreview() {
     silence();
     setPlayingId(null);
   }, [silence]);
+
+  const gone = playingId !== null && !chapters.some((c) => c.id === playingId);
+  useEffect(() => {
+    if (gone) silence();
+  }, [gone, silence]);
 
   const toggle = useCallback(
     async (id: string) => {
@@ -71,5 +77,5 @@ export function useChapterPreview() {
     [playingId, qc, stop],
   );
 
-  return { playingId, error, toggle, stop };
+  return { playingId: gone ? null : playingId, error, toggle, stop };
 }

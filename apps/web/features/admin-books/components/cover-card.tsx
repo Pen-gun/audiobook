@@ -35,6 +35,15 @@ export function CoverCard({ book, canEdit }: { book: AdminBook; canEdit: boolean
 
   const busy = progress !== null || update.isPending;
 
+  // Remove goes away with the cover, and Upload takes focus only once it is enabled again.
+  const uploadButton = useRef<HTMLButtonElement>(null);
+  const removed = useRef(false);
+  useEffect(() => {
+    if (busy || book.coverUrl || !removed.current) return;
+    removed.current = false;
+    uploadButton.current?.focus();
+  }, [busy, book.coverUrl]);
+
   async function replace(file: File) {
     const mine = ++pick.current;
     setError(null);
@@ -58,8 +67,10 @@ export function CoverCard({ book, canEdit }: { book: AdminBook; canEdit: boolean
     setError(null);
     setWarning(null);
     try {
+      removed.current = true;
       await update.mutateAsync({ coverKey: null });
     } catch (err) {
+      removed.current = false;
       setError(messageFor(err));
     }
   }
@@ -93,7 +104,13 @@ export function CoverCard({ book, canEdit }: { book: AdminBook; canEdit: boolean
             }}
           />
           <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" variant="secondary" disabled={busy} onClick={() => input.current?.click()}>
+            <Button
+              ref={uploadButton}
+              type="button"
+              variant="secondary"
+              disabled={busy}
+              onClick={() => input.current?.click()}
+            >
               Upload cover
             </Button>
             {book.coverUrl ? (

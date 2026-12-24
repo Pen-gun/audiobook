@@ -14,13 +14,14 @@ const h = vi.hoisted(() => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 vi.mock("sonner", () => ({ toast: h.toast }));
 
+import { useAdminBook } from "./api/use-admin-book";
 import { CoverCard } from "./components/cover-card";
 
 let calls: string[];
 let patches: unknown[];
 
 function setup(over: Partial<AdminBook> = {}, canEdit = true) {
-  const book = { ...adminBookFixture, ...over };
+  let book = { ...adminBookFixture, ...over };
   server.use(
     http.get(`${API}/admin/books/b1`, () => ok({ book })),
     http.post(`${API}/admin/uploads/presign`, () => {
@@ -30,14 +31,21 @@ function setup(over: Partial<AdminBook> = {}, canEdit = true) {
     }),
     http.patch(`${API}/admin/books/b1`, async ({ request }) => {
       calls.push("patch");
-      patches.push(await request.json());
+      const body = (await request.json()) as { coverKey: string | null };
+      patches.push(body);
+      if (body.coverKey === null) book = { ...book, coverKey: null, coverUrl: null };
       return ok({ book });
     }),
   );
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  function Live() {
+    const { data } = useAdminBook("b1");
+    return data ? <CoverCard book={data} canEdit={canEdit} /> : null;
+  }
+  qc.setQueryData(qk.admin.books.detail("b1"), book);
   const view = render(
     <QueryClientProvider client={qc}>
-      <CoverCard book={book} canEdit={canEdit} />
+      <Live />
     </QueryClientProvider>,
   );
   return { user: userEvent.setup({ applyAccept: false }), qc, ...view };
@@ -160,6 +168,8 @@ describe("CoverCard", () => {
     expect(screen.getByRole("img", { name: "Cover of The Silent Signal" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Remove" }));
     await waitFor(() => expect(patches).toEqual([{ coverKey: null }]));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Remove" })).toBeNull());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Upload cover" })).toHaveFocus());
   });
 
   it("a refused remove says so", async () => {

@@ -471,6 +471,28 @@ describe("preview", () => {
     expect(FakeAudio.playing()).toEqual([]);
   });
 
+  it("stops when the chapter leaves the list some other way", async () => {
+    const { user } = setup();
+    await press(user, "Preview Static");
+    await waitFor(() => expect(FakeAudio.playing()).toHaveLength(1));
+    stored = { ...stored, chapters: stored.chapters.slice(1) };
+    await act(() => qc.invalidateQueries({ queryKey: qk.admin.books.detail("b1") }));
+    await waitFor(() => expect(titles()).toEqual(["The Relay", "Signal Lost"]));
+    expect(FakeAudio.playing()).toEqual([]);
+  });
+
+  it("stops when its row is renamed, which hides the Stop button", async () => {
+    const { user } = setup();
+    await press(user, "Preview Static");
+    await waitFor(() => expect(FakeAudio.playing()).toHaveLength(1));
+    await menu(user, "The Relay", "Rename");
+    await screen.findByRole("textbox", { name: "Title" });
+    expect(FakeAudio.playing()).toHaveLength(1);
+    await menu(user, "Static", "Rename");
+    await waitFor(() => expect(screen.getAllByRole("textbox", { name: "Title" })).toHaveLength(2));
+    expect(FakeAudio.playing()).toEqual([]);
+  });
+
   it("AUDIO_MISSING shows on its row until the next preview", async () => {
     const { user } = setup();
     server.use(http.get(`${API}/admin/chapters/c1/stream`, () => fail(404, "Chapter has no audio", "AUDIO_MISSING")));

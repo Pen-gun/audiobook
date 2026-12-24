@@ -24,7 +24,7 @@ export function ChapterManager({ book, canEdit }: { book: AdminBook; canEdit: bo
   const [moved, setMoved] = useState("");
   const rename = useRenameChapter(book.id);
   const remove = useDeleteChapter(book.id);
-  const preview = useChapterPreview();
+  const preview = useChapterPreview(book.chapters);
   // Kept after the dialog closes, so its title does not change while it fades out.
   const [deleting, setDeleting] = useState<AdminChapter | null>(null);
   const [asking, setAsking] = useState(false);
@@ -65,7 +65,6 @@ export function ChapterManager({ book, canEdit }: { book: AdminBook; canEdit: bo
       toast.error("A published book must keep at least one chapter. Unpublish it first.");
       return;
     }
-    if (preview.playingId === chapter.id) preview.stop();
     deleted.current = true;
     toast("Chapter deleted.");
   }
@@ -102,6 +101,8 @@ export function ChapterManager({ book, canEdit }: { book: AdminBook; canEdit: bo
               previewing={preview.playingId === chapter.id}
               previewError={preview.error?.id === chapter.id ? preview.error.message : null}
               onPreview={() => void preview.toggle(chapter.id)}
+              // The title editor hides the Stop button.
+              onRenameStart={() => (preview.playingId === chapter.id ? preview.stop() : undefined)}
               onRename={async (title) => void (await rename.mutateAsync({ chapterId: chapter.id, title }))}
               onMove={(toIndex) => {
                 if (move(chapter.id, toIndex)) setMoved(movedTo(chapter.title, toIndex + 1));
