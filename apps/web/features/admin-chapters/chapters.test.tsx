@@ -196,6 +196,170 @@ describe("delete", () => {
   });
 });
 
+describe("reorder", () => {
+  const list = () => screen.getByRole("list", { name: "Chapters" });
+  /** Holds each PUT until it is released, in order. */
+  function holdOrders() {
+    const held: (() => void)[] = [];
+    server.use(
+      http.put(`${API}/admin/books/b1/chapters/order`, async ({ request }) => {
+        const body = (await request.json()) as { chapterIds: string[] };
+        writes.push(body);
+        await new Promise<void>((r) => held.push(r));
+        stored = { ...stored, chapters: body.chapterIds.map((id, i) => ({ ...stored.chapters.find((c) => c.id === id)!, order: i + 1 })) };
+        return ok({ chapters: stored.chapters });
+      }),
+    );
+    return held;
+  }
+
+  it("Move down sends the whole new order and says where the chapter is", async () => {
+    const { user } = setup();
+    await menu(user, "Static", "Move down");
+    expect(titles()).toEqual(["The Relay", "Static", "Signal Lost"]);
+    expect(screen.getByText("Static moved to position 2.")).toHaveAttribute("role", "status");
+    await waitFor(() => expect(writes).toEqual([{ chapterIds: ["c2", "c1", "c3"] }]));
+    await waitFor(() => expect(list()).not.toHaveAttribute("aria-busy"));
+    expect(titles()).toEqual(["The Relay", "Static", "Signal Lost"]);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Options for Static" })).toHaveFocus());
+  });
+
+  it("the first has no Move up, the last no Move down", async () => {
+    const { user } = setup();
+    await user.click(screen.getByRole("button", { name: "Options for Static" }));
+    expect(screen.queryByRole("menuitem", { name: "Move up" })).toBeNull();
+    expect(screen.getByRole("menuitem", { name: "Move down" })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Options for Signal Lost" }));
+    expect(screen.getByRole("menuitem", { name: "Move up" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Move down" })).toBeNull();
+  });
+
+  it("a failure reverts and says so", async () => {
+    const { user } = setup();
+    server.use(http.put(`${API}/admin/books/b1/chapters/order`, () => fail(500, "x")));
+    await menu(user, "Static", "Move down");
+    await waitFor(() => expect(h.toast.error).toHaveBeenCalledExactlyOnceWith("We couldn't save the new order."));
+    expect(titles()).toEqual(["Static", "The Relay", "Signal Lost"]);
+  });
+
+  it("ORDER_MISMATCH reloads the chapters", async () => {
+    const { user } = setup();
+    server.use(http.put(`${API}/admin/books/b1/chapters/order`, () => fail(400, "x", "ORDER_MISMATCH")));
+    stored = { ...stored, chapters: [...stored.chapters, { ...stored.chapters[0]!, id: "c4", title: "Added elsewhere", order: 4 }] };
+    await menu(user, "Static", "Move down");
+    await waitFor(() =>
+      expect(h.toast.error).toHaveBeenCalledExactlyOnceWith(
+        "The chapters changed in another tab. We've reloaded them.",
+      ),
+    );
+    await waitFor(() => expect(titles()).toEqual(["Static", "The Relay", "Signal Lost", "Added elsewhere"]));
+  });
+
+  it("rapid reorders: the second waits for the first and builds on it", async () => {
+    const { user } = setup();
+    const orders = holdOrders();
+    await menu(user, "Static", "Move down");
+    await waitFor(() => expect(orders).toHaveLength(1));
+    expect(list()).toHaveAttribute("aria-busy", "true");
+    await menu(user, "Static", "Move down");
+    expect(titles()).toEqual(["The Relay", "Signal Lost", "Static"]);
+    expect(writes).toHaveLength(1);
+    orders[0]!();
+    await waitFor(() => expect(orders).toHaveLength(2));
+    // The first answer is the older order: it must not show.
+    expect(titles()).toEqual(["The Relay", "Signal Lost", "Static"]);
+    orders[1]!();
+    await waitFor(() => expect(list()).not.toHaveAttribute("aria-busy"));
+    expect(writes).toEqual([{ chapterIds: ["c2", "c1", "c3"] }, { chapterIds: ["c2", "c3", "c1"] }]);
+    expect(titles()).toEqual(["The Relay", "Signal Lost", "Static"]);
+  });
+
+  it("three quick moves send the last order once, not every step", async () => {
+    const { user } = setup();
+    const orders = holdOrders();
+    await menu(user, "Static", "Move down");
+    await waitFor(() => expect(orders).toHaveLength(1));
+    await menu(user, "Static", "Move down");
+    await menu(user, "Static", "Move up");
+    await menu(user, "Static", "Move up");
+    orders[0]!();
+    await waitFor(() => expect(orders).toHaveLength(2));
+    orders[1]!();
+    await waitFor(() => expect(list()).not.toHaveAttribute("aria-busy"));
+    expect(writes).toEqual([{ chapterIds: ["c2", "c1", "c3"] }, { chapterIds: ["c1", "c2", "c3"] }]);
+  });
+
+  it("rapid reorders: the first fails, so the order is the server's last one", async () => {
+    const { user } = setup();
+    let refuse!: () => void;
+    const gate = new Promise<void>((r) => (refuse = r));
+    server.use(
+      http.put(`${API}/admin/books/b1/chapters/order`, async ({ request }) => {
+        writes.push(await request.json());
+        await gate;
+        return fail(500, "x");
+      }),
+    );
+    await menu(user, "Static", "Move down");
+    await menu(user, "Static", "Move down");
+    refuse();
+    await waitFor(() => expect(h.toast.error).toHaveBeenCalled());
+    await waitFor(() => expect(qc.isMutating()).toBe(0));
+    expect(titles()).toEqual(["Static", "The Relay", "Signal Lost"]);
+    expect(writes).toHaveLength(1); // the second was built on an order that was never saved
+    expect(h.toast.error).toHaveBeenCalledExactlyOnceWith("We couldn't save the new order.");
+  });
+
+  it("a move waits for the write before it", async () => {
+    const { user } = setup();
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    server.use(
+      http.patch(`${API}/admin/books/b1/chapters/c3`, async () => {
+        await gate;
+        return ok({ chapter: { ...stored.chapters[2]!, title: "End" } });
+      }),
+    );
+    await menu(user, "Signal Lost", "Rename");
+    await user.type(await screen.findByRole("textbox", { name: "Title" }), "!{Enter}");
+    await menu(user, "Static", "Move down");
+    expect(writes).toEqual([]); // queued behind the rename
+    release();
+    await waitFor(() => expect(writes).toEqual([{ chapterIds: ["c2", "c1", "c3"] }]));
+  });
+
+  it("works by keyboard, with announcements", async () => {
+    vi.spyOn(HTMLLIElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLLIElement) {
+      const top = [...this.parentElement!.children].indexOf(this) * 56;
+      return { x: 0, y: top, top, left: 0, width: 600, height: 56, right: 600, bottom: top + 56, toJSON() {} } as DOMRect;
+    });
+    const { user } = setup();
+    const tick = () => act(async () => void (await new Promise((r) => setTimeout(r, 20))));
+    screen.getByRole("button", { name: "Reorder Static" }).focus();
+    await user.keyboard(" ");
+    await tick();
+    expect(screen.getByText("Picked up Static. It is at position 1 of 3.")).toBeInTheDocument();
+    await user.keyboard("{ArrowDown}");
+    await tick();
+    expect(screen.getByText("Static moved to position 2.")).toBeInTheDocument();
+    await user.keyboard(" ");
+    await tick();
+    await waitFor(() => expect(writes).toEqual([{ chapterIds: ["c2", "c1", "c3"] }]));
+    expect(titles()).toEqual(["The Relay", "Static", "Signal Lost"]);
+
+    await user.keyboard(" ");
+    await tick();
+    await user.keyboard("{ArrowUp}");
+    await tick();
+    await user.keyboard("{Escape}");
+    await tick();
+    expect(titles()).toEqual(["The Relay", "Static", "Signal Lost"]);
+    expect(writes).toHaveLength(1);
+    vi.restoreAllMocks();
+  });
+});
+
 describe("preview", () => {
   const press = (user: User, name: string) => user.click(screen.getByRole("button", { name }));
 

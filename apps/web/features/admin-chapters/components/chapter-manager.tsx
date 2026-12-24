@@ -10,12 +10,15 @@ import { ApiError } from "@/lib/api-error";
 import { formatDuration } from "@/lib/format";
 import { useDeleteChapter } from "../api/use-delete-chapter";
 import { useRenameChapter } from "../api/use-rename-chapter";
+import { useReorderChapters } from "../api/use-reorder-chapters";
 import { useChapterPreview } from "../hooks/use-chapter-preview";
 import { ChapterRow } from "./chapter-row";
+import { movedTo, SortableList } from "./sortable-list";
 
 /** The Chapters card of the book editor. Without `canEdit` it is a list with previews. */
 export function ChapterManager({ book, canEdit }: { book: AdminBook; canEdit: boolean }) {
-  const { chapters } = book;
+  const { ordered: chapters, move, saving } = useReorderChapters(book.id, book.chapters);
+  const [moved, setMoved] = useState("");
   const rename = useRenameChapter(book.id);
   const remove = useDeleteChapter(book.id);
   const preview = useChapterPreview();
@@ -50,25 +53,33 @@ export function ChapterManager({ book, canEdit }: { book: AdminBook; canEdit: bo
       {chapters.length === 0 ? (
         <EmptyState title="No chapters yet" body="Add the first chapter to make this book playable." />
       ) : (
-        <ul role="list" aria-label="Chapters">
+        <SortableList chapters={chapters} busy={saving} onMove={move}>
           {chapters.map((chapter, i) => (
             <ChapterRow
               key={chapter.id}
               chapter={chapter}
               position={i + 1}
+              count={chapters.length}
               canEdit={canEdit}
               previewing={preview.playingId === chapter.id}
               previewError={preview.error?.id === chapter.id ? preview.error.message : null}
               onPreview={() => void preview.toggle(chapter.id)}
               onRename={async (title) => void (await rename.mutateAsync({ chapterId: chapter.id, title }))}
+              onMove={(toIndex) => {
+                if (move(chapter.id, toIndex)) setMoved(movedTo(chapter.title, toIndex + 1));
+              }}
               onDelete={() => {
                 setDeleting(chapter);
                 setAsking(true);
               }}
             />
           ))}
-        </ul>
+        </SortableList>
       )}
+      {/* Moves made in the menu. Dragging has its own announcements. */}
+      <p role="status" className="sr-only">
+        {moved}
+      </p>
       <ConfirmDialog
         open={asking && deleting !== null}
         onOpenChange={setAsking}

@@ -1,7 +1,9 @@
 "use client";
 
 import type { AdminChapter } from "@audiobook/shared";
-import { MoreHorizontal, Play, Square } from "lucide-react";
+import { useSortable } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { GripVertical, MoreHorizontal, Play, Square } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { InlineTitleEdit } from "@/components/admin/inline-title-edit";
 import { Button } from "@/components/ui/button";
@@ -12,28 +14,38 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { formatClock } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 export const TITLE_MAX = 200;
 
 export function ChapterRow({
   chapter,
   position,
+  count,
   canEdit,
   previewing,
   previewError,
   onPreview,
   onRename,
+  onMove,
   onDelete,
 }: {
   chapter: AdminChapter;
+  /** From 1 to `count`. */
   position: number;
+  count: number;
   canEdit: boolean;
   previewing: boolean;
   previewError: string | null;
   onPreview: () => void;
   onRename: (title: string) => Promise<void>;
+  onMove: (toIndex: number) => void;
   onDelete: () => void;
 }) {
+  const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({
+    id: chapter.id,
+    disabled: !canEdit,
+  });
   const [renaming, setRenaming] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
 
@@ -48,8 +60,27 @@ export function ChapterRow({
   const afterClose = useRef<(() => void) | null>(null);
 
   return (
-    <li className="border-b py-2 last:border-b-0">
+    <li
+      ref={setNodeRef}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+      className={cn("border-b bg-card py-2 last:border-b-0", isDragging && "relative z-10 shadow-popover")}
+    >
       <div className="flex min-h-10 items-center gap-3">
+        {canEdit ? (
+          <Button
+            ref={setActivatorNodeRef}
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            {...attributes}
+            {...listeners}
+            aria-label={`Reorder ${chapter.title}`}
+            // On a phone Move up and Move down in the menu take its place.
+            className="hidden cursor-grab touch-none text-muted-foreground active:cursor-grabbing md:inline-flex"
+          >
+            <GripVertical aria-hidden />
+          </Button>
+        ) : null}
         <span className="text-small w-6 shrink-0 text-right tabular-nums text-muted-foreground">{position}</span>
         {renaming ? (
           <div className="min-w-0 flex-1">
@@ -104,6 +135,12 @@ export function ChapterRow({
                   <DropdownMenuItem onSelect={() => void (afterClose.current = () => setRenaming(true))}>
                     Rename
                   </DropdownMenuItem>
+                  {position > 1 ? (
+                    <DropdownMenuItem onSelect={() => onMove(position - 2)}>Move up</DropdownMenuItem>
+                  ) : null}
+                  {position < count ? (
+                    <DropdownMenuItem onSelect={() => onMove(position)}>Move down</DropdownMenuItem>
+                  ) : null}
                   <DropdownMenuItem variant="destructive" onSelect={() => void (afterClose.current = onDelete)}>
                     Delete chapter
                   </DropdownMenuItem>
