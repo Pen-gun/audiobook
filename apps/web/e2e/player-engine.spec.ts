@@ -102,3 +102,18 @@ test("the end of a chapter still advances and keeps playing", async ({ page }) =
   await expect(button(page, "Pause")).toBeVisible();
   await expect.poll(() => page.evaluate(() => document.querySelector("audio")!.currentTime)).toBeGreaterThan(0.5);
 });
+
+test("Back 15 after the book finished continues from there, not from chapter 1", async ({ page }) => {
+  await mockChapterAudio(page);
+  const { chapters } = await play(page, { order: -1, positionSec: 58 });
+  await expect(bar(page).getByText("Finished")).toBeVisible({ timeout: 15_000 });
+  await button(page, "Back 15 seconds").click();
+  await expect(bar(page).getByText("Finished")).toHaveCount(0);
+  await expect(button(page, "Play")).toBeVisible();
+
+  const saved = page.waitForRequest((r) => r.method() === "PUT" && r.url().includes("/api/progress/"));
+  await button(page, "Play").click();
+  expect((await saved).postDataJSON()).toMatchObject({ chapterId: chapters.at(-1)!.id });
+  await expect(bar(page).getByText(`Ch. ${chapters.length} ·`, { exact: false })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.querySelector("audio")!.currentTime)).toBeGreaterThan(45.2);
+});

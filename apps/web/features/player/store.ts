@@ -97,6 +97,12 @@ function clampPosition(state: PlayerState, sec: number): number {
   return dur > 0 ? Math.min(lower, dur) : lower;
 }
 
+/** A move inside the chapter. After the book ended it leaves "ended", so Play continues here instead of restarting. */
+function moveTo(state: PlayerState, sec: number): Partial<PlayerState> {
+  const position = clampPosition(state, sec);
+  return state.status === "ended" && position !== state.position ? { position, status: "paused" } : { position };
+}
+
 export const usePlayer = create<PlayerState & PlayerActions>()((set, get) => ({
   ...initialState,
 
@@ -123,7 +129,7 @@ export const usePlayer = create<PlayerState & PlayerActions>()((set, get) => ({
   play: () => {
     const s = get();
     if (!s.book) return;
-    // Play after the book finished restarts it from chapter 1.
+    // Play on a finished book nobody has moved in restarts it from chapter 1.
     if (s.status === "ended") {
       set({ chapterIndex: 0, position: 0, duration: 0, status: "loading", autoplay: true });
       return;
@@ -151,8 +157,8 @@ export const usePlayer = create<PlayerState & PlayerActions>()((set, get) => ({
     else s.play();
   },
 
-  seek: (sec) => set((s) => ({ position: clampPosition(s, sec) })),
-  skip: (delta) => set((s) => ({ position: clampPosition(s, s.position + delta) })),
+  seek: (sec) => set((s) => moveTo(s, sec)),
+  skip: (delta) => set((s) => moveTo(s, s.position + delta)),
 
   goToChapter: (index, positionSec = 0) => {
     const { book } = get();
@@ -175,7 +181,7 @@ export const usePlayer = create<PlayerState & PlayerActions>()((set, get) => ({
   prevChapter: () => {
     const { chapterIndex, position, goToChapter } = get();
     if (chapterIndex === 0 || position > PREV_RESTART_THRESHOLD_SEC) {
-      set({ position: 0 });
+      set((s) => moveTo(s, 0));
       return;
     }
     goToChapter(chapterIndex - 1);

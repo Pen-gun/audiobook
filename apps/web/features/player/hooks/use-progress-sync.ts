@@ -164,7 +164,8 @@ export function useProgressSync(): void {
       if (prev.status === "playing" && next.status === "paused") saveProgressNow("pause");
       else if (prev.status === "playing" && next.status === "ended") saveProgressNow("ended");
       else if (
-        next.status === prev.status &&
+        // A seek keeps the status, except on a finished book: that one becomes paused.
+        (next.status === prev.status || (prev.status === "ended" && next.status === "paused")) &&
         Math.abs(next.position - prev.position) > SEEK_JUMP_SEC
       ) {
         cancelPendingSeek();

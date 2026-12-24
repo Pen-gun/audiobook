@@ -156,6 +156,19 @@ describe("useProgressSync", () => {
     expect(invalidatedKeys(invalidate)).toContainEqual(qk.progress.list("finished"));
   });
 
+  it("a seek back from the end of the book is saved", async () => {
+    mount();
+    startPlaying();
+    act(() => s().goToChapter(2, 0));
+    act(() => s().setStatus("playing"));
+    act(() => s().onChapterEnded());
+    await advance(10);
+    puts.length = 0;
+    act(() => s().skip(-15));
+    await advance(1100);
+    expect(puts).toEqual([{ bookId: "b1", body: { chapterId: "c3", positionSec: 985 } }]);
+  });
+
   it("closePlayer saves before resetting", async () => {
     mount();
     startPlaying(42.9);

@@ -165,6 +165,26 @@ describe("player store", () => {
     expect(s().autoplay).toBe(true);
   });
 
+  it.each([
+    ["Back 15", () => s().skip(-15), 285],
+    ["a seek", () => s().seek(120), 120],
+    ["Previous", () => s().prevChapter(), 0],
+  ])("%s from ended moves to paused at the new place, and play continues there", (_name, move, position) => {
+    s().load(makeBook(), { chapterId: "c3" });
+    s().onChapterEnded();
+    move();
+    expect(s()).toMatchObject({ status: "paused", chapterIndex: 2, position });
+    s().play();
+    expect(s()).toMatchObject({ status: "playing", chapterIndex: 2, position });
+  });
+
+  it("Forward 30 at the very end has nowhere to go and stays ended", () => {
+    s().load(makeBook(), { chapterId: "c3" });
+    s().onChapterEnded();
+    s().skip(30);
+    expect(s()).toMatchObject({ status: "ended", position: 300 });
+  });
+
   it("volume clamps and mute toggles", () => {
     s().setVolume(2);
     expect(s().volume).toBe(1);
