@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useAdminBook } from "@/features/admin-books/api/use-admin-book";
 import { qk } from "@/lib/query-keys";
 import { FakeAudio } from "@/test/fake-audio";
@@ -78,7 +78,6 @@ beforeEach(() => {
   qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } });
   for (const key of [qk.home, qk.books.list({}), qk.admin.books.list({})]) qc.setQueryData(key, {});
 });
-afterEach(() => vi.unstubAllGlobals());
 
 describe("chapter list", () => {
   it("counts and sums", () => {

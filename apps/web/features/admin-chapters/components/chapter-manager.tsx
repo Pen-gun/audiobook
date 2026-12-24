@@ -1,10 +1,12 @@
 "use client";
 
 import type { AdminBook, AdminChapter } from "@audiobook/shared";
-import { useState } from "react";
+import { Plus } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { EmptyState } from "@/components/states/empty-state";
+import { Button } from "@/components/ui/button";
 import { EditorCard } from "@/features/admin-books/components/editor-card";
 import { ApiError } from "@/lib/api-error";
 import { formatDuration } from "@/lib/format";
@@ -12,6 +14,7 @@ import { useDeleteChapter } from "../api/use-delete-chapter";
 import { useRenameChapter } from "../api/use-rename-chapter";
 import { useReorderChapters } from "../api/use-reorder-chapters";
 import { useChapterPreview } from "../hooks/use-chapter-preview";
+import { AddChapterPanel } from "./add-chapter-panel";
 import { ChapterRow } from "./chapter-row";
 import { movedTo, SortableList } from "./sortable-list";
 
@@ -25,6 +28,25 @@ export function ChapterManager({ book, canEdit }: { book: AdminBook; canEdit: bo
   // Kept after the dialog closes, so its title does not change while it fades out.
   const [deleting, setDeleting] = useState<AdminChapter | null>(null);
   const [asking, setAsking] = useState(false);
+  /** The open add panel. A new key resets it after a chapter was added. */
+  const [panel, setPanel] = useState<{ key: number; number: number } | null>(null);
+  const addRef = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && !panel) addRef.current?.focus();
+    wasOpen.current = panel !== null;
+  }, [panel]);
+  const addButton = canEdit ? (
+    <Button
+      ref={addRef}
+      type="button"
+      variant="secondary"
+      onClick={() => setPanel({ key: 0, number: chapters.length + 1 })}
+    >
+      <Plus aria-hidden />
+      Add chapter
+    </Button>
+  ) : null;
   const total = chapters.reduce((sum, c) => sum + c.durationSec, 0);
 
   async function confirmDelete(chapter: AdminChapter) {
@@ -51,7 +73,13 @@ export function ChapterManager({ book, canEdit }: { book: AdminBook; canEdit: bo
       }
     >
       {chapters.length === 0 ? (
-        <EmptyState title="No chapters yet" body="Add the first chapter to make this book playable." />
+        panel ? null : (
+          <EmptyState
+            title="No chapters yet"
+            body="Add the first chapter to make this book playable."
+            action={addButton}
+          />
+        )
       ) : (
         <SortableList chapters={chapters} busy={saving} onMove={move}>
           {chapters.map((chapter, i) => (
@@ -76,6 +104,17 @@ export function ChapterManager({ book, canEdit }: { book: AdminBook; canEdit: bo
           ))}
         </SortableList>
       )}
+      {panel && canEdit ? (
+        <AddChapterPanel
+          key={panel.key}
+          bookId={book.id}
+          defaultTitle={`Chapter ${panel.number}`}
+          onAdded={(chapter) => setPanel({ key: panel.key + 1, number: chapter.order + 1 })}
+          onClose={() => setPanel(null)}
+        />
+      ) : chapters.length > 0 ? (
+        <div className="mt-4 empty:hidden">{addButton}</div>
+      ) : null}
       {/* Moves made in the menu. Dragging has its own announcements. */}
       <p role="status" className="sr-only">
         {moved}
