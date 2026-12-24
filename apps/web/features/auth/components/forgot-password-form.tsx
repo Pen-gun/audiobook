@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
+import { FormField } from "@/components/form/form-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
@@ -11,7 +12,6 @@ import { returnToSuffix } from "@/lib/return-to";
 import { useCooldown } from "@/lib/use-cooldown";
 import { authErrorMessage } from "../auth-error";
 import { signInSchema, type SignInValues } from "../schemas";
-import { AuthField } from "./auth-field";
 import { AuthHeading } from "./auth-heading";
 import { FormAlert } from "./form-alert";
 
@@ -109,11 +109,11 @@ export function ForgotPasswordForm({ returnTo }: { returnTo: string }) {
     <div className="flex flex-col gap-6">
       <AuthHeading title="Reset your password" sub="Enter the email you signed up with and we'll send you a link." />
       <form method="post" noValidate onSubmit={(e) => void handleSubmit(onValid, () => setMessage(null))(e)} className="flex flex-col gap-4">
-        <AuthField id="email" label="Email" error={errors.email?.message}>
+        <FormField id="email" label="Email" error={errors.email?.message}>
           {(control) => (
             <Input type="email" autoComplete="email" required readOnly={pending} {...control} {...register("email")} />
           )}
-        </AuthField>
+        </FormField>
         <FormAlert message={message} />
         <Button type="submit" size="lg" className="w-full" loading={pending}>
           Send reset link

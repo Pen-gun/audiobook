@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { API_URL } from "../lib/env";
 import { mockChapterAudio, mockStreamUrl, SILENCE_URL, startFaultyAudioServer } from "./helpers/audio";
 import { authFile, isApiReachable } from "./helpers/auth";
+import { playBook } from "./helpers/player";
 
 // Audio behaviour that only a real media element shows: errors, stalls, pauses and seeks.
 
@@ -18,37 +19,12 @@ test.beforeEach(async ({ page }, testInfo) => {
 const bar = (page: Page) => page.getByRole("region", { name: "Audio player" });
 const button = (page: Page, name: string) => bar(page).getByRole("button", { name, exact: true });
 
-/** Starts the demo book from the saved position given here; the real progress row is never read. */
-async function play(page: Page, resume: { order: number; positionSec: number } = { order: 0, positionSec: 0 }) {
-  const res = await (await page.request.get(`${API_URL}/api/books/the-silent-signal`)).json();
-  const chapters: { id: string }[] = res.data.book.chapters;
-  const chapterId = chapters.at(resume.order)!.id;
-  await page.route("**/api/progress/*", (route) =>
-    route.request().method() === "GET"
-      ? route.fulfill({
-          status: 200,
-          contentType: "application/json",
-          body: JSON.stringify({
-            statusCode: 200,
-            data: { progress: { chapterId, positionSec: resume.positionSec, completedAt: null } },
-            message: "OK",
-            success: true,
-          }),
-        })
-      : route.continue(),
-  );
-  await page.goto("/e2e-fixtures/player");
-  await page.getByRole("button", { name: "Play book" }).click();
-  await expect(bar(page)).toBeVisible();
-  return { chapters };
-}
-
 test("a stream that keeps failing is refreshed once, then shows the error", async ({ page }) => {
   const server = await startFaultyAudioServer("drop", 30);
   try {
     const requests = await mockStreamUrl(page, server.url);
     // Far enough in that metadata loads and playback starts before each failure.
-    await play(page, { order: 0, positionSec: 27 });
+    await playBook(page, { order: 0, positionSec: 27 });
     await expect(bar(page).getByRole("button", { name: "Couldn't play · Try again" })).toBeVisible({ timeout: 20_000 });
     await expect(page.getByText("We couldn't play this chapter. Try again.")).toBeVisible();
     expect(requests).toHaveLength(2);
@@ -65,7 +41,7 @@ test("a stream that keeps failing is refreshed once, then shows the error", asyn
 
 test("a pause from outside the page shows as paused, and Play resumes", async ({ page }) => {
   await mockChapterAudio(page);
-  await play(page);
+  await playBook(page);
   await expect(button(page, "Pause")).not.toHaveAttribute("aria-busy");
   // What the browser does when headphones are unplugged or another app takes the audio focus.
   await page.evaluate(() => document.querySelector("audio")!.pause());
@@ -79,7 +55,7 @@ test("a stalled stream shows as loading, can be paused, and recovers", async ({ 
   const server = await startFaultyAudioServer("stall", 30);
   try {
     await mockStreamUrl(page, server.url);
-    await play(page, { order: 0, positionSec: 26 });
+    await playBook(page, { order: 0, positionSec: 26 });
     await expect.poll(() => page.evaluate(() => document.querySelector("audio")!.currentTime)).toBeGreaterThan(26.2);
     await expect(button(page, "Pause")).toHaveAttribute("aria-busy", "true", { timeout: 15_000 });
     await button(page, "Pause").click();
@@ -97,7 +73,7 @@ test("a stalled stream shows as loading, can be paused, and recovers", async ({ 
 
 test("the end of a chapter still advances and keeps playing", async ({ page }) => {
   await mockChapterAudio(page);
-  await play(page, { order: 0, positionSec: 58 });
+  await playBook(page, { order: 0, positionSec: 58 });
   await expect(bar(page).getByText(/^Ch\. 2 ·/)).toBeVisible({ timeout: 15_000 });
   await expect(button(page, "Pause")).toBeVisible();
   await expect.poll(() => page.evaluate(() => document.querySelector("audio")!.currentTime)).toBeGreaterThan(0.5);
@@ -105,7 +81,7 @@ test("the end of a chapter still advances and keeps playing", async ({ page }) =
 
 test("Back 15 after the book finished continues from there, not from chapter 1", async ({ page }) => {
   await mockChapterAudio(page);
-  const { chapters } = await play(page, { order: -1, positionSec: 58 });
+  const { chapters } = await playBook(page, { order: -1, positionSec: 58 });
   await expect(bar(page).getByText("Finished")).toBeVisible({ timeout: 15_000 });
   await button(page, "Back 15 seconds").click();
   await expect(bar(page).getByText("Finished")).toHaveCount(0);
@@ -126,7 +102,7 @@ test("a skip while the chapter loads is kept, and nothing plays before it is app
     Object.assign(window, { started });
     document.addEventListener("playing", (e) => started.push((e.target as HTMLAudioElement).currentTime), true);
   });
-  await play(page, { order: 0, positionSec: 10 });
+  await playBook(page, { order: 0, positionSec: 10 });
   await expect(button(page, "Pause")).toHaveAttribute("aria-busy", "true");
   await button(page, "Forward 30 seconds").click();
   await expect(button(page, "Pause")).not.toHaveAttribute("aria-busy", { timeout: 10_000 });

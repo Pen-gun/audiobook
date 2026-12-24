@@ -404,6 +404,26 @@ describe("BookmarkButton", () => {
     expect(posts).toEqual([]);
   });
 
+  it("a double click while the gate check is pending adds one bookmark", async () => {
+    qc.removeQueries({ queryKey: qk.me });
+    server.use(
+      http.get(`${API}/me`, async () => {
+        await new Promise((r) => setTimeout(r, 40));
+        return ok(verified);
+      }),
+    );
+    render(<BookmarkButton />, { wrapper });
+    const button = screen.getByRole("button", { name: "Add bookmark" });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    await screen.findByText("Bookmark added at 12:04");
+    expect(posts).toHaveLength(1);
+    // And it is usable again afterwards.
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    fireEvent.click(button);
+    await waitFor(() => expect(posts).toHaveLength(2));
+  });
+
   it("returns focus to the button when closed", async () => {
     const user = userEvent.setup();
     render(<BookmarkButton />, { wrapper });

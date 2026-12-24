@@ -80,6 +80,22 @@ describe("player UI", () => {
     expect(document.body.style.getPropertyValue("--player-h")).toBe("80px");
   });
 
+  it("resets --player-h when the host unmounts", () => {
+    const { unmount } = render(<PlayerHost />);
+    open();
+    unmount();
+    expect(document.body.style.getPropertyValue("--player-h")).toBe("0px");
+  });
+
+  it.each([true, false])("the expanded player can close the player (desktop: %s)", (desktop) => {
+    setDesktop(desktop);
+    render(<PlayerHost />);
+    open({ expanded: true });
+    const dialog = screen.getByRole("dialog", { name: "Player" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close player" }));
+    expect(closePlayer).toHaveBeenCalledTimes(1);
+  });
+
   it("shows title, chapter line and times", () => {
     render(<PlayerHost />);
     open();

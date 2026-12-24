@@ -6,13 +6,15 @@ import { Button } from "@/components/ui/button";
 import { useMe } from "@/features/access-control/api/use-me";
 import { useResendVerification } from "../hooks/use-resend-verification";
 
-const DISMISS_KEY = "earmark.verifyBanner.dismissed";
+/** Per user: in a shared tab the next account must still see its own banner. */
+const dismissKey = (userId: string) => `earmark.verifyBanner.dismissed.${userId}`;
 
 const subscribeNever = () => () => {};
 
-function readDismissed(): boolean {
+function readDismissed(userId: string | undefined): boolean {
+  if (!userId) return false;
   try {
-    return window.sessionStorage.getItem(DISMISS_KEY) === "1";
+    return window.sessionStorage.getItem(dismissKey(userId)) === "1";
   } catch {
     return false;
   }
@@ -42,12 +44,17 @@ function Banner({ email, onDismiss }: { email: string; onDismiss: () => void }) 
 
 export function VerifyEmailBanner() {
   const { data, refetch } = useMe();
+  const userId = data?.user.id;
   // The server snapshot is `false`, so hydration matches the server render and the stored
   // flag is applied right after. sessionStorage never changes under us, so nothing to subscribe to.
-  const storedDismissed = useSyncExternalStore(subscribeNever, readDismissed, () => false);
+  const storedDismissed = useSyncExternalStore(
+    subscribeNever,
+    () => readDismissed(userId),
+    () => false,
+  );
   // In-memory fallback keeps dismiss working when sessionStorage throws.
-  const [memoryDismissed, setDismissed] = useState(false);
-  const dismissed = storedDismissed || memoryDismissed;
+  const [dismissedFor, setDismissedFor] = useState<string | null>(null);
+  const dismissed = storedDismissed || dismissedFor === userId;
   const unverified = !!data && data.user.emailVerified === false;
 
   // Verifying in another tab never reaches this one, so re-check when the user comes back to it.
@@ -63,9 +70,9 @@ export function VerifyEmailBanner() {
   if (!data || !unverified || dismissed) return null;
 
   const dismiss = () => {
-    setDismissed(true);
+    setDismissedFor(data.user.id);
     try {
-      window.sessionStorage.setItem(DISMISS_KEY, "1");
+      window.sessionStorage.setItem(dismissKey(data.user.id), "1");
     } catch {
       // Storage unavailable (e.g. private mode): in-memory state is enough.
     }

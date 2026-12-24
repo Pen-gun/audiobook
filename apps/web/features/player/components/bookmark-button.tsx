@@ -26,6 +26,8 @@ export function BookmarkButton() {
   const [note, setNote] = useState("");
   const requireListener = useRequireListener();
   const buttonRef = useRef<HTMLButtonElement>(null);
+  /** Covers the wait for requireListener, before the mutation is pending. */
+  const checking = useRef(false);
 
   const add = useMutation({
     mutationFn: async (): Promise<Added> => {
@@ -65,7 +67,13 @@ export function BookmarkButton() {
           disabled={!hasChapter || add.isPending}
           ref={buttonRef}
           onClick={async () => {
-            if (await requireListener("bookmark")) add.mutate();
+            if (checking.current) return;
+            checking.current = true;
+            try {
+              if (await requireListener("bookmark")) add.mutate();
+            } finally {
+              checking.current = false;
+            }
           }}
         >
           <BookmarkIcon aria-hidden />

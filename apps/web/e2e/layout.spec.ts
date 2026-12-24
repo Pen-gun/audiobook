@@ -138,3 +138,23 @@ test.describe("sign-up gate", () => {
     await expect(opener).toBeFocused();
   });
 });
+
+for (const { width, gutter } of [
+  { width: 390, gutter: 16 },
+  { width: 768, gutter: 24 },
+  { width: 1280, gutter: 32 },
+  { width: 1440, gutter: 112 }, // (1440 - 1280) / 2 + 32
+]) {
+  test(`navbar and footer share their edges at ${width}px`, async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "chromium", "viewports are set explicitly");
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/nope");
+    const header = page.getByRole("banner");
+    const actions = (await header.locator("[data-slot=nav-actions]").boundingBox())!;
+    expect(actions.x + actions.width).toBe(width - gutter);
+    const inFooter = (await page.getByRole("contentinfo").getByRole("link", { name: "Earmark" }).boundingBox())!;
+    expect(inFooter.x).toBe(gutter);
+    // On phones the menu button comes before the wordmark.
+    if (width >= 768) expect((await header.getByRole("link", { name: "Earmark home" }).boundingBox())!.x).toBe(gutter);
+  });
+}

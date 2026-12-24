@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
+import { FormField } from "@/components/form/form-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { adoptSession } from "@/features/access-control/api/apply-identity";
@@ -12,7 +13,6 @@ import { authClient } from "@/lib/auth-client";
 import { returnToSuffix, safeReturnTo } from "@/lib/return-to";
 import { authErrorMessage } from "../auth-error";
 import { passwordLengthError, signUpSchema, type SignUpValues } from "../schemas";
-import { AuthField } from "./auth-field";
 import { AuthHeading } from "./auth-heading";
 import { FormAlert } from "./form-alert";
 import { GoogleButton } from "./google-button";
@@ -95,17 +95,17 @@ export function SignUpForm({ returnTo }: { returnTo: string }) {
     <div className="flex flex-col gap-6">
       <AuthHeading title="Create your account" sub="Free to stream. No card needed." />
       <form method="post" noValidate onSubmit={(e) => void handleSubmit(onValid, () => setMessage(null))(e)} className="flex flex-col gap-4">
-        <AuthField id="name" label="Name" error={errors.name?.message}>
+        <FormField id="name" label="Name" error={errors.name?.message}>
           {(control) => <Input autoComplete="name" required readOnly={pending} {...control} {...register("name")} />}
-        </AuthField>
+        </FormField>
 
-        <AuthField id="email" label="Email" error={emailError}>
+        <FormField id="email" label="Email" error={emailError}>
           {(control) => (
             <Input type="email" autoComplete="email" required readOnly={pending} {...control} {...register("email")} />
           )}
-        </AuthField>
+        </FormField>
 
-        <AuthField id="password" label="Password" helper="At least 8 characters." error={errors.password?.message}>
+        <FormField id="password" label="Password" helper="At least 8 characters." error={errors.password?.message}>
           {(control) => (
             <PasswordInput
               autoComplete="new-password"
@@ -115,7 +115,7 @@ export function SignUpForm({ returnTo }: { returnTo: string }) {
               {...register("password")}
             />
           )}
-        </AuthField>
+        </FormField>
 
         <FormAlert message={message} />
         <Button type="submit" size="lg" className="w-full" loading={pending}>

@@ -4,6 +4,7 @@ import { http } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
+import { qk } from "@/lib/query-keys";
 import { API, fail, ok } from "@/test/msw/envelope";
 import { server } from "@/test/msw/server";
 import { VerifyEmailBanner } from "./components/verify-email-banner";
@@ -15,15 +16,16 @@ vi.mock("@/lib/auth-client", () => ({
 }));
 
 const send = vi.mocked(authClient.sendVerificationEmail);
-const KEY = "earmark.verifyBanner.dismissed";
+const KEY = "earmark.verifyBanner.dismissed.u1";
 
 const me = (emailVerified: boolean) =>
   ok({
     user: { id: "u1", name: "Ann", email: "ann@example.com", image: null, emailVerified, isSuperAdmin: false },
   });
 
+let qc: QueryClient;
 function renderBanner() {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
       <VerifyEmailBanner />
@@ -112,6 +114,28 @@ describe("VerifyEmailBanner", () => {
     const view = renderBanner();
     await new Promise((r) => setTimeout(r, 50));
     expect(view.container).toBeEmptyDOMElement();
+  });
+
+  it.each([
+    ["with", false],
+    ["without", true],
+  ])("one user's dismissal does not hide it from the next user (%s storage: %s)", async (_name, broken) => {
+    if (broken) {
+      vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+        throw new Error("denied");
+      });
+      vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+        throw new Error("denied");
+      });
+    }
+    server.use(http.get(`${API}/me`, () => me(false)));
+    renderBanner();
+    fireEvent.click(await screen.findByRole("button", { name: "Dismiss" }));
+    expect(screen.queryByText("Verify your email to start listening.")).not.toBeInTheDocument();
+    act(() => {
+      qc.setQueryData(qk.me, { user: { id: "u2", email: "bob@example.com", emailVerified: false }, roles: [] });
+    });
+    expect(await screen.findByText("Verify your email to start listening.")).toBeInTheDocument();
   });
 
   it("banner survives storage errors", async () => {

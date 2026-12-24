@@ -79,13 +79,12 @@ describe("SignUpForm validation", () => {
     expect(signUpEmail).not.toHaveBeenCalled();
   });
 
-  it("rejects a 7 character password but keeps the helper associated", async () => {
+  it("rejects a 7 character password: the error replaces the helper", async () => {
     const { user } = setup();
     await fillAndSubmit(user, { password: "1234567" });
     expect(await screen.findByText("Use at least 8 characters.")).toBeInTheDocument();
-    expect(screen.getByLabelText("Password")).toHaveAccessibleDescription(
-      "At least 8 characters. Use at least 8 characters.",
-    );
+    expect(screen.getByLabelText("Password")).toHaveAccessibleDescription("Use at least 8 characters.");
+    expect(screen.queryByText("At least 8 characters.")).not.toBeInTheDocument();
     expect(signUpEmail).not.toHaveBeenCalled();
   });
 

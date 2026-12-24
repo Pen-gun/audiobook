@@ -2,7 +2,7 @@
 
 import { Menu } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
 import { Suspense, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,7 @@ import { useMe } from "@/features/access-control/api/use-me";
 import { usePermissions } from "@/features/access-control/api/use-permissions";
 import { isActive } from "./is-active";
 import { useSignOut } from "@/features/auth/hooks/use-sign-out";
+import { useReturnTo } from "@/lib/use-return-to";
 
 const THEMES = [
   { value: "light", label: "Light" },
@@ -44,13 +45,11 @@ function MenuLink({ href, children, current }: { href: string; children: React.R
 }
 
 function SignUpLink() {
-  const pathname = usePathname();
-  const search = useSearchParams().toString();
-  const returnTo = encodeURIComponent(search ? `${pathname}?${search}` : pathname);
+  const returnTo = useReturnTo();
   return (
     <SheetClose asChild>
       <Button asChild className="w-full">
-        <Link href={`/sign-up?returnTo=${returnTo}`}>Sign up free</Link>
+        <Link href={`/sign-up${returnTo}`}>Sign up free</Link>
       </Button>
     </SheetClose>
   );

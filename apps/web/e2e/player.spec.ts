@@ -105,4 +105,18 @@ test.describe("mobile", () => {
     const chapterResults = await new AxeBuilder({ page }).analyze();
     expect(chapterResults.violations).toEqual([]);
   });
+
+  test("the phone player can be closed from the expanded view", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "mobile", "mobile project only");
+    await skipUnlessApi(page);
+    await startPlaying(page);
+    await page.getByRole("button", { name: "Open player" }).click();
+    await page.getByRole("dialog", { name: "Player" }).getByRole("button", { name: "Close player" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Audio player" })).toHaveCount(0);
+    expect(await page.evaluate(() => document.querySelector("audio")!.paused)).toBe(true);
+    // The sheet went away together with the player: the page must be usable again.
+    await page.getByRole("button", { name: "Play book" }).click();
+    await expect(page.getByRole("region", { name: "Audio player" })).toBeVisible();
+  });
 });

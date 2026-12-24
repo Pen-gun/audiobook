@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
+import { Container } from "@/components/container";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMe } from "@/features/access-control/api/use-me";
+import { useReturnTo } from "@/lib/use-return-to";
 import { AccountMenu } from "./account-menu";
 import { NavLinks } from "./nav-links";
 import { MobileMenu } from "./mobile-menu";
@@ -15,17 +16,15 @@ import { useScrolled } from "./use-scrolled";
 
 /** Signed-out actions. Split out so the `useSearchParams` Suspense boundary stays small. */
 function SignedOutActions() {
-  const pathname = usePathname();
-  const search = useSearchParams().toString();
-  const returnTo = encodeURIComponent(search ? `${pathname}?${search}` : pathname);
+  const returnTo = useReturnTo();
 
   return (
     <>
       <Button asChild variant="ghost" size="sm">
-        <Link href={`/sign-in?returnTo=${returnTo}`}>Sign in</Link>
+        <Link href={`/sign-in${returnTo}`}>Sign in</Link>
       </Button>
       <Button asChild size="sm" className="hidden md:inline-flex">
-        <Link href={`/sign-up?returnTo=${returnTo}`}>Sign up</Link>
+        <Link href={`/sign-up${returnTo}`}>Sign up</Link>
       </Button>
     </>
   );
@@ -51,20 +50,22 @@ export function Navbar() {
       data-scrolled={scrolled}
       className="sticky top-0 z-40 border-b border-transparent bg-background transition-colors duration-fast ease-standard data-[scrolled=true]:border-border"
     >
-      <nav aria-label="Main" className="mx-auto flex h-16 w-full max-w-[1280px] items-center gap-4 px-4 md:px-6 lg:px-8">
-        <MobileMenu />
-        <Link href="/" aria-label="Earmark home" className="text-wordmark">
-          Earmark
-        </Link>
-        <NavLinks className="ml-2 hidden md:flex" />
-        <div data-slot="nav-actions" className="ml-auto flex items-center gap-2">
-          <NavSearch />
-          <div className="hidden md:block">
-            <ThemeToggle />
+      <Container>
+        <nav aria-label="Main" className="flex h-16 items-center gap-4">
+          <MobileMenu />
+          <Link href="/" aria-label="Earmark home" className="text-wordmark">
+            Earmark
+          </Link>
+          <NavLinks className="ml-2 hidden md:flex" />
+          <div data-slot="nav-actions" className="ml-auto flex items-center gap-2">
+            <NavSearch />
+            <div className="hidden md:block">
+              <ThemeToggle />
+            </div>
+            <AccountSlot />
           </div>
-          <AccountSlot />
-        </div>
-      </nav>
+        </nav>
+      </Container>
     </header>
   );
 }

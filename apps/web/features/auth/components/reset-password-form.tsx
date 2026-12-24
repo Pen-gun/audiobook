@@ -4,11 +4,11 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
+import { FormField } from "@/components/form/form-field";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { authErrorMessage } from "../auth-error";
 import { passwordLengthError, resetPasswordSchema, type ResetPasswordValues } from "../schemas";
-import { AuthField } from "./auth-field";
 import { AuthHeading } from "./auth-heading";
 import { FormAlert } from "./form-alert";
 import { PasswordInput } from "./password-input";
@@ -94,7 +94,7 @@ export function ResetPasswordForm({ token }: { token: string | undefined }) {
         onSubmit={(e) => void handleSubmit(onValid, () => setMessage(null))(e)}
         className="flex flex-col gap-4"
       >
-        <AuthField id="password" label="New password" helper="At least 8 characters." error={errors.password?.message}>
+        <FormField id="password" label="New password" helper="At least 8 characters." error={errors.password?.message}>
           {(control) => (
             <PasswordInput
               autoComplete="new-password"
@@ -105,8 +105,8 @@ export function ResetPasswordForm({ token }: { token: string | undefined }) {
               {...register("password")}
             />
           )}
-        </AuthField>
-        <AuthField id="confirm" label="Confirm new password" error={errors.confirm?.message}>
+        </FormField>
+        <FormField id="confirm" label="Confirm new password" error={errors.confirm?.message}>
           {(control) => (
             <PasswordInput
               autoComplete="new-password"
@@ -117,7 +117,7 @@ export function ResetPasswordForm({ token }: { token: string | undefined }) {
               {...register("confirm")}
             />
           )}
-        </AuthField>
+        </FormField>
         <FormAlert message={message} />
         <Button type="submit" size="lg" className="w-full" loading={pending}>
           Change password

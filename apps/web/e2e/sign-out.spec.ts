@@ -2,6 +2,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { API_URL } from "../lib/env";
 import { mockChapterAudio } from "./helpers/audio";
 import { EMPTY_STORAGE_STATE, isApiReachable, signInAs, type Credentials } from "./helpers/auth";
+import { playBook } from "./helpers/player";
 import { E2E_USERS } from "./helpers/users";
 
 const API_DOWN = `API not reachable at ${API_URL}; start it with pnpm --filter @audiobook/api dev`;
@@ -39,9 +40,7 @@ test("signing out while playing saves first, then stops the player", async ({ br
       if (method === "POST" && res.url().includes("/api/auth/sign-out")) calls.push(`sign-out ${res.status()}`);
     });
     await mockChapterAudio(page);
-    await page.goto("/e2e-fixtures/player");
-    await page.getByRole("button", { name: "Play book" }).click();
-    await expect(page.getByRole("region", { name: "Audio player" })).toBeVisible();
+    await playBook(page);
     await expect
       .poll(() => page.evaluate(() => document.querySelector("audio")!.currentTime))
       .toBeGreaterThan(0);

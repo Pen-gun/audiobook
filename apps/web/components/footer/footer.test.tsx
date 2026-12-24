@@ -7,9 +7,9 @@ import { server } from "@/test/msw/server";
 import { Footer } from "./footer";
 
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/",
+  usePathname: () => "/books/moby-dick",
   useRouter: () => ({ push: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams("tab=reviews"),
 }));
 const auth = vi.hoisted(() => ({ signOut: vi.fn() }));
 vi.mock("@/lib/auth-client", () => ({ authClient: { signOut: auth.signOut } }));
@@ -37,8 +37,14 @@ afterEach(() => vi.useRealTimers());
 describe("Footer", () => {
   it("signed out links", async () => {
     renderFooter();
-    expect(await screen.findByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/sign-in");
-    expect(screen.getByRole("link", { name: "Sign up" })).toHaveAttribute("href", "/sign-up");
+    expect(await screen.findByRole("link", { name: "Sign in" })).toHaveAttribute(
+      "href",
+      "/sign-in?returnTo=%2Fbooks%2Fmoby-dick%3Ftab%3Dreviews",
+    );
+    expect(screen.getByRole("link", { name: "Sign up" })).toHaveAttribute(
+      "href",
+      "/sign-up?returnTo=%2Fbooks%2Fmoby-dick%3Ftab%3Dreviews",
+    );
     expect(screen.queryByRole("link", { name: "Library" })).toBeNull();
     expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/");
     expect(screen.getByRole("link", { name: "Browse" })).toHaveAttribute("href", "/browse");

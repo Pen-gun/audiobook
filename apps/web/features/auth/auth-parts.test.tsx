@@ -7,7 +7,6 @@ import { ApiError } from "@/lib/api-error";
 import { authClient } from "@/lib/auth-client";
 import { OFFLINE } from "@/lib/unwrap";
 import { authErrorMessage } from "./auth-error";
-import { AuthField } from "./components/auth-field";
 import { AuthHeading } from "./components/auth-heading";
 import { FormAlert } from "./components/form-alert";
 import { GoogleButton } from "./components/google-button";
@@ -56,23 +55,6 @@ describe("authErrorMessage", () => {
   it("does not treat a 401 as a credential mismatch outside sign-in", () => {
     expect(authErrorMessage({ status: 401 }, "sign-up")).toBe("Something went wrong. Try again.");
     expect(authErrorMessage({ status: 429 }, "reset")).toBe("Too many attempts. Wait a minute and try again.");
-  });
-});
-
-describe("AuthField", () => {
-  it("puts the error directly under the control when there is no helper", () => {
-    render(<AuthField id="n" label="Name" error="Required.">{(c) => <input {...c} />}</AuthField>);
-    expect(screen.getByText("Required.").className).toContain("row-start-3");
-  });
-
-  it("keeps the error below the helper when there is one", () => {
-    render(
-      <AuthField id="p" label="Password" helper="Help." error="Bad.">
-        {(c) => <input {...c} />}
-      </AuthField>,
-    );
-    expect(screen.getByText("Help.").className).toContain("row-start-3");
-    expect(screen.getByText("Bad.").className).toContain("row-start-4");
   });
 });
 

@@ -28,6 +28,8 @@ export function PlayerHost() {
   // Body padding (see app/layout.tsx) reads this so page content clears the fixed bar.
   useEffect(() => {
     document.body.style.setProperty("--player-h", visible ? (isDesktop ? "80px" : "64px") : "0px");
+    // Layouts without a player (admin, auth) share this body.
+    return () => document.body.style.setProperty("--player-h", "0px");
   }, [visible, isDesktop]);
 
   return (

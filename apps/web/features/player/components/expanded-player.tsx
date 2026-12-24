@@ -1,10 +1,11 @@
 "use client";
 
-import { ChevronDown, ListOrdered } from "lucide-react";
+import { ChevronDown, ListOrdered, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { cn } from "@/lib/utils";
+import { closePlayer } from "../hooks/use-progress-sync";
 import { currentChapter, usePlayer } from "../store";
 import { BookmarkButton } from "./bookmark-button";
 import {
@@ -42,10 +43,16 @@ export function ExpandedPlayer({ onOpenChapters }: { onOpenChapters: () => void 
           <Button type="button" variant="ghost" size="icon-md" aria-label="Close full player" onClick={() => setExpanded(false)}>
             <ChevronDown aria-hidden />
           </Button>
-          <Button type="button" variant="ghost" size="md" onClick={onOpenChapters}>
-            <ListOrdered aria-hidden />
-            Chapters
-          </Button>
+          <div className="flex items-center gap-1">
+            <Button type="button" variant="ghost" size="md" onClick={onOpenChapters}>
+              <ListOrdered aria-hidden />
+              Chapters
+            </Button>
+            {/* The only way to close the player on a phone: the mini-bar has no room for it. */}
+            <Button type="button" variant="ghost" size="icon-md" aria-label="Close player" onClick={closePlayer}>
+              <X aria-hidden />
+            </Button>
+          </div>
         </div>
 
         <div className="flex flex-1 flex-col items-center gap-6 px-6 pb-8">

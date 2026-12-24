@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { API_URL } from "../lib/env";
 import { mockChapterAudio } from "./helpers/audio";
 import { authFile, isApiReachable } from "./helpers/auth";
+import { playBook } from "./helpers/player";
 
 const API_DOWN = `API not reachable at ${API_URL}; start it with pnpm --filter @audiobook/api dev`;
 
@@ -11,8 +12,7 @@ test.use({ storageState: authFile("moderator") });
 async function startPlaying(page: Page) {
   test.skip(!(await isApiReachable(page)) && !process.env.CI, API_DOWN);
   await mockChapterAudio(page);
-  await page.goto("/e2e-fixtures/player");
-  await page.getByRole("button", { name: "Play book" }).click();
+  await playBook(page);
   await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeVisible({ timeout: 10_000 });
 }
 

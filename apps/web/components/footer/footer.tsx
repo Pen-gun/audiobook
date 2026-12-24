@@ -1,9 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { Suspense } from "react";
+import { Container } from "@/components/container";
 import { Button } from "@/components/ui/button";
 import { useMe } from "@/features/access-control/api/use-me";
 import { useSignOut } from "@/features/auth/hooks/use-sign-out";
+import { useReturnTo } from "@/lib/use-return-to";
 
 const linkClass = "text-small text-foreground hover:underline underline-offset-4";
 
@@ -16,6 +19,28 @@ function Column({ title, children }: { title: string; children: React.ReactNode 
   );
 }
 
+function SignedOutLinks({ returnTo = "" }: { returnTo?: string }) {
+  return (
+    <>
+      <li>
+        <Link href={`/sign-in${returnTo}`} className={linkClass}>
+          Sign in
+        </Link>
+      </li>
+      <li>
+        <Link href={`/sign-up${returnTo}`} className={linkClass}>
+          Sign up
+        </Link>
+      </li>
+    </>
+  );
+}
+
+/** Split out so the `useSearchParams` Suspense boundary stays small. */
+function SignedOutLinksHere() {
+  return <SignedOutLinks returnTo={useReturnTo()} />;
+}
+
 export function Footer() {
   const me = useMe();
   const { signOut, pending } = useSignOut();
@@ -23,8 +48,8 @@ export function Footer() {
   const signedIn = !!me.data;
 
   return (
-    <footer className="border-t border-border px-4 pt-16 pb-12 md:pt-24">
-      <div className="mx-auto flex max-w-screen-xl flex-col gap-8">
+    <footer className="border-t border-border pt-16 pb-12 md:pt-24">
+      <Container className="flex flex-col gap-8">
         <div className="flex flex-col gap-8 md:flex-row md:gap-24">
           <div className="flex flex-col gap-2 md:w-72">
             <Link href="/" className="text-wordmark text-foreground">
@@ -73,18 +98,9 @@ export function Footer() {
                   </li>
                 </>
               ) : (
-                <>
-                  <li>
-                    <Link href="/sign-in" className={linkClass}>
-                      Sign in
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href="/sign-up" className={linkClass}>
-                      Sign up
-                    </Link>
-                  </li>
-                </>
+                <Suspense fallback={<SignedOutLinks />}>
+                  <SignedOutLinksHere />
+                </Suspense>
               )}
             </Column>
           </nav>
@@ -104,7 +120,7 @@ export function Footer() {
         <p className="text-caption text-muted-foreground" suppressHydrationWarning>
           © {new Date().getFullYear()} Earmark
         </p>
-      </div>
+      </Container>
     </footer>
   );
 }
