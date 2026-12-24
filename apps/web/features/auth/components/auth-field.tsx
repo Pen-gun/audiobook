@@ -43,7 +43,7 @@ export function AuthField({
         </p>
       ) : null}
       {error ? (
-        <p id={errorId} className="col-span-2 row-start-4 text-small text-destructive">
+        <p id={errorId} className={`col-span-2 ${helper ? "row-start-4" : "row-start-3"} text-small text-destructive`}>
           {error}
         </p>
       ) : null}
