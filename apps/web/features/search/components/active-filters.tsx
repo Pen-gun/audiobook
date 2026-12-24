@@ -37,7 +37,7 @@ export function ActiveFilters({
             {group.valueLabel}
           </button>
         ))}
-        <Button type="button" variant="link" size="sm" className="shrink-0" onClick={onClearAll}>
+        <Button type="button" variant="link" size="sm" className="shrink-0 first:pl-0 md:first:pl-3" onClick={onClearAll}>
           Clear all
         </Button>
       </div>

@@ -23,7 +23,7 @@ export function FilterPopover({ group }: { group: FilterGroup }) {
           <ChevronDown aria-hidden />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="max-h-80 w-64 overflow-y-auto">
+      <PopoverContent align="start" aria-label={group.label} className="max-h-80 w-64 overflow-y-auto">
         <FilterOptions group={group} onPick={() => setOpen(false)} />
       </PopoverContent>
     </Popover>

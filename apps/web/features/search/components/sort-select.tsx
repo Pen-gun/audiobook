@@ -23,13 +23,13 @@ export function SortSelect({
         if (sort) onChange(sort);
       }}
     >
-      <SelectTrigger size="sm" aria-label="Sort" className="border-input pointer-coarse:min-h-11">
+      <SelectTrigger size="sm" aria-label="Sort" className="border-input text-small pointer-coarse:min-h-11">
         <span aria-hidden className="text-muted-foreground">
           Sort:
         </span>
         <SelectValue />
       </SelectTrigger>
-      <SelectContent align="end">
+      <SelectContent position="popper" side="bottom" align="end" className="min-w-(--radix-select-trigger-width)">
         {SORTS.filter((s) => s !== "relevance" || hasQuery).map((s) => (
           <SelectItem key={s} value={s}>
             {LABELS[s]}

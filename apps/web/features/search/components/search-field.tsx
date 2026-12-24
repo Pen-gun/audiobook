@@ -21,14 +21,18 @@ export function SearchField({ q, setQ }: { q: string | null; setQ: (value: strin
   // The last value this field put into the URL: `q` equal to it is our own write coming back.
   const written = useRef(q);
 
-  const write = useCallback(
-    (value: string) => {
-      const next = clean(value, Q_MAX);
-      written.current = next;
-      void setQ(next);
-    },
-    [setQ],
-  );
+  // The latest setter, so a write queued before a render that changed it still goes through the current one and
+  // `write` (and with it the debounced function and its pending call) keeps one identity.
+  const setQRef = useRef(setQ);
+  useEffect(() => {
+    setQRef.current = setQ;
+  }, [setQ]);
+
+  const write = useCallback((value: string) => {
+    const next = clean(value, Q_MAX);
+    written.current = next;
+    void setQRef.current(next);
+  }, []);
   const writeSoon = useDebounceCallback(write, TYPING_DELAY_MS);
 
   useEffect(() => {

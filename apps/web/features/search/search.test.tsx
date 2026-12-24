@@ -15,6 +15,7 @@ import { server } from "@/test/msw/server";
 import { useBookSearch } from "./api/use-book-search";
 import { effectiveSort, toApiQuery, type BrowseParams } from "./browse-query";
 import { BrowseView } from "./components/browse-view";
+import { SearchField } from "./components/search-field";
 import { useBrowseParams } from "./hooks/use-browse-params";
 
 const h = vi.hoisted(() => ({ playBook: vi.fn(), pendingSlug: null as string | null }));
@@ -422,6 +423,21 @@ describe("BrowseView", () => {
     expect(search()).toHaveValue("");
   });
 
+  it("drops a pending write on Enter even when the setter has changed identity since", async () => {
+    vi.useFakeTimers();
+    const first = vi.fn();
+    const second = vi.fn();
+    const { wrapper } = setup();
+    const { rerender } = render(<SearchField q={null} setQ={first} />, { wrapper });
+    fireEvent.change(search(), { target: { value: "dune" } });
+    rerender(<SearchField q={null} setQ={second} />);
+    fireEvent.submit(search());
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledTimes(1);
+    expect(second).toHaveBeenCalledWith("dune");
+  });
+
   it("follows q when it changes from outside, and keeps what the user typed after its own write", async () => {
     vi.useFakeTimers();
     serve(() => ok(listOf([])));
@@ -614,6 +630,36 @@ describe("BrowseView", () => {
     await waitFor(() => expect(live).toHaveTextContent("25 books shown"));
   });
 
+  it("does not announce again when a background refetch brings the same books", async () => {
+    let release = Promise.resolve();
+    serve(async () => {
+      await release;
+      return ok(listOf(books(3)));
+    });
+    const { queryClient } = renderBrowse();
+    const live = await screen.findByRole("status");
+    await waitFor(() => expect(live).toHaveTextContent("3 books shown"));
+    let open!: () => void;
+    release = new Promise<void>((r) => (open = r));
+    let refetch!: Promise<unknown>;
+    act(() => {
+      refetch = queryClient.invalidateQueries();
+    });
+    await waitFor(() => expect(queryClient.isFetching()).toBe(1));
+    expect(live).toHaveTextContent("3 books shown");
+    open();
+    await act(() => refetch);
+    expect(live).toHaveTextContent("3 books shown");
+  });
+
+  it("marks the results busy during the first load", async () => {
+    serve(() => ok(listOf(books(3))));
+    renderBrowse();
+    expect(grid()).toHaveAttribute("aria-busy", "true");
+    await screen.findByText("Book 1");
+    expect(grid()).not.toHaveAttribute("aria-busy", "true");
+  });
+
   it("plays a book from its tile and shows loading only on the pressed one", async () => {
     serve(() => ok(listOf(books(2))));
     h.pendingSlug = "book-2";
@@ -623,6 +669,13 @@ describe("BrowseView", () => {
     expect(screen.getByRole("button", { name: "Play Book 1" })).not.toHaveAttribute("aria-busy");
     await user.click(screen.getByRole("button", { name: "Play Book 1" }));
     expect(h.playBook).toHaveBeenCalledWith({ slug: "book-1" });
+  });
+
+  it("names each filter popover after its filter", async () => {
+    serve(() => ok(listOf(books(2))));
+    const { user } = renderBrowse();
+    await user.click(screen.getByRole("button", { name: /^Length/ }));
+    expect(await screen.findByRole("dialog", { name: "Length" })).toBeInTheDocument();
   });
 
   it("shows a retry inside the genre popover when genres fail, and the page keeps working", async () => {

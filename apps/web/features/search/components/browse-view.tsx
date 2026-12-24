@@ -58,9 +58,9 @@ export function BrowseView() {
         <ActiveFilters q={params.q} groups={groups} onClearAll={() => void setters.clearAll()} />
       </div>
 
-      {/* Heard once per finished load: empty while fetching, so the same text is announced again afterwards. */}
+      {/* Heard once per finished load: empty while a new search loads, so the same text is announced again afterwards. A background refetch of the same results leaves it alone. */}
       <p role="status" className="sr-only">
-        {search.isFetching || books.length === 0 ? "" : `${books.length} ${books.length === 1 ? "book" : "books"} shown`}
+        {stale || firstLoad || books.length === 0 ? "" : `${books.length} ${books.length === 1 ? "book" : "books"} shown`}
       </p>
 
       <div className="mt-6">
@@ -84,7 +84,7 @@ export function BrowseView() {
           <>
             <ResultsGrid
               aria-label="Search results"
-              aria-busy={stale || undefined}
+              aria-busy={stale || firstLoad || undefined}
               className={cn("transition-opacity duration-base ease-standard", stale && "opacity-50")}
               items={books}
               loading={firstLoad}
