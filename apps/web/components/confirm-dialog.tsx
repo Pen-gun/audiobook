@@ -84,7 +84,7 @@ export function ConfirmDialog({
         {requireText !== undefined ? (
           <div className="flex flex-col gap-2">
             <Label htmlFor={fieldId}>
-              Type <strong className="font-semibold">{requireText}</strong> to confirm
+              Type <strong className="font-semibold whitespace-pre-wrap">{requireText}</strong> to confirm
             </Label>
             <Input
               id={fieldId}
