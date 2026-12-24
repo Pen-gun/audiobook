@@ -16,6 +16,8 @@ const MEDIA_ERR_NETWORK = 2;
 const MEDIA_ERR_SRC_NOT_SUPPORTED = 4;
 /** Store position and element time further apart than this means the user sought. */
 const SEEK_EPSILON_SEC = 0.75;
+/** Playback this far past a failure means the refreshed stream works, so a later failure may refresh again. */
+const RECOVERED_SEC = 1;
 
 const PLAY_FAILED = "We couldn't play this chapter. Try again.";
 const STREAM_MESSAGES: Record<string, string> = {
@@ -43,8 +45,11 @@ export function AudioEngine() {
     let loaded: Loaded | null = null;
     /** Seconds to restore once metadata is available; null when nothing is pending. */
     let pendingSeek: number | null = null;
-    /** True once the one automatic refresh for the current error has been used. */
-    let retried = false;
+    /**
+     * Where the stream failed when the one automatic refresh was used; null while a refresh is available.
+     * Loading metadata does not clear it: a broken file can load its metadata every time and still fail.
+     */
+    let failedAt: number | null = null;
 
     const applyPrefs = () => {
       const { rate, volume, muted } = store.getState();
@@ -56,6 +61,7 @@ export function AudioEngine() {
 
     const fail = (message: string | null) => {
       if (message) toast.error(message);
+      loaded = null; // later events and seeks have no working source to act on
       store.setState({ status: "error", autoplay: false });
     };
 
@@ -92,7 +98,9 @@ export function AudioEngine() {
             store.setState({ status: "paused", autoplay: false });
             return;
           }
-          fail(PLAY_FAILED);
+          // The element also fires `error` for this; whichever comes first handles it.
+          if (name === "NotSupportedError") onMediaFailure(MEDIA_ERR_SRC_NOT_SUPPORTED);
+          else fail(PLAY_FAILED);
         },
       );
     };
@@ -171,7 +179,7 @@ export function AudioEngine() {
       const chapterChanged = state.book !== prev.book || state.chapterIndex !== prev.chapterIndex;
       const reentered = state.status === "loading" && prev.status !== "loading";
       if (state.status === "loading" && (chapterChanged || reentered)) {
-        retried = false;
+        failedAt = null;
         void loadChapter(state.position);
         return;
       }
@@ -179,6 +187,7 @@ export function AudioEngine() {
       if (state.position !== prev.position && loaded) {
         if (pendingSeek !== null) pendingSeek = state.position;
         else if (Math.abs(state.position - audio.currentTime) > SEEK_EPSILON_SEC) {
+          failedAt = null;
           if (isNearExpiry()) void loadChapter(state.position);
           else audio.currentTime = state.position;
         }
@@ -186,6 +195,7 @@ export function AudioEngine() {
 
       if (state.status !== prev.status) {
         if (state.status === "playing") {
+          if (prev.status === "paused") failedAt = null;
           if (loaded) {
             if (isNearExpiry()) void loadChapter(audio.currentTime || state.position);
             else startPlayback();
@@ -203,7 +213,6 @@ export function AudioEngine() {
       if (pendingSeek !== null) {
         const restore = pendingSeek;
         pendingSeek = null;
-        retried = false;
         if (restore > 0) audio.currentTime = restore;
       }
       const now = store.getState();
@@ -212,21 +221,24 @@ export function AudioEngine() {
     };
 
     const onTimeUpdate = () => {
-      if (pendingSeek !== null) return;
+      if (!loaded || pendingSeek !== null) return;
+      if (failedAt !== null && audio.currentTime > failedAt + RECOVERED_SEC) failedAt = null;
       store.getState().setPosition(audio.currentTime);
     };
 
-    const onError = () => {
-      if (!loaded || !audio.getAttribute("src")) return;
-      const code = audio.error?.code ?? MEDIA_ERR_NETWORK;
+    /** The current source failed: refresh the URL once and resume in place, then give up. */
+    const onMediaFailure = (code: number) => {
+      if (!loaded) return;
       const retryable = code === MEDIA_ERR_NETWORK || code === MEDIA_ERR_SRC_NOT_SUPPORTED;
-      if (retryable && !retried) {
-        retried = true;
-        void loadChapter(pendingSeek ?? (audio.currentTime || store.getState().position));
+      if (retryable && failedAt === null) {
+        failedAt = pendingSeek ?? (audio.currentTime || store.getState().position);
+        void loadChapter(failedAt);
         return;
       }
       fail(PLAY_FAILED);
     };
+
+    const onError = () => onMediaFailure(audio.error?.code ?? MEDIA_ERR_NETWORK);
 
     const onEnded = () => {
       if (!loaded) return;

@@ -1,3 +1,5 @@
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import type { Page } from "@playwright/test";
 
 export const SILENCE_URL = "http://localhost:3001/__e2e/silence.wav";
@@ -22,24 +24,66 @@ export function silenceWav(seconds = 60, sampleRate = 8000): Buffer {
   return Buffer.concat([header, Buffer.alloc(dataSize, 0x80)]);
 }
 
+/** Answers the stream endpoint with `url` after `delayMs`. Returns the chapter ids it was asked for. */
+export async function mockStreamUrl(page: Page, url: string, delayMs = 0): Promise<string[]> {
+  const requests: string[] = [];
+  await page.route("**/api/chapters/*/stream", async (route) => {
+    requests.push(route.request().url().split("/").at(-2)!);
+    if (delayMs) await new Promise((r) => setTimeout(r, delayMs));
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ statusCode: 200, data: { url, expiresAt: null }, message: "OK", success: true }),
+    });
+  });
+  return requests;
+}
+
+/**
+ * Serves the silence over real HTTP but only up to `goodSeconds`. Past that the connection drops
+ * ("drop") or hangs until `release()` ("stall"), which page.route cannot simulate mid-response.
+ */
+export async function startFaultyAudioServer(fault: "drop" | "stall", goodSeconds: number) {
+  const wav = silenceWav();
+  const limit = 44 + goodSeconds * 8000;
+  let released = false;
+  const waiting: (() => void)[] = [];
+  const server = createServer((req, res) => {
+    const range = /bytes=(\d+)-/.exec(req.headers.range ?? "");
+    const start = range ? Number(range[1]) : 0;
+    res.writeHead(range ? 206 : 200, {
+      "content-type": "audio/wav",
+      "accept-ranges": "bytes",
+      "content-length": wav.length - start,
+      ...(range ? { "content-range": `bytes ${start}-${wav.length - 1}/${wav.length}` } : {}),
+    });
+    if (released) return void res.end(wav.subarray(start));
+    if (start < limit) res.write(wav.subarray(start, limit));
+    const rest = Math.max(start, limit);
+    if (fault === "stall") waiting.push(() => res.end(wav.subarray(rest)));
+    else setTimeout(() => res.destroy(), 50);
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  return {
+    url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/silence.wav`,
+    release() {
+      released = true;
+      waiting.splice(0).forEach((send) => send());
+    },
+    close() {
+      server.closeAllConnections();
+      return new Promise((resolve) => server.close(resolve));
+    },
+  };
+}
+
 /**
  * The demo books have no audio, so the stream endpoint answers 404 AUDIO_MISSING. Answer it with
  * the real success envelope pointing at a locally served WAV. Progress calls still hit the real API.
  */
 export async function mockChapterAudio(page: Page): Promise<void> {
   const wav = silenceWav();
-  await page.route("**/api/chapters/*/stream", (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        statusCode: 200,
-        data: { url: SILENCE_URL, expiresAt: null },
-        message: "OK",
-        success: true,
-      }),
-    }),
-  );
+  await mockStreamUrl(page, SILENCE_URL);
   await page.route(SILENCE_URL, (route) => {
     const range = /bytes=(\d+)-(\d*)/.exec(route.request().headers()["range"] ?? "");
     if (!range) {

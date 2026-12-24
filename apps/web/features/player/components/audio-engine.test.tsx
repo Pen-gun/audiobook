@@ -66,7 +66,8 @@ const mediaError = (code: number) => {
 beforeEach(() => {
   usePlayer.setState(initialState);
   useGate.setState({ state: { open: false } });
-  play.mockClear();
+  play.mockReset();
+  play.mockImplementation(() => Promise.resolve());
   pause.mockClear();
   vi.mocked(toast.error).mockClear();
 });
@@ -371,6 +372,77 @@ describe("AudioEngine", () => {
     metadata();
     expect(play).toHaveBeenCalled();
     await waitFor(() => expect(s().status).toBe("playing"));
+  });
+
+  describe("automatic refresh after a media error", () => {
+    const fire = (type: string) => act(() => void audioEl().dispatchEvent(new Event(type)));
+    /** Plays c1 and fails once at 10 s, so the one automatic refresh is used and restored. */
+    async function failOnceAt10(calls: string[]) {
+      renderEngine();
+      act(() => {
+        s().load(book, {});
+        s().play();
+      });
+      await waitFor(() => expect(audioEl().src).toContain("c1-1"));
+      metadata();
+      await waitFor(() => expect(s().status).toBe("playing"));
+      audioEl().currentTime = 10;
+      fire("timeupdate");
+      mediaError(2);
+      await waitFor(() => expect(audioEl().src).toContain("c1-2"));
+      metadata();
+      expect(audioEl().currentTime).toBe(10);
+      expect(calls).toHaveLength(2);
+    }
+
+    it("a stream that fails again after loading metadata ends in the error state", async () => {
+      const calls = stream();
+      await failOnceAt10(calls);
+      fire("timeupdate"); // still at the failure point
+      mediaError(2);
+      await new Promise((r) => setTimeout(r, 30));
+      expect(calls).toHaveLength(2);
+      expect(s().status).toBe("error");
+      expect(toast.error).toHaveBeenCalledTimes(1);
+    });
+
+    it("is available again once playback has moved past the failure point", async () => {
+      const calls = stream();
+      await failOnceAt10(calls);
+      audioEl().currentTime = 12;
+      fire("timeupdate");
+      mediaError(2);
+      await waitFor(() => expect(calls).toHaveLength(3));
+      expect(s().status).toBe("playing");
+    });
+
+    it.each([
+      ["a seek", () => s().seek(50)],
+      ["pressing play again", () => (s().pause(), s().play())],
+    ])("is available again after %s", async (_name, action) => {
+      const calls = stream();
+      await failOnceAt10(calls);
+      act(() => void action());
+      mediaError(2);
+      await waitFor(() => expect(calls).toHaveLength(3));
+      expect(s().status).toBe("playing");
+    });
+
+    it("an unsupported source reported by both play() and the error event is refreshed once, then fails once", async () => {
+      const calls = stream();
+      play.mockImplementation(() => Promise.reject(new DOMException("no source", "NotSupportedError")));
+      renderEngine();
+      act(() => {
+        s().load(book, {});
+        s().play();
+      });
+      await waitFor(() => expect(calls).toHaveLength(2));
+      await waitFor(() => expect(s().status).toBe("error"));
+      mediaError(4);
+      await new Promise((r) => setTimeout(r, 30));
+      expect(calls).toHaveLength(2);
+      expect(toast.error).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("the verify dialog does not open after close() during the me fetch", async () => {
