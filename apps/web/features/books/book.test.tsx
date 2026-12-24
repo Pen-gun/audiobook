@@ -1,10 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import { http } from "msw";
-import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { BookDetail } from "@/lib/api-types";
-import { qk } from "@/lib/query-keys";
 import { API, fail, ok } from "@/test/msw/envelope";
 import { server } from "@/test/msw/server";
 import { detailFixture } from "./book-fixtures";
@@ -21,12 +19,13 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/books/the-silent-signal",
 }));
 vi.mock("@/lib/server/session", () => ({ getServerMe: async () => h.me }));
+vi.mock("@/lib/use-media-query", () => ({ useMediaQuery: () => true }));
 vi.mock("@/features/player/api/use-play-book", () => ({
   usePlayBook: () => ({ playBook: vi.fn(), pending: false, pendingSlug: null }),
 }));
 
 import Page, { generateMetadata } from "@/app/(main)/books/[slug]/page";
-import { BookView } from "./components/book-view";
+import { renderBook } from "./test-utils";
 
 const params = (slug = "the-silent-signal") => ({ params: Promise.resolve({ slug }) });
 
@@ -39,14 +38,7 @@ function serveBook(book: BookDetail | null, calls?: { n: number }) {
   );
 }
 
-function renderView(book: BookDetail) {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
-  qc.setQueryData(qk.books.detail(book.slug), book);
-  function Wrapper({ children }: { children: ReactNode }) {
-    return <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
-  }
-  return render(<BookView slug={book.slug} />, { wrapper: Wrapper });
-}
+const renderView = (book: BookDetail) => renderBook({ book });
 
 beforeEach(() => {
   h.me = null;
@@ -102,7 +94,7 @@ describe("hero", () => {
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Science Fiction" })).toHaveAttribute("href", "/browse?genre=science-fiction");
     for (const label of ["Narrator", "Length", "Language", "Released", "Chapters"]) {
-      expect(screen.getByText(label)).toBeInTheDocument();
+      expect(screen.getByText(label, { selector: "dt" })).toBeInTheDocument();
     }
     const strip = screen.getByText("Language").closest("div")!;
     expect(within(strip).getByText("English")).toBeInTheDocument();

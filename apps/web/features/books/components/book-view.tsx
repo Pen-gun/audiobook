@@ -2,7 +2,9 @@
 
 import { Container } from "@/components/container";
 import { useBook } from "../api/use-book";
+import { AboutBook } from "./about-book";
 import { BookHero } from "./book-hero";
+import { ChapterList } from "./chapter-list";
 import { LibraryToggle } from "./library-toggle";
 import { PrimaryAction } from "./primary-action";
 
@@ -24,7 +26,10 @@ export function BookView({ slug }: { slug: string }) {
             </div>
           }
         />
-        <div className="flex min-w-0 flex-col gap-12 lg:col-span-8 lg:col-start-5 lg:gap-16" />
+        <div className="flex min-w-0 flex-col gap-12 lg:col-span-8 lg:col-start-5 lg:gap-16">
+          <AboutBook description={book.description} />
+          <ChapterList book={book} />
+        </div>
       </div>
     </Container>
   );
