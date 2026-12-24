@@ -139,7 +139,7 @@ Chapters                                   ×
 
 If the same book is already loaded, `playBook` does not reload it. A start in the loaded chapter only seeks (and the seek is saved as any other); a start in another chapter goes to that chapter.
 
-**The latest press wins.** The hook returns `{ playBook, pending, pendingSlug }`. The pending press is shared by every component that uses the hook: a new press supersedes the one before, which then loads nothing and shows no error. `pendingSlug` is the slug of the book being fetched, so one tile shows loading: `pendingSlug === book.slug`. Closing the player or a change of user drops a pending press.
+**The latest press wins.** The hook returns `{ playBook, pending, pendingSlug }`. The pending press is shared by every component that uses the hook: a new press supersedes the one before, which then loads nothing and shows no error. `pendingSlug` is the slug of the book being fetched, so one tile shows loading: `pendingSlug === book.slug`. Closing the player, leaving the pages that have one (for example to Admin) or a change of user drops a pending press.
 
 **Stream URLs**
 - On each chapter load, call `GET /api/chapters/:id/stream` → `{ url, expiresAt }`.

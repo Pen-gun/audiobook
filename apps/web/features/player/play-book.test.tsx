@@ -213,6 +213,46 @@ describe("usePlayBook", () => {
     });
   });
 
+  describe("a press still pending when the player host unmounts", () => {
+    /** Presses Play on a slow book with the host mounted. */
+    async function pressWithHost() {
+      server.use(
+        http.get(`${API}/books/:slug`, async () => {
+          await new Promise((r) => setTimeout(r, 60));
+          return ok({ book: b1 });
+        }),
+      );
+      const { result } = setup();
+      const host = render(<Host />, { wrapper });
+      let press: Promise<void> = Promise.resolve();
+      act(() => {
+        press = result.current.playBook({ slug: b1.slug });
+      });
+      await waitFor(() => expect(result.current.pending).toBe(true));
+      return { host, result, press: () => act(() => press) };
+    }
+
+    it("is dropped, so nothing loads into a store without an engine", async () => {
+      const { host, result, press } = await pressWithHost();
+      expect(s().status).toBe("idle");
+      host.unmount();
+      await waitFor(() => expect(result.current.pending).toBe(false));
+      await press();
+      expect(s()).toMatchObject({ status: "idle", book: null });
+      expect(puts).toEqual([]);
+      expect(toast.error).not.toHaveBeenCalled();
+    });
+
+    it("survives a remount in the same tick (StrictMode, Fast Refresh)", async () => {
+      const { host, press } = await pressWithHost();
+      host.unmount();
+      render(<Host />, { wrapper });
+      await press();
+      expect(s().book?.id).toBe("b1");
+      expect(wantsPlayback(s())).toBe(true);
+    });
+  });
+
   it("two presses on the same book fetch and load it once", async () => {
     let fetches = 0;
     server.use(

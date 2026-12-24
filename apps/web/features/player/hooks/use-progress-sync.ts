@@ -190,17 +190,18 @@ export function useProgressSync(): void {
       cancelPendingSeek();
       stopInterval();
       // The host is leaving (e.g. navigating from (main) to (admin)) and takes the audio engine with
-      // it: save and reset instead of leaving a "playing" store with no engine. Deferred one tick so a
-      // re-run of this effect can cancel it; `closePlayer` is the only save, so there is no double save.
-      if (usePlayer.getState().status !== "idle") {
-        unmountClose = setTimeout(() => {
-          unmountClose = undefined;
-          const previous = queryClient;
-          queryClient = qc; // saveProgressNow needs the client the cleanup just released
-          closePlayer();
-          queryClient = previous;
-        }, 0);
-      }
+      // it: save and reset instead of leaving a "playing" store with no engine, and drop a Play press that
+      // would still load one. Deferred one tick so a re-run of this effect can cancel it; `closePlayer` is
+      // the only save, so there is no double save.
+      unmountClose = setTimeout(() => {
+        unmountClose = undefined;
+        cancelPlayRequest();
+        if (usePlayer.getState().status === "idle") return;
+        const previous = queryClient;
+        queryClient = qc; // saveProgressNow needs the client the cleanup just released
+        closePlayer();
+        queryClient = previous;
+      }, 0);
       if (queryClient === qc) queryClient = null;
     };
   }, [qc]);
