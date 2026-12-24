@@ -2,6 +2,7 @@ import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-li
 import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
 import { useCooldown } from "@/lib/use-cooldown";
 import { OFFLINE } from "@/lib/unwrap";
@@ -106,30 +107,43 @@ describe("ForgotPasswordForm form", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("links back to sign-in carrying a safe returnTo, underlined", () => {
+  it("links back to sign-in carrying a safe returnTo", () => {
     setup("/books/x");
     const link = screen.getByRole("link", { name: "Back to sign in" });
     expect(link).toHaveAttribute("href", `/sign-in?returnTo=${encodeURIComponent("/books/x")}`);
   });
+
+  it("links back to plain /sign-in when there is no returnTo", () => {
+    setup();
+    expect(screen.getByRole("link", { name: "Back to sign in" })).toHaveAttribute("href", "/sign-in");
+  });
 });
 
 describe("ForgotPasswordForm success view", () => {
-  it("shows the same rendered view for an accepted request and for an unknown-email error", async () => {
+  it("shows the same rendered view, with no toast or console output, for an accepted request and for an unknown-email error", async () => {
+    const spies = (["log", "info", "warn", "error"] as const).map((m) => vi.spyOn(console, m).mockImplementation(() => {}));
+    const consoleCalls = () => spies.map((s) => s.mock.calls.length);
     request.mockResolvedValue({ data: { status: true }, error: null } as never);
     const first = setup("/books/x");
     await submit(first.user);
     await screen.findByRole("heading", { level: 1, name: "Check your email" });
     const okHtml = first.container.innerHTML;
+    const okConsole = consoleCalls();
+    expect(toast.error).not.toHaveBeenCalled();
     first.unmount();
 
     for (const status of [400, 404, 500]) {
+      spies.forEach((s) => s.mockClear());
       request.mockResolvedValue({ data: null, error: { status, code: "USER_NOT_FOUND" } } as never);
       const next = setup("/books/x");
       await submit(next.user);
       await screen.findByRole("heading", { level: 1, name: "Check your email" });
       expect(next.container.innerHTML).toBe(okHtml);
+      expect(toast.error).not.toHaveBeenCalled();
+      expect(consoleCalls()).toEqual(okConsole);
       next.unmount();
     }
+    spies.forEach((s) => s.mockRestore());
   });
 
   it("shows the wording, moves focus to the heading and keeps the sign-in link", async () => {
