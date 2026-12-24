@@ -8,7 +8,7 @@ type SuccessData<R> = R extends { json(): Promise<infer B> }
   : never;
 
 const GENERIC = "Something went wrong";
-const OFFLINE = "You seem to be offline. Check your connection and try again.";
+export const OFFLINE = "You seem to be offline. Check your connection and try again.";
 
 async function settle(resOrPromise: Response | Promise<Response>): Promise<Response> {
   try {
