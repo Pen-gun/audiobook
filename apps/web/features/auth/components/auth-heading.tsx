@@ -1,16 +1,19 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 /** `focusOnMount` moves focus to the h1 (for a view that replaces the previous one in place). */
 export function AuthHeading({
   title,
   sub,
   focusOnMount = false,
+  adornment,
 }: {
   title: string;
   sub?: string;
   focusOnMount?: boolean;
+  /** Decoration after the title, inside the h1 (e.g. a spinner). Must be aria-hidden. */
+  adornment?: ReactNode;
 }) {
   const ref = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -25,6 +28,7 @@ export function AuthHeading({
         className={focusOnMount ? "text-h2 outline-none md:text-h1" : "text-h2 md:text-h1"}
       >
         {title}
+        {adornment}
       </h1>
       {sub ? <p className="text-body text-muted-foreground">{sub}</p> : null}
     </div>
