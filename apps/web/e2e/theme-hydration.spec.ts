@@ -40,9 +40,7 @@ for (const path of PAGES) {
 test("a theme chosen through the menu survives a reload without a hydration error", async ({ page }) => {
   const found = watchHydration(page);
   await page.goto("/");
-  // The toggle is a menu-less placeholder until hydrated; a click before that opens nothing.
   const toggle = page.getByRole("banner").getByRole("button", { name: "Theme" });
-  await expect(toggle).toHaveAttribute("aria-haspopup", "menu");
   await toggle.click();
   await page.getByRole("menuitemradio", { name: "Dark" }).click();
   await expect(page.locator("html")).toHaveClass(/dark/);

@@ -2,9 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 async function chooseTheme(page: Page, name: "Light" | "Dark" | "System") {
-  // The real trigger has aria-haspopup="menu"; the pre-hydration placeholder does not.
-  const trigger = page.locator('button[aria-label="Theme"][aria-haspopup="menu"]');
-  await trigger.waitFor();
+  const trigger = page.getByRole("button", { name: "Theme" });
   await trigger.click();
   const item = page.getByRole("menuitemradio", { name });
   await item.click();

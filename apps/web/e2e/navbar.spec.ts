@@ -126,8 +126,7 @@ test.describe("desktop menus", () => {
   test("axe is clean with the theme menu open", async ({ page }) => {
     await signedOut(page);
     await page.goto("/");
-    // The real trigger has aria-haspopup="menu"; the pre-hydration placeholder does not, and a click on it does nothing.
-    await page.locator('button[aria-label="Theme"][aria-haspopup="menu"]').click();
+    await page.getByRole("button", { name: "Theme" }).click();
     await expect(page.getByRole("menu")).toBeVisible();
     await settle(page);
     const results = await new AxeBuilder({ page }).disableRules(MODAL_MENU_RULES).analyze();
@@ -138,8 +137,8 @@ test.describe("desktop menus", () => {
 
   test("theme menu opens with Enter and ArrowDown moves between items", async ({ page }) => {
     await signedOut(page);
-    await page.goto("/");
-    await expect(page.getByRole("button", { name: "Theme" })).toHaveAttribute("aria-haspopup", "menu");
+    // The trigger is real in the server HTML, but Enter on it needs the hydrated menu to move focus into it.
+    await page.goto("/", { waitUntil: "networkidle" });
     await page.getByRole("button", { name: "Theme" }).focus();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("menu")).toBeVisible();

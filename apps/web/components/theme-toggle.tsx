@@ -27,26 +27,26 @@ export function ThemeToggle() {
   const { theme = "light", setTheme } = useTheme();
   const mounted = useMounted();
 
-  if (!mounted) {
-    // Same-size placeholder with no menu semantics and no theme-dependent icon.
-    return (
-      <Button variant="ghost" size="icon-md" aria-label="Theme">
-        <span className="size-5" aria-hidden />
-      </Button>
-    );
-  }
-
-  const Icon = theme === "dark" ? Moon : theme === "system" ? Monitor : Sun;
+  // The server and the first client render are identical and theme-neutral: both icons are in the markup and
+  // CSS (the `dark` class next-themes sets before paint) shows one. The menu trigger is real from the start.
+  const system = mounted && theme === "system";
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon-md" aria-label="Theme" aria-haspopup="menu">
-          <Icon className="size-5" strokeWidth={1.75} aria-hidden />
+        <Button variant="ghost" size="icon-md" aria-label="Theme">
+          {system ? (
+            <Monitor className="size-5" strokeWidth={1.75} aria-hidden />
+          ) : (
+            <>
+              <Sun className="size-5 dark:hidden" strokeWidth={1.75} aria-hidden />
+              <Moon className="hidden size-5 dark:block" strokeWidth={1.75} aria-hidden />
+            </>
+          )}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuRadioGroup value={theme} onValueChange={setTheme}>
+        <DropdownMenuRadioGroup value={mounted ? theme : "light"} onValueChange={setTheme}>
           <DropdownMenuRadioItem value="light">Light</DropdownMenuRadioItem>
           <DropdownMenuRadioItem value="dark">Dark</DropdownMenuRadioItem>
           <DropdownMenuRadioItem value="system">System</DropdownMenuRadioItem>
