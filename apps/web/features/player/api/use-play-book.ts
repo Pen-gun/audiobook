@@ -3,6 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { toast } from "sonner";
+import { bookQueryOptions } from "@/features/books/api/use-book";
 import { useRequireListener } from "@/features/auth/hooks/use-gate";
 import { ApiError } from "@/lib/api-error";
 import type { BookDetail, ProgressRow } from "@/lib/api-types";
@@ -55,15 +56,7 @@ export function usePlayBook(): {
           book =
             "chapters" in target
               ? target
-              : await queryClient.fetchQuery<BookDetail>({
-                  queryKey: qk.books.detail(target.slug),
-                  // The API wraps the book: `data` is `{ book }`.
-                  queryFn: () =>
-                    unwrap<{ book: BookDetail }>(client.api.books[":slug"].$get({ param: { slug: target.slug } })).then(
-                      (res) => res.book,
-                    ),
-                  staleTime: 0,
-                });
+              : await queryClient.fetchQuery({ ...bookQueryOptions(target.slug), staleTime: 0 });
 
           if (!isCurrentPlayRequest(request)) return;
           const player = usePlayer.getState();
