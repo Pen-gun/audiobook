@@ -8,20 +8,18 @@ import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { refreshAuthState } from "@/features/access-control/api/refresh-auth-state";
 import { meQueryFn } from "@/features/access-control/api/use-me";
 import { authClient } from "@/lib/auth-client";
 import { qk } from "@/lib/query-keys";
-import { safeReturnTo } from "@/lib/return-to";
+import { returnToSuffix, safeReturnTo } from "@/lib/return-to";
 import { authErrorMessage, GOOGLE_FAILED } from "../auth-error";
 import { signInSchema, type SignInValues } from "../schemas";
+import { AuthField } from "./auth-field";
 import { FormAlert } from "./form-alert";
 import { GoogleButton } from "./google-button";
 import { OrDivider } from "./or-divider";
 import { PasswordInput } from "./password-input";
-
-const FIELD_ERROR = "text-small text-destructive";
 
 export function SignInForm({ returnTo, googleError }: { returnTo: string; googleError: boolean }) {
   const router = useRouter();
@@ -38,7 +36,7 @@ export function SignInForm({ returnTo, googleError }: { returnTo: string; google
   } = useForm<SignInValues>({ resolver: zodResolver(signInSchema) });
 
   const target = safeReturnTo(returnTo);
-  const carry = target === "/" ? "" : `?returnTo=${encodeURIComponent(target)}`;
+  const carry = returnToSuffix(returnTo);
 
   function fail(err: unknown) {
     setMessage(authErrorMessage(err, "sign-in"));
@@ -79,53 +77,35 @@ export function SignInForm({ returnTo, googleError }: { returnTo: string; google
   return (
     <div className="flex flex-col gap-6">
       <form method="post" noValidate onSubmit={(e) => void handleSubmit(onValid, () => setMessage(null))(e)} className="flex flex-col gap-4">
-        <div className="grid gap-2">
-          <Label htmlFor="email">Email</Label>
-          <Input
-            id="email"
-            type="email"
-            autoComplete="email"
-            required
-            readOnly={pending}
-            aria-invalid={!!errors.email}
-            aria-describedby={errors.email ? "email-error" : undefined}
-            {...register("email")}
-          />
-          {errors.email ? (
-            <p id="email-error" className={FIELD_ERROR}>
-              {errors.email.message}
-            </p>
-          ) : null}
-        </div>
+        <AuthField id="email" label="Email" error={errors.email?.message}>
+          {(control) => (
+            <Input type="email" autoComplete="email" required readOnly={pending} {...control} {...register("email")} />
+          )}
+        </AuthField>
 
-        {/* The link is last in the DOM so Tab runs Password, toggle, link, Submit, yet it sits on the label row. */}
-        <div className="grid grid-cols-[1fr_auto] gap-x-2 gap-y-2">
-          <Label htmlFor="password" className="col-start-1 row-start-1">
-            Password
-          </Label>
-          <div className="col-span-2 row-start-2">
+        <AuthField
+          id="password"
+          label="Password"
+          error={errors.password?.message}
+          aside={
+            <Link
+              href={`/forgot-password${carry}`}
+              className="text-small text-primary underline-offset-4 hover:underline"
+            >
+              Forgot password?
+            </Link>
+          }
+        >
+          {(control) => (
             <PasswordInput
-              id="password"
               autoComplete="current-password"
               required
               readOnly={pending}
-              aria-invalid={!!errors.password}
-              aria-describedby={errors.password ? "password-error" : undefined}
+              {...control}
               {...register("password")}
             />
-          </div>
-          {errors.password ? (
-            <p id="password-error" className={`${FIELD_ERROR} col-span-2 row-start-3`}>
-              {errors.password.message}
-            </p>
-          ) : null}
-          <Link
-            href={`/forgot-password${carry}`}
-            className="col-start-2 row-start-1 text-small text-primary underline-offset-4 hover:underline"
-          >
-            Forgot password?
-          </Link>
-        </div>
+          )}
+        </AuthField>
 
         <FormAlert message={message} />
         <Button type="submit" size="lg" className="w-full" loading={pending}>

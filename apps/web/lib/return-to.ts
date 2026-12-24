@@ -20,3 +20,9 @@ export function safeReturnTo(raw: string | null | undefined): string {
     return "/";
   }
 }
+
+/** The `?returnTo=…` suffix for auth-page links: "" when `raw` is "/" or unsafe. */
+export function returnToSuffix(raw: string | null | undefined): string {
+  const target = safeReturnTo(raw);
+  return target === "/" ? "" : `?returnTo=${encodeURIComponent(target)}`;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { safeReturnTo } from "./return-to";
+import { returnToSuffix, safeReturnTo } from "./return-to";
 
 describe("safeReturnTo", () => {
   it.each(["//evil.com", "/\\evil", "https://evil.com", "", null, undefined, "books"])("rejects %j", (raw) => {
@@ -24,5 +24,14 @@ describe("safeReturnTo", () => {
   it("passes local paths", () => {
     expect(safeReturnTo("/books/moby-dick?x=1")).toBe("/books/moby-dick?x=1");
     expect(safeReturnTo("/browse?genre=poetry#top")).toBe("/browse?genre=poetry#top");
+  });
+});
+
+describe("returnToSuffix", () => {
+  it.each(["/", "//evil.com", "https://evil.com", null, undefined])("is empty for %j", (raw) => {
+    expect(returnToSuffix(raw)).toBe("");
+  });
+  it("encodes a safe path", () => {
+    expect(returnToSuffix("/books/x?a=1")).toBe(`?returnTo=${encodeURIComponent("/books/x?a=1")}`);
   });
 });
