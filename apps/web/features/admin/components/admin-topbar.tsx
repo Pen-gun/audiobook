@@ -15,7 +15,7 @@ export function AdminTopbar({ user, initialPermissions }: { user: AdminShellUser
   const current = ADMIN_SECTIONS.find((s) => isActive(pathname, s.href));
 
   return (
-    <div className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-card px-2 lg:hidden">
+    <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-card px-2 lg:hidden">
       <Sheet>
         <SheetTrigger asChild>
           <Button variant="ghost" size="icon-md" aria-label="Admin menu">
@@ -31,6 +31,6 @@ export function AdminTopbar({ user, initialPermissions }: { user: AdminShellUser
         </SheetContent>
       </Sheet>
       <p className="text-body truncate font-medium">Earmark Admin{current ? ` · ${current.label}` : ""}</p>
-    </div>
+    </header>
   );
 }
