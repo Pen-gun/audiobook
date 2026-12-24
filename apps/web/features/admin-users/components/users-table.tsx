@@ -5,7 +5,8 @@ import { stacked } from "@/features/admin/stacked-table";
 import type { AdminUser } from "@/lib/api-types";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { displayName, UserAvatar } from "./user-avatar";
+import { displayName } from "../display-name";
+import { UserAvatar } from "./user-avatar";
 import { UserStatusBadges } from "./user-status-badges";
 
 const SKELETON_ROWS = 8;
