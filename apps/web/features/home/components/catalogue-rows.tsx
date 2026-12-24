@@ -1,6 +1,6 @@
 import type { BookCard } from "@audiobook/shared";
 import Link from "next/link";
-import { BookRow } from "@/components/book/book-row";
+import { BookRow, ROW_LIST_CLASS } from "@/components/book/book-row";
 import { BookTile, BookTileSkeleton } from "@/components/book/book-tile";
 import { EmptyState } from "@/components/states/empty-state";
 import { Button } from "@/components/ui/button";
@@ -97,9 +97,9 @@ export function CatalogueSkeleton() {
           <div className="text-h2 mb-3 flex items-center">
             <div className="h-[1em] w-40 rounded-sm bg-muted motion-safe:animate-pulse motion-safe:[animation-duration:1.5s]" />
           </div>
-          <ul role="list" className="flex gap-4 overflow-hidden pb-2">
+          <ul role="list" className={ROW_LIST_CLASS}>
             {[0, 1, 2, 3, 4, 5].map((tile) => (
-              <li key={tile} className="shrink-0">
+              <li key={tile} className="shrink-0 snap-start">
                 <BookTileSkeleton />
               </li>
             ))}

@@ -21,6 +21,10 @@ type BookRowProps = {
 // Below md the scroller bleeds to the screen edges (px-4 keeps the first tile on the gutter); -mt-1/pt-1 and
 // the side padding leave room for focus rings, which the scroller would otherwise clip.
 // Prev/next show only under pointer: fine, once the row overflows.
+/** The scroller's classes, shared with the home skeleton so its clipping edge matches the real rows. */
+export const ROW_LIST_CLASS =
+  "-mx-4 -mt-1 flex snap-x snap-proximity scroll-px-4 gap-4 overflow-x-auto px-4 pt-1 pb-2 md:-mx-1 md:scroll-px-1 md:px-1 motion-safe:scroll-smooth [scrollbar-width:none] pointer-fine:[scrollbar-width:thin]";
+
 export function BookRow({ title, href, children, headingId }: BookRowProps) {
   const listRef = useRef<HTMLUListElement>(null);
   const [overflowing, setOverflowing] = useState(false);
@@ -74,7 +78,7 @@ export function BookRow({ title, href, children, headingId }: BookRowProps) {
       <ul
         role="list"
         ref={listRef}
-        className="-mx-4 -mt-1 flex snap-x snap-proximity scroll-px-4 gap-4 overflow-x-auto px-4 pt-1 pb-2 md:-mx-1 md:scroll-px-1 md:px-1 motion-safe:scroll-smooth [scrollbar-width:none] pointer-fine:[scrollbar-width:thin]"
+        className={ROW_LIST_CLASS}
       >
         {Children.map(children, (child) => (
           <li className="shrink-0 snap-start">{child}</li>
