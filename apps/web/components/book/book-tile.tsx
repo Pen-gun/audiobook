@@ -27,6 +27,10 @@ const widthClass = {
   grid: "w-full",
 } as const;
 
+// The title and author lines. The skeleton reserves the same lines (two title lines and one author line, the
+// tallest a tile gets), so a row does not change height when data arrives.
+const textLine = "text-small";
+
 const lift =
   "transition-transform duration-base ease-standard motion-safe:pointer-fine:group-hover:-translate-y-0.5";
 
@@ -68,8 +72,8 @@ export function BookTile({ book, progress, onPlay, playLabel, playLoading, size 
             <div className="h-full bg-primary" style={{ width: `${percent}%` }} />
           </div>
         ) : null}
-        <p className="text-small mt-2 line-clamp-2 font-medium break-words text-foreground">{book.title}</p>
-        <p className="text-small line-clamp-1 text-muted-foreground">{book.authorName}</p>
+        <p className={cn(textLine, "mt-2 line-clamp-2 font-medium break-words text-foreground")}>{book.title}</p>
+        <p className={cn(textLine, "line-clamp-1 text-muted-foreground")}>{book.authorName}</p>
       </Link>
       {onPlay ? (
         // Overlay matches the cover square; the button sits outside the link (never nested in it).
@@ -101,8 +105,13 @@ export function BookTileSkeleton({ size = "row" }: { size?: "row" | "grid" }) {
       className={cn("motion-safe:animate-pulse motion-safe:[animation-duration:1.5s]", widthClass[size])}
     >
       <div className="aspect-square w-full rounded-sm bg-muted" />
-      <div className="mt-2 h-4 w-11/12 rounded-sm bg-muted" />
-      <div className="mt-1 h-4 w-2/3 rounded-sm bg-muted" />
+      <div className="mt-2">
+        {["w-11/12", "w-3/4", "w-2/3"].map((width) => (
+          <div key={width} data-testid="skeleton-line" className={textLine}>
+            <span className={cn("inline-block h-[1em] rounded-sm bg-muted align-middle", width)} />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

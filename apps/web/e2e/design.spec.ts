@@ -70,3 +70,24 @@ for (const width of widths) {
     }
   });
 }
+
+// A skeleton tile must be as tall as the tallest real tile (two-line title, one author line, no progress),
+// or every row jumps when data arrives. jsdom has no layout, so this is measured here.
+for (const width of widths) {
+  test(`skeleton tile height matches a real tile @${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/dev/design");
+    const tileHeight = (row: string) =>
+      page
+        .getByRole("region", { name: row })
+        .getByRole("listitem")
+        .first()
+        .evaluate((li) => li.getBoundingClientRect().height);
+    // Line heights depend on the fonts, so wait for them.
+    await page.evaluate(() => document.fonts.ready);
+    const real = await tileHeight("Two-line titles");
+    const skeleton = await tileHeight("Loading");
+    console.log(`@${width} real ${real} skeleton ${skeleton}`);
+    expect(Math.abs(real - skeleton)).toBeLessThan(1);
+  });
+}

@@ -1,11 +1,10 @@
 "use client";
 
-import type { BookCard } from "@audiobook/shared";
 import Link from "next/link";
 import type { MouseEvent } from "react";
 import { Container } from "@/components/container";
 import { Button } from "@/components/ui/button";
-import { CoverCluster } from "./cover-cluster";
+import { CoverCluster, type CoverBook } from "./cover-cluster";
 
 export const SIGN_UP_HREF = "/sign-up?returnTo=%2F";
 
@@ -19,9 +18,9 @@ function browse(event: MouseEvent) {
   (catalogue.querySelector<HTMLElement>("h2") ?? catalogue).focus({ preventScroll: true });
 }
 
-/** `covers` is empty or exactly four books; the cluster shows only with four. */
-export function LandingHero({ covers }: { covers: BookCard[] }) {
-  const cluster = covers.length === 4;
+/** `covers` comes from `heroCovers`: empty (no cluster, the text spans 8 columns) or four books. */
+export function LandingHero({ covers }: { covers: CoverBook[] }) {
+  const cluster = covers.length > 0;
   return (
     <Container className="pt-16 pb-12 lg:py-24">
       <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-6">

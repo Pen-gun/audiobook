@@ -146,6 +146,11 @@ export function Rows() {
           <BookTile key={book.id} book={book} progress={sampleProgress[6 + i]} />
         ))}
       </BookRow>
+      <BookRow title="Two-line titles" headingId="row-two-line">
+        {sampleBooks.slice(0, 2).map((book) => (
+          <BookTile key={book.id} book={{ ...book, title: "A title long enough to wrap onto two lines" }} />
+        ))}
+      </BookRow>
       <BookRow title="Loading" headingId="row-loading">
         {Array.from({ length: 6 }, (_, i) => (
           <BookTileSkeleton key={i} />

@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { http } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { HomeData, Me } from "@/lib/api-types";
+import { qk } from "@/lib/query-keys";
 import { bookFixture } from "@/test/fixtures/book";
 import { API, fail, ok } from "@/test/msw/envelope";
 import { server } from "@/test/msw/server";
@@ -61,7 +62,7 @@ function renderView(me: Me | null, data: HomeData | "error" | "pending") {
     }),
   );
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  if (data !== "error" && data !== "pending") qc.setQueryData(["home"], data);
+  if (data !== "error" && data !== "pending") qc.setQueryData(qk.home, data);
   return render(
     <QueryClientProvider client={qc}>
       <HomeView me={me} />
@@ -75,7 +76,11 @@ beforeEach(() => {
   h.pendingSlug = null;
   h.perms = [];
 });
-afterEach(() => vi.restoreAllMocks());
+const realScrollIntoView = Element.prototype.scrollIntoView;
+afterEach(() => {
+  vi.restoreAllMocks();
+  Element.prototype.scrollIntoView = realScrollIntoView;
+});
 
 describe("firstName", () => {
   it("takes the first word", () => {
@@ -212,13 +217,15 @@ describe("HomeView", () => {
     expect(document.getElementById("catalogue")).toHaveFocus();
   });
 
-  it("loading with no data: 3 skeleton rows of 6 tiles, busy, no layout of real rows", () => {
+  it("loading with no data: 3 skeleton rows of 6 tiles, busy, and no real rows", () => {
     renderView(null, "pending");
     const catalogue = document.getElementById("catalogue")!;
     expect(catalogue).toHaveAttribute("aria-busy", "true");
     expect(catalogue.querySelectorAll("[data-testid=row-skeleton]")).toHaveLength(3);
     expect(catalogue.querySelectorAll("[data-testid=row-skeleton] > ul > li")).toHaveLength(18);
     expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument();
+    expect(catalogue.querySelectorAll("h2, [data-testid=cover-fallback]")).toHaveLength(0);
+    expect(screen.queryByRole("region", { name: "New releases" })).not.toBeInTheDocument();
   });
 
   it("error shows the section error and Try again refetches", async () => {

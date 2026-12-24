@@ -17,7 +17,10 @@ type BookRowProps = {
   headingId: string;
 };
 
-// Design system §8.4. Prev/next show only under pointer: fine, once the row overflows.
+// Design system §8.4. Show all has -mr-3 to cancel its padding, so the text ends at the container edge.
+// Below md the scroller bleeds to the screen edges (px-4 keeps the first tile on the gutter); -mt-1/pt-1 and
+// the side padding leave room for focus rings, which the scroller would otherwise clip.
+// Prev/next show only under pointer: fine, once the row overflows.
 export function BookRow({ title, href, children, headingId }: BookRowProps) {
   const listRef = useRef<HTMLUListElement>(null);
   const [overflowing, setOverflowing] = useState(false);
@@ -48,7 +51,7 @@ export function BookRow({ title, href, children, headingId }: BookRowProps) {
         </h2>
         <div className="flex items-center gap-2">
           {overflowing ? (
-            <div className="hidden items-center gap-1 pointer-fine:flex">
+            <div className="hidden items-center gap-1 md:pointer-fine:flex">
               <Button variant="ghost" size="icon-sm" aria-label="Scroll left" onClick={() => scrollByPage(-1)}>
                 <ChevronLeft aria-hidden />
               </Button>
@@ -58,7 +61,7 @@ export function BookRow({ title, href, children, headingId }: BookRowProps) {
             </div>
           ) : null}
           {href ? (
-            <Button asChild variant="link" size="sm">
+            <Button asChild variant="link" size="sm" className="-mr-3">
               <Link href={href}>
                 Show all
                 <ArrowRight aria-hidden />
@@ -71,7 +74,7 @@ export function BookRow({ title, href, children, headingId }: BookRowProps) {
       <ul
         role="list"
         ref={listRef}
-        className="flex snap-x snap-proximity gap-4 overflow-x-auto pb-2 motion-safe:scroll-smooth [scrollbar-width:none] pointer-fine:[scrollbar-width:thin]"
+        className="-mx-4 -mt-1 flex snap-x snap-proximity scroll-px-4 gap-4 overflow-x-auto px-4 pt-1 pb-2 md:-mx-1 md:scroll-px-1 md:px-1 motion-safe:scroll-smooth [scrollbar-width:none] pointer-fine:[scrollbar-width:thin]"
       >
         {Children.map(children, (child) => (
           <li className="shrink-0 snap-start">{child}</li>

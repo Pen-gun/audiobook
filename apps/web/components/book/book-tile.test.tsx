@@ -62,4 +62,11 @@ describe("BookTile", () => {
     const { container } = render(<BookTileSkeleton />);
     expect(container.firstElementChild).toHaveClass("motion-safe:animate-pulse");
   });
+
+  it("skeleton reserves two title lines and one author line, in the tile's own text size", () => {
+    render(<BookTileSkeleton />);
+    const lines = screen.getAllByTestId("skeleton-line");
+    expect(lines).toHaveLength(3);
+    for (const line of lines) expect(line).toHaveClass("text-small");
+  });
 });

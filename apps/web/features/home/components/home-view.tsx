@@ -8,6 +8,7 @@ import type { Me } from "@/lib/api-types";
 import { useHome } from "../api/use-home";
 import { CatalogueRows, CatalogueSkeleton, type PlayControl } from "./catalogue-rows";
 import { ClosingBand } from "./closing-band";
+import { heroCovers } from "./cover-cluster";
 import { HomeGreeting } from "./home-greeting";
 import { LandingHero } from "./landing-hero";
 
@@ -29,17 +30,16 @@ export function HomeView({ me }: { me: Me | null }) {
 
   const data = home.data;
   const variant = me ? "home" : "landing";
-  // Only books with a cover can sit in the hero; fewer than four hides the cluster.
-  const covers = (data?.newReleases ?? []).filter((book) => book.coverUrl).slice(0, 4);
+  const covers = heroCovers(data?.newReleases ?? []);
 
   return (
     <>
-      {me ? <HomeGreeting name={me.user.name} /> : <LandingHero covers={covers.length === 4 ? covers : []} />}
+      {me ? <HomeGreeting name={me.user.name} /> : <LandingHero covers={covers} />}
       <Container
         id="catalogue"
         tabIndex={-1}
         aria-busy={!data && !home.isError ? true : undefined}
-        className={`scroll-mt-20 outline-none ${me ? "pt-12 pb-12 lg:pb-16" : "pb-12 lg:pb-24"}`}
+        className={`scroll-mt-20 ${me ? "pt-12 pb-12 lg:pb-16" : "pb-12 lg:pb-24"}`}
       >
         {data ? (
           <CatalogueRows data={data} variant={variant} play={play} />
