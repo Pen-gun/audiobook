@@ -7,7 +7,14 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
 /** Uncontrolled: spread RHF's `register()` result (ref included) so autofill before hydration survives. */
-export function PasswordInput({ className, ...props }: Omit<React.ComponentProps<"input">, "type">) {
+export function PasswordInput({
+  className,
+  noun = "password",
+  ...props
+}: Omit<React.ComponentProps<"input">, "type"> & {
+  /** Names the toggle ("Show {noun}"); pages with two password fields give each its own. */
+  noun?: string;
+}) {
   const [visible, setVisible] = useState(false);
   return (
     <div className="relative">
@@ -17,7 +24,7 @@ export function PasswordInput({ className, ...props }: Omit<React.ComponentProps
         variant="ghost"
         size="icon-sm"
         aria-pressed={visible}
-        aria-label={visible ? "Hide password" : "Show password"}
+        aria-label={`${visible ? "Hide" : "Show"} ${noun}`}
         onClick={() => setVisible((v) => !v)}
         className="absolute top-1/2 right-1 -translate-y-1/2"
       >
