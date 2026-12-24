@@ -1,6 +1,6 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { API_URL } from "../lib/env";
+import { axeViolations } from "./helpers/axe";
 import { authFile, isApiReachable, waitOutRateLimit } from "./helpers/auth";
 import { E2E_USERS } from "./helpers/users";
 
@@ -97,19 +97,14 @@ test.describe("page (no API needed)", () => {
   test("axe is clean on the empty form", async ({ page }) => {
     await page.goto("/sign-in");
     await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
-    // The dev-only Next overlay is not part of the product (see layout.spec.ts).
-    await page.evaluate(() => document.querySelectorAll("nextjs-portal").forEach((n) => n.remove()));
-    const results = await new AxeBuilder({ page }).analyze();
-    expect(results.violations).toEqual([]);
+    expect(await axeViolations(page)).toEqual([]);
   });
 
   test("axe is clean while the form shows field errors", async ({ page }) => {
     await page.goto("/sign-in");
     await page.getByRole("button", { name: "Sign in" }).click();
     await expect(page.getByText("Enter your email.")).toBeVisible();
-    await page.evaluate(() => document.querySelectorAll("nextjs-portal").forEach((n) => n.remove()));
-    const results = await new AxeBuilder({ page }).analyze();
-    expect(results.violations).toEqual([]);
+    expect(await axeViolations(page)).toEqual([]);
   });
 });
 

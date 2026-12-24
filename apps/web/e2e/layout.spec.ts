@@ -1,5 +1,5 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { axeViolations } from "./helpers/axe";
 
 for (const url of ["/nope", "/nope/deeper/still", "/e2e-fixtures/not-found"]) {
   test(`404 page keeps the frame for ${url}`, async ({ page }) => {
@@ -18,11 +18,7 @@ for (const url of ["/nope", "/nope/deeper/still", "/e2e-fixtures/not-found"]) {
 test("404 page has no axe violations", async ({ page }) => {
   await page.goto("/nope");
   await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
-  // Drop the dev-only Next overlay: its shadow DOM holds a link before the skip link, which makes
-  // axe misjudge the skip link. It does not exist in production builds.
-  await page.evaluate(() => document.querySelectorAll("nextjs-portal").forEach((n) => n.remove()));
-  const results = await new AxeBuilder({ page }).analyze();
-  expect(results.violations).toEqual([]);
+  expect(await axeViolations(page)).toEqual([]);
 });
 
 test("real routes are not shadowed by the catch-all", async ({ page }) => {
@@ -107,8 +103,7 @@ test.describe("sign-up gate", () => {
       await page.evaluate(() =>
         Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))),
       );
-      const results = await new AxeBuilder({ page }).analyze();
-      expect(results.violations).toEqual([]);
+      expect(await axeViolations(page)).toEqual([]);
     });
   }
 

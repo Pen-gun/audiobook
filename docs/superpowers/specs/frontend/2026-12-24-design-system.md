@@ -170,7 +170,7 @@ These map to shadcn/ui components (`apps/web/components/ui`), restyled with the 
 | `primary` | `--primary` fill, `--primary-foreground` text | The one main action |
 | `secondary` | 1px `--input` border, transparent fill, `--foreground` text | Alternatives ("Add to library", "Cancel") |
 | `ghost` | No border; on hover `--muted` fill | Toolbars, row actions, nav |
-| `link` | `--primary` text, underline on hover | Inline actions ("Show all") |
+| `link` | `--primary` text. Inside a sentence of body text: always underlined. Standalone: underline on hover | Inline actions ("Show all") |
 | `destructive` | `--destructive` fill; white text in light mode, `--primary-foreground` text in dark mode | Confirming a delete inside a dialog only |
 
 Sizes: `sm` 32px tall, 12px x-padding, 14px text. `md` 40px, 16px, 16px. `lg` 48px, 24px, 16px. Icon-only buttons are square with the same heights. On touch (`pointer: coarse`) the hit area is at least 44×44px, extended with padding if needed.

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { API_URL } from "../lib/env";
+import { axeViolations } from "./helpers/axe";
 import { EMPTY_STORAGE_STATE, isApiReachable, waitOutRateLimit } from "./helpers/auth";
 
 const API_DOWN = `API not reachable at ${API_URL}; start it with pnpm --filter @audiobook/api dev`;
@@ -22,12 +22,6 @@ async function submitSignUp(page: Page, user: { name: string; email: string; pas
     ]);
     if (attempt >= 4 || !(await waitOutRateLimit(res))) return res;
   }
-}
-
-/** The dev-only Next overlay is not part of the product (see layout.spec.ts). */
-async function axeViolations(page: Page) {
-  await page.evaluate(() => document.querySelectorAll("nextjs-portal").forEach((n) => n.remove()));
-  return (await new AxeBuilder({ page }).analyze()).violations;
 }
 
 test.describe("page (no API needed)", () => {
