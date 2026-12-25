@@ -1,0 +1,204 @@
+# Production stack for one server. Only Caddy is reachable from outside.
+# Setup, updates and backups: docs/deployment.md
+#
+#   docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
+name: audiobook-prod
+
+x-service: &service
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "5"
+
+x-app: &app
+  <<: *service
+  init: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+x-api-env: &api-env
+  NODE_ENV: production
+  PORT: 3000
+  DATABASE_URL: &database-url postgresql://${POSTGRES_USER:-audiobook}:${POSTGRES_PASSWORD:?set it in .env.production}@database:5432/${POSTGRES_DB:-audiobook}?schema=public
+  BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set it in .env.production}
+  BETTER_AUTH_URL: https://api.${DOMAIN:?set it in .env.production}
+  WEB_URL: https://${DOMAIN}
+  TRUSTED_ORIGINS: https://${DOMAIN}
+  # The web app reads the session cookie the API sets, so both share it.
+  COOKIE_DOMAIN: ${DOMAIN}
+  # Caddy overwrites this header with the visitor's address.
+  TRUSTED_PROXY_HEADERS: x-real-ip
+  RESEND_API_KEY: ${RESEND_API_KEY:?set it in .env.production}
+  EMAIL_FROM: ${EMAIL_FROM:?set it in .env.production}
+  GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+  GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+  S3_ENDPOINT: http://seaweedfs:8333
+  # Browsers open signed links, and the signature covers the host name.
+  S3_PRESIGN_ENDPOINT: https://files.${DOMAIN}
+  S3_PUBLIC_BASE_URL: https://files.${DOMAIN}/audiobook
+  S3_REGION: us-east-1
+  S3_BUCKET: audiobook
+  S3_FORCE_PATH_STYLE: "true"
+  S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?set it in .env.production}
+  S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?set it in .env.production}
+
+services:
+  caddy:
+    <<: *service
+    image: caddy:2.11-alpine
+    environment:
+      DOMAIN: ${DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      web:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    networks:
+      default:
+        # The web container calls these public names; this keeps it inside the server.
+        aliases:
+          - api.${DOMAIN}
+          - files.${DOMAIN}
+
+  web:
+    <<: *app
+    image: audiobook-web:${TAG:-latest}
+    build:
+      context: .
+      target: web
+      args:
+        NEXT_PUBLIC_API_URL: https://api.${DOMAIN}
+        NEXT_PUBLIC_COVER_HOST: https://files.${DOMAIN}
+        NEXT_PUBLIC_GOOGLE_AUTH: ${GOOGLE_CLIENT_ID:+1}
+        COVER_HOST_IS_PRIVATE: "1"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/sign-in').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 2s
+
+  api:
+    <<: *app
+    image: audiobook-api:${TAG:-latest}
+    build:
+      context: .
+      target: api
+    environment: *api-env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      seaweedfs-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/ready').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+      start_interval: 2s
+
+  # One-shot: applies database migrations before the API starts.
+  migrate:
+    <<: *app
+    restart: "no"
+    image: audiobook-migrate:${TAG:-latest}
+    build:
+      context: .
+      target: migrate
+    environment:
+      DATABASE_URL: *database-url
+    depends_on:
+      database:
+        condition: service_healthy
+
+  # Run by hand after the first start: creates roles, genres and the super admin.
+  seed:
+    <<: *app
+    restart: "no"
+    profiles: [setup]
+    image: audiobook-api:${TAG:-latest}
+    environment:
+      <<: *api-env
+      SUPER_ADMIN_EMAIL: ${SUPER_ADMIN_EMAIL:-}
+      SUPER_ADMIN_PASSWORD: ${SUPER_ADMIN_PASSWORD:-}
+    command: ["node", "dist/seed.js"]
+    depends_on:
+      api:
+        condition: service_healthy
+
+  database:
+    <<: *service
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-audiobook}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-audiobook}
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    shm_size: 256mb
+    stop_grace_period: 1m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # Covers and uploaded audio.
+  seaweedfs:
+    <<: *service
+    image: chrislusf/seaweedfs:4.59
+    environment:
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        mkdir -p /etc/seaweedfs
+        printf '{"identities":[{"name":"app","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","List","Tagging","Write"]}]}' "$${S3_ACCESS_KEY_ID}" "$${S3_SECRET_ACCESS_KEY}" > /etc/seaweedfs/s3.json
+        exec weed server -dir=/data -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json
+    volumes:
+      - seaweedfs_data:/data
+    stop_grace_period: 30s
+    healthcheck:
+      # Any HTTP reply (even 403 without credentials) means the S3 API is up.
+      test: ["CMD-SHELL", "curl -s -o /dev/null http://$$(hostname -i):8333/ || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  # One-shot: creates the bucket; only covers/* is public, audio needs a signed link.
+  seaweedfs-init:
+    image: amazon/aws-cli:2.44.6
+    restart: "no"
+    depends_on:
+      seaweedfs:
+        condition: service_healthy
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY}
+      AWS_DEFAULT_REGION: us-east-1
+      AWS_ENDPOINT_URL: http://seaweedfs:8333
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        aws s3api head-bucket --bucket audiobook 2>/dev/null || aws s3api create-bucket --bucket audiobook
+        aws s3api put-bucket-policy --bucket audiobook --policy '{"Version":"2012-10-17","Statement":[{"Sid":"PublicCovers","Effect":"Allow","Principal":"*","Action":"s3:GetObject","Resource":"arn:aws:s3:::audiobook/covers/*"}]}'
+
+volumes:
+  caddy_data:
+  caddy_config:
+  db_data:
+  seaweedfs_data:

@@ -1,0 +1,32 @@
+# HTTPS certificates are requested and renewed automatically.
+# DOMAIN comes from .env.production through docker-compose.prod.yml.
+
+(common) {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+}
+
+{$DOMAIN} {
+	import common
+	header X-Frame-Options DENY
+	encode zstd gzip
+	reverse_proxy web:3001
+}
+
+api.{$DOMAIN} {
+	import common
+	encode zstd gzip
+	reverse_proxy api:3000 {
+		# Sign-in limits are per visitor address, so never pass on a value the visitor sent.
+		header_up X-Real-IP {remote_host}
+	}
+}
+
+files.{$DOMAIN} {
+	import common
+	reverse_proxy seaweedfs:8333
+}

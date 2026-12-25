@@ -10,7 +10,8 @@ An audiobook platform: a Hono REST API (Better Auth, Prisma 7, PostgreSQL, S3-co
 | `packages/shared` | `@audiobook/shared` - zod schemas, permission keys and DTO types shared by the API and clients |
 | `packages/tsconfig` | Shared TypeScript configs |
 | `apps/web` | Next.js web app (port 3001) |
-| `docker-compose.yml` | Postgres, SeaweedFS (S3) and the API container |
+| `docker-compose.yml` | Local development: Postgres, SeaweedFS (S3) and the API container |
+| `docker-compose.prod.yml` | Production on one server, with HTTPS: see [docs/deployment.md](docs/deployment.md) |
 
 ## Prerequisites
 
@@ -81,7 +82,7 @@ All variables are in `apps/api/.env.example`. Copy it to `apps/api/.env`.
 | SeaweedFS S3 | 8333 | S3 API only; there is no web console |
 | API | 3000 | `GET /api/health` (liveness), `GET /api/ready` (database check) |
 
-`docker compose up --build -d` runs the whole stack including the API container, which applies migrations (`prisma migrate deploy`) on start.
+`docker compose up --build -d` runs the whole stack including the API container. The one-shot `migrate` container applies migrations (`prisma migrate deploy`) first.
 
 ## Database: reset and seed
 
@@ -96,7 +97,7 @@ pnpm --filter @audiobook/api db:seed
 
 ### Migrations: no upgrade path from the old init
 
-The migration history was restarted: `20261222130000_init` replaced the earlier `20260707183008_init`. A database that already applied `20260707183008_init` can't be upgraded: `migrate deploy` fails (the tables already exist) and the API container restarts forever. Reset such a database (drop it, or `prisma migrate reset`, which deletes all data) and re-run migrations and the seed. There is no data-conversion migration.
+The migration history was restarted: `20261222130000_init` replaced the earlier `20260707183008_init`. A database that already applied `20260707183008_init` can't be upgraded: `migrate deploy` fails (the tables already exist) and the API container never starts. Reset such a database (drop it, or `prisma migrate reset`, which deletes all data) and re-run migrations and the seed. There is no data-conversion migration.
 
 ## Auth rate limiting and client IPs
 
