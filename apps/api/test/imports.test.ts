@@ -119,6 +119,23 @@ describe("imports API", () => {
     expect(list.body.data.items).toHaveLength(1);
   });
 
+  it("saves the book's cover, which LibriVox sends only when asked", async () => {
+    stubFetch((url) => {
+      if (!url.includes("librivox.org/api/feed/audiobooks")) {
+        return new Response("image-bytes", { headers: { "content-type": "image/jpeg" } });
+      }
+      const cover = url.includes("coverart=1") ? { coverart_jpg: "https://archive.org/cover.jpg" } : {};
+      return Response.json({ books: [{ ...raw, ...cover }] });
+    });
+    const admin = await createUser({ superAdmin: true });
+    const job = await prisma.importJob.create({
+      data: { source: "LIBRIVOX", externalId: BOOK_ID, createdById: admin.user.id },
+    });
+    await runImport(job.id);
+    const book = await prisma.book.findFirstOrThrow();
+    expect(book.coverKey).toMatch(/^covers\/.+\.jpg$/);
+  });
+
   it("title is null before fetch, set while RUNNING and when DONE", async () => {
     const admin = await createUser({ superAdmin: true });
     const res = await start(admin.cookie);

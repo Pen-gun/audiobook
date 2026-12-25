@@ -46,7 +46,8 @@ export async function librivoxSearch(q: string): Promise<LibrivoxSearchResult[]>
 }
 
 export async function librivoxFetchBook(externalId: string): Promise<unknown> {
-  const books = (await getJson(`${BASE}?id=${encodeURIComponent(externalId)}&extended=1&format=json`)) as unknown[] | null;
+  // coverart=1: LibriVox leaves the cover links out unless asked.
+  const books = (await getJson(`${BASE}?id=${encodeURIComponent(externalId)}&extended=1&coverart=1&format=json`)) as unknown[] | null;
   if (!books?.length) throw new Error(`LibriVox book ${externalId} not found`);
   return books[0];
 }

@@ -124,16 +124,17 @@ export async function runImport(jobId: string): Promise<void> {
       for (const ch of mapped.chapters) {
         audioKeys.push(await copyToS3(ch.sourceUrl, "audio", bookId, uploaded, "audio/mpeg"));
       }
-      if (mapped.coverSourceUrl) {
-        try {
-          coverKey = await copyToS3(mapped.coverSourceUrl, "cover", bookId, uploaded, "image/jpeg");
-        } catch (err) {
-          // Cover is optional; skip it and drop any partial upload.
-          log("warn", "import.cover_skipped", { jobId, externalId: job.externalId, ...errorFields(err) });
-          const partial = uploaded.length > audioKeys.length ? uploaded.pop() : undefined;
-          if (partial) await deleteObjects([partial]);
-          coverKey = null;
-        }
+    }
+    // Always copied, also when the audio stays on LibriVox: books only show covers from our storage.
+    if (mapped.coverSourceUrl) {
+      try {
+        coverKey = await copyToS3(mapped.coverSourceUrl, "cover", bookId, uploaded, "image/jpeg");
+      } catch (err) {
+        // Cover is optional; skip it and drop any partial upload.
+        log("warn", "import.cover_skipped", { jobId, externalId: job.externalId, ...errorFields(err) });
+        const partial = uploaded.length > audioKeys.length ? uploaded.pop() : undefined;
+        if (partial) await deleteObjects([partial]);
+        coverKey = null;
       }
     }
 
