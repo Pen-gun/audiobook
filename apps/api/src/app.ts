@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
 import { HTTPException } from "hono/http-exception";
 import { requestId } from "hono/request-id";
@@ -42,6 +43,16 @@ app.use(
     exposeHeaders: ["X-Request-Id"],
     allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     credentials: true,
+  })
+);
+
+// The API takes only small JSON bodies (files go straight to S3 via presigned URLs),
+// so cap every body before a handler (or Better Auth) buffers it into memory.
+app.use(
+  "*",
+  bodyLimit({
+    maxSize: 100 * 1024,
+    onError: (c) => apiJson(c, { error: "Request body too large", code: "PAYLOAD_TOO_LARGE" }, 413),
   })
 );
 

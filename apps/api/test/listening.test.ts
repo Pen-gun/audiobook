@@ -1,3 +1,4 @@
+import { MAX_BOOKMARKS_PER_BOOK } from "#src/features/bookmarks/service";
 import { prisma } from "#src/lib/prisma-helper";
 import { createBook, createUser } from "./helpers/factories";
 import { resetDb } from "./helpers/db";
@@ -185,5 +186,28 @@ describe("bookmarks", () => {
     });
     expect(res.status).toBe(400);
     expect(res.body.code).toBe("CHAPTER_NOT_IN_BOOK");
+  });
+
+  it("caps bookmarks per user per book -> 409 BOOKMARK_LIMIT", async () => {
+    const a = await createUser();
+    const b = await createUser();
+    const book = await createBook();
+    const chapterId = book.chapters[0]!.id;
+    await prisma.bookmark.createMany({
+      data: Array.from({ length: MAX_BOOKMARKS_PER_BOOK }, (_, i) => ({
+        userId: a.user.id,
+        bookId: book.id,
+        chapterId,
+        positionSec: i,
+      })),
+    });
+    const post = (cookie: string) =>
+      request(`/api/bookmarks`, { method: "POST", json: { bookId: book.id, chapterId, positionSec: 1 }, cookie });
+
+    const over = await post(a.cookie);
+    expect(over.status).toBe(409);
+    expect(over.body.code).toBe("BOOKMARK_LIMIT");
+    // The cap is per user: someone else can still bookmark the same book.
+    expect((await post(b.cookie)).status).toBe(201);
   });
 });

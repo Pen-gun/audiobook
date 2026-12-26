@@ -14,10 +14,14 @@ export function toBookmark(b: BookmarkRow): Bookmark {
   };
 }
 
+/** Most bookmarks one user may keep on one book; also the most a list returns. */
+export const MAX_BOOKMARKS_PER_BOOK = 200;
+
 export async function listBookmarks(userId: string, bookId: string): Promise<Bookmark[]> {
   const rows = await prisma.bookmark.findMany({
     where: { userId, bookId },
     orderBy: [{ chapter: { order: "asc" } }, { positionSec: "asc" }, { createdAt: "asc" }],
+    take: MAX_BOOKMARKS_PER_BOOK,
   });
   return rows.map(toBookmark);
 }
@@ -25,9 +29,11 @@ export async function listBookmarks(userId: string, bookId: string): Promise<Boo
 export async function createBookmark(
   userId: string,
   input: { bookId: string; chapterId: string; positionSec: number; note?: string | null },
-): Promise<Bookmark | null> {
+): Promise<Bookmark | "CHAPTER_NOT_IN_BOOK" | "LIMIT_REACHED"> {
   const chapter = await prisma.chapter.findUnique({ where: { id: input.chapterId } });
-  if (!chapter || chapter.bookId !== input.bookId) return null;
+  if (!chapter || chapter.bookId !== input.bookId) return "CHAPTER_NOT_IN_BOOK";
+  const count = await prisma.bookmark.count({ where: { userId, bookId: input.bookId } });
+  if (count >= MAX_BOOKMARKS_PER_BOOK) return "LIMIT_REACHED";
   const created = await prisma.bookmark.create({
     data: {
       userId,

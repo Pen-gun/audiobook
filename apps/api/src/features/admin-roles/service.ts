@@ -68,6 +68,15 @@ async function permissionIds(tx: Prisma.TransactionClient, keys: PermissionKey[]
   return rows.map((r) => r.id);
 }
 
+/**
+ * Row-locks roles for the rest of the transaction (in id order, so two transactions never
+ * deadlock), serialising permission edits against role assignments that check them.
+ */
+export async function lockRoles(tx: Prisma.TransactionClient, ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
+  await tx.$queryRaw`SELECT id FROM "Role" WHERE id IN (${Prisma.join([...ids].sort())}) ORDER BY id FOR UPDATE`;
+}
+
 const isUnique = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
 
 /** Nobody hands out a permission they do not have, so `role:manage` alone does not lead to the others. */
@@ -102,6 +111,9 @@ export async function updateRole(
 ): Promise<AdminRole> {
   try {
     await prisma.$transaction(async (tx) => {
+      // Lock the role first: the "already had it" set below must not be a stale snapshot
+      // that a concurrent update has since stripped.
+      await lockRoles(tx, [id]);
       const role = await tx.role.findUnique({ where: { id }, select: roleSelect });
       if (!role) throw notFound();
       const renaming = body.name !== undefined && body.name !== role.name;

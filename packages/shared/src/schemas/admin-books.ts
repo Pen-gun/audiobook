@@ -22,7 +22,7 @@ export const createBookBody = bookFields.extend({
 export type CreateBookBody = z.infer<typeof createBookBody>;
 
 export const updateBookBody = bookFields.partial().extend({
-  coverKey: z.string().nullable().optional(),
+  coverKey: z.string().max(512).nullable().optional(),
 });
 export type UpdateBookBody = z.infer<typeof updateBookBody>;
 

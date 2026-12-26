@@ -8,6 +8,7 @@ import {
   hasPermission,
 } from "@audiobook/shared";
 import type { Prisma } from "#generated/prisma/client";
+import { lockRoles } from "#src/features/admin-roles/service";
 import { prisma } from "#src/lib/prisma-helper";
 
 export class UserServiceError extends Error {
@@ -84,6 +85,9 @@ export async function setUserRoles(
   const ids = [...new Set(roleIds)];
   await prisma.$transaction(async (tx) => {
     if (!(await tx.user.findUnique({ where: { id: userId }, select: { id: true } }))) throw notFound();
+    // Hold the roles while their permissions are checked, so a concurrent role edit
+    // cannot add permissions between the check and the assignment.
+    await lockRoles(tx, ids);
     const found = await tx.role.count({ where: { id: { in: ids } } });
     if (found !== ids.length) throw new UserServiceError(400, "UNKNOWN_ROLE", "One or more roles do not exist");
     const brought = await tx.permission.findMany({

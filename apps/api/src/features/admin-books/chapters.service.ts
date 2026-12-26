@@ -88,6 +88,9 @@ export async function deleteChapter(bookId: string, chapterId: string): Promise<
     const idx = chapters.findIndex((c) => c.id === chapterId);
     if (idx === -1) throw new ServiceError(404, "CHAPTER_NOT_FOUND", "Chapter not found");
     const target = chapters[idx]!;
+    // Lock the chapter row so a listener's concurrent progress write cannot point a row
+    // at it between the relocation below and the delete (Progress.chapterId is RESTRICT).
+    await tx.$queryRaw`SELECT id FROM "Chapter" WHERE id = ${chapterId} FOR UPDATE`;
     if (chapters.length === 1) {
       const book = await tx.book.findUniqueOrThrow({ where: { id: bookId }, select: { status: true } });
       if (book.status === "PUBLISHED") {

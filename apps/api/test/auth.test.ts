@@ -90,6 +90,57 @@ describe("auth upgrade", () => {
     expect((await signIn(newPassword)).status).toBe(200);
   });
 
+  it("refuses a new sign-in for a banned user", async () => {
+    const banned = await createUser({ banned: true });
+    const res = await request("/api/auth/sign-in/email", {
+      method: "POST",
+      json: { email: banned.user.email, password: "correct-password-1" },
+    });
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe("BANNED");
+  });
+
+  it("rejects an overlong name on sign-up and on update-user", async () => {
+    const long = "x".repeat(101);
+    const signUpRes = await request("/api/auth/sign-up/email", {
+      method: "POST",
+      json: { email, password, name: long },
+    });
+    expect(signUpRes.status).toBe(400);
+    expect(signUpRes.body.code).toBe("INVALID_NAME");
+
+    const { cookie } = await createUser();
+    const update = await request("/api/auth/update-user", { method: "POST", json: { name: long }, cookie });
+    expect(update.status).toBe(400);
+    expect(update.body.code).toBe("INVALID_NAME");
+  });
+
+  it("only accepts profile images from Google's avatar host", async () => {
+    const { user, cookie } = await createUser();
+    const setImage = (image: string | null) =>
+      request("/api/auth/update-user", { method: "POST", json: { image }, cookie });
+
+    for (const bad of ["https://attacker.example/t.gif", "http://lh3.googleusercontent.com/a.png", "not a url"]) {
+      const res = await setImage(bad);
+      expect(res.status).toBe(400);
+      expect(res.body.code).toBe("INVALID_IMAGE");
+    }
+    const google = "https://lh3.googleusercontent.com/a/abc=s96-c";
+    expect((await setImage(google)).status).toBe(200);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).image).toBe(google);
+    expect((await setImage(null)).status).toBe(200);
+  });
+
+  it("rejects request bodies over the size limit with 413", async () => {
+    const res = await request("/api/auth/sign-up/email", {
+      method: "POST",
+      json: { email, password, name: "A", padding: "x".repeat(200 * 1024) },
+    });
+    expect(res.status).toBe(413);
+    expect(res.body.code).toBe("PAYLOAD_TOO_LARGE");
+    expect(await prisma.user.count({ where: { email } })).toBe(0);
+  });
+
   it("lets an unverified user sign in", async () => {
     await signUp();
     const res = await request("/api/auth/sign-in/email", {

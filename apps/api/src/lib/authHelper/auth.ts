@@ -1,8 +1,10 @@
 import "dotenv/config";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
+import { APIError } from "better-auth/api";
 
 import { buildIpAddressOptions } from "#src/lib/authHelper/ip-address";
+import { assertValidProfile } from "#src/lib/authHelper/profile";
 import { sendEmail } from "#src/lib/email";
 import { prisma } from "#src/lib/prisma-helper";
 
@@ -71,8 +73,31 @@ export const auth = betterAuth({
     ? { socialProviders: { google: { clientId: googleId, clientSecret: googleSecret } } }
     : {}),
   databaseHooks: {
-    user: {
+    session: {
       create: {
+        // A ban must also stop new sign-ins (email, Google, verify-email auto sign-in),
+        // not only the sessions that existed when the ban was set.
+        before: async (session) => {
+          const user = await prisma.user.findUnique({
+            where: { id: session.userId },
+            select: { bannedAt: true },
+          });
+          if (user?.bannedAt) {
+            throw new APIError("FORBIDDEN", { message: "This account is banned", code: "BANNED" });
+          }
+        },
+      },
+    },
+    user: {
+      update: {
+        before: async (data) => {
+          assertValidProfile(data);
+        },
+      },
+      create: {
+        before: async (user) => {
+          assertValidProfile(user);
+        },
         after: async (user) => {
           try {
             const role = await prisma.role.findUnique({ where: { key: "listener" } });
