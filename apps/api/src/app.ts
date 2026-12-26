@@ -76,7 +76,7 @@ app.get("/ready", async (c) => {
   }
 });
 
-// API docs — Swagger UI at /api/docs, raw spec at /api/openapi.json.
+// API docs — Swagger UI at /api/docs, raw spec at /api/openapi.json. Development only.
 registerOpenApiDocs(app);
 
 // App routes.

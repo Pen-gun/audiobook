@@ -455,7 +455,9 @@ function swaggerHtml() {
 }
 
 // Registered on the /api-basePath app → /api/openapi.json and /api/docs.
-export const registerOpenApiDocs = (app: Hono) => {
+// Not in production: the docs list every endpoint and are only for development.
+export const registerOpenApiDocs = (app: Hono, nodeEnv = process.env.NODE_ENV) => {
+  if (nodeEnv === "production") return;
   app.get("/openapi.json", (c) => c.json(openApiSpec));
   app.get("/docs", (c) => c.html(swaggerHtml()));
 };

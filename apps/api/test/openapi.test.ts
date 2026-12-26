@@ -1,4 +1,15 @@
+import { Hono } from "hono";
+import { registerOpenApiDocs } from "#src/openapi";
 import { request } from "./helpers/request";
+
+describe("API docs in production", () => {
+  it("are not served", async () => {
+    const app = new Hono();
+    registerOpenApiDocs(app, "production");
+    expect((await app.request("/openapi.json")).status).toBe(404);
+    expect((await app.request("/docs")).status).toBe(404);
+  });
+});
 
 describe("GET /api/openapi.json", () => {
   it("documents the current routes and drops the stale ones", async () => {
