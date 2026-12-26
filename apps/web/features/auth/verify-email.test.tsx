@@ -102,9 +102,18 @@ describe("VerifyEmailView", () => {
     render(tree("t"));
     const h1 = await screen.findByRole("heading", { name: "Your email is verified" });
     expect(screen.getByText("You can start listening now.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Start listening" })).toHaveAttribute("href", "/");
+    expect(await screen.findByRole("link", { name: "Start listening" })).toHaveAttribute("href", "/");
     await waitFor(() => expect(h1).toHaveFocus());
     await waitFor(() => expect(qc.getQueryData(qk.me)).toMatchObject({ user: { emailVerified: true } }));
+  });
+
+  it("success while signed out: Sign in, since verifying signs nobody in", async () => {
+    resolveOk();
+    render(tree("t"));
+    await screen.findByRole("heading", { name: "Your email is verified" });
+    expect(await screen.findByText("Sign in to start listening.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/sign-in?returnTo=%2F");
+    expect(screen.queryByRole("link", { name: "Start listening" })).not.toBeInTheDocument();
   });
 
   it("still shows success when the me refresh fails", async () => {
@@ -234,18 +243,17 @@ describe("VerifyEmailView", () => {
     expect(verifyEmail).toHaveBeenCalledTimes(2);
   });
 
-  it.each([
-    ["applies the verified user", () => ok(meOf(true)), "ada@example.com"],
-    ["leaves nobody when the me lookup fails", () => fail(500, "boom"), undefined],
-  ])("a link for a different user than the signed-in one: %s", async (_name, answer, email) => {
+  it("a link for a different user than the signed-in one keeps the signed-in user", async () => {
     resolveOk();
-    server.use(http.get(`${API}/me`, answer));
-    qc.setQueryData(qk.me, { user: { id: "other", email: "other@example.com" }, roles: [] });
-    qc.setQueryData(qk.bookmarks("b1"), ["the other user's note"]);
+    const other = { user: { id: "other", name: "Bo", email: "other@example.com", image: null, emailVerified: true }, roles: [] };
+    server.use(http.get(`${API}/me`, () => ok(other)));
+    qc.setQueryData(qk.me, other);
+    qc.setQueryData(qk.bookmarks("b1"), ["the signed-in user's note"]);
     render(tree("t"));
     expect(await screen.findByRole("heading", { name: "Your email is verified" })).toBeInTheDocument();
-    expect(qc.getQueryData<{ user: { email: string } }>(qk.me)?.user.email).toBe(email);
-    expect(qc.getQueryData(qk.bookmarks("b1"))).toBeUndefined();
+    expect(await screen.findByRole("link", { name: "Start listening" })).toBeInTheDocument();
+    expect(qc.getQueryData<{ user: { email: string } }>(qk.me)?.user.email).toBe("other@example.com");
+    expect(qc.getQueryData(qk.bookmarks("b1"))).toEqual(["the signed-in user's note"]);
   });
 
   it("verifies a new token and ignores a late result for the old one", async () => {

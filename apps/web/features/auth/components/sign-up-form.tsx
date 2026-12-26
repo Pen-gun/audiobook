@@ -26,7 +26,7 @@ export function SignUpForm({ returnTo }: { returnTo: string }) {
   const qc = useQueryClient();
   const [message, setMessage] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [sent, setSent] = useState<{ email: string; signedIn: boolean } | null>(null);
   const busy = useRef(false);
 
   // No defaultValues: a "" default would overwrite a value the browser autofilled before hydration.
@@ -65,17 +65,30 @@ export function SignUpForm({ returnTo }: { returnTo: string }) {
       return fail(err);
     }
 
-    // The account exists and is signed in, so the panel shows even if loading the new user fails.
-    // No router.refresh(): the server page redirects signed-in visitors and would skip the panel.
+    // Sign-up answers the same whether or not the email was free, and starts no session. Sign in
+    // with the same password: it works for a new account (or the owner's own), and fails without
+    // telling an existing account apart from anything else.
+    let signedIn = false;
     try {
-      await adoptSession(qc);
+      const res = await authClient.signIn.email({ email: values.email, password: values.password });
+      signedIn = !res.error;
     } catch {
-      // The navbar refetches me on its own.
+      // Offline between the two calls: the panel asks them to sign in.
     }
-    setSentTo(values.email);
+
+    // The panel shows even if loading the new user fails.
+    // No router.refresh(): the server page redirects signed-in visitors and would skip the panel.
+    if (signedIn) {
+      try {
+        await adoptSession(qc);
+      } catch {
+        // The navbar refetches me on its own.
+      }
+    }
+    setSent({ email: values.email, signedIn });
   }
 
-  if (sentTo) return <SignUpSuccess email={sentTo} returnTo={returnTo} />;
+  if (sent) return <SignUpSuccess email={sent.email} signedIn={sent.signedIn} returnTo={returnTo} />;
 
   const emailError = errors.email ? (
     <>

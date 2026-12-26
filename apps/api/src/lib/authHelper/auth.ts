@@ -48,6 +48,20 @@ export const auth = betterAuth({
     requireEmailVerification: false,
     // A reset usually follows a lost or leaked password: any session already holding it must end.
     revokeSessionsOnPasswordReset: true,
+    // Sign-up answers the same for new and existing emails (no account enumeration); the
+    // web app signs in right after. The real owner of an existing email is told by email.
+    autoSignIn: false,
+    onExistingUserSignUp: async ({ user }) => {
+      void sendEmail({
+        to: user.email,
+        subject: "Someone tried to sign up with your email",
+        html: linkEmail(
+          "Someone tried to create an Earmark account with this email, which already has one. If it was you, sign in or reset your password.",
+          `${webUrl}/sign-in`,
+          "Sign in",
+        ),
+      });
+    },
     sendResetPassword: async ({ user, token }) => {
       const link = `${webUrl}/reset-password?token=${encodeURIComponent(token)}`;
       void sendEmail({
@@ -59,7 +73,9 @@ export const auth = betterAuth({
   },
   emailVerification: {
     sendOnSignUp: true,
-    autoSignInAfterVerification: true,
+    // Off: a verify link is a bearer token, so auto sign-in would let anyone who sends their own
+    // link switch the victim's browser into the sender's account (login CSRF).
+    autoSignInAfterVerification: false,
     sendVerificationEmail: async ({ user, token }) => {
       const link = `${webUrl}/verify-email?token=${encodeURIComponent(token)}`;
       void sendEmail({
@@ -73,6 +89,20 @@ export const auth = betterAuth({
     ? { socialProviders: { google: { clientId: googleId, clientSecret: googleSecret } } }
     : {}),
   databaseHooks: {
+    account: {
+      create: {
+        // A password may have been set by someone who never controlled the inbox (sign-up with
+        // another person's email). Once Google proves who owns the email and links to the user,
+        // drop that password and end every session it opened; the owner can set a new one by reset.
+        after: async (account) => {
+          if (account.providerId === "credential") return;
+          const { count } = await prisma.account.deleteMany({
+            where: { userId: account.userId, providerId: "credential" },
+          });
+          if (count > 0) await prisma.session.deleteMany({ where: { userId: account.userId } });
+        },
+      },
+    },
     session: {
       create: {
         // A ban must also stop new sign-ins (email, Google, verify-email auto sign-in),

@@ -84,7 +84,7 @@ test.describe("page (no API needed)", () => {
 // One real account is created, once, in chromium only: sign-up is rate-limited like sign-in, and each run
 // leaves a user behind. The address is undeliverable, and without RESEND_API_KEY the API only logs the mail.
 test.describe("with the API", () => {
-  test("signs up, lands signed in, and a second sign-up with the same email is refused", async ({
+  test("signs up, lands signed in, and a second sign-up with the same email reveals nothing", async ({
     browser,
     baseURL,
   }, testInfo) => {
@@ -120,17 +120,19 @@ test.describe("with the API", () => {
       await ctx.close();
     }
 
-    // From a fresh signed-out context, the same email is refused with a way to sign in.
+    // From a fresh signed-out context, someone else signing up with the same email (another password)
+    // gets the same answer as a new account, and a neutral panel that sends them to sign in.
     const again = await browser.newContext({ baseURL, storageState: EMPTY_STORAGE_STATE });
     try {
       const dup = await again.newPage();
       await dup.goto("/sign-up");
-      const res = await submitSignUp(dup, { name: "Sign Up E2E", email, password: PASSWORD });
-      expect(res.status()).toBeGreaterThanOrEqual(400);
-      const error = dup.getByRole("main").locator("#email-error");
-      await expect(error).toContainText("An account with this email already exists.");
-      await expect(dup.getByLabel("Email")).toBeFocused();
-      await expect(error.getByRole("link", { name: "Sign in instead" })).toHaveAttribute("href", "/sign-in");
+      const res = await submitSignUp(dup, { name: "Sign Up E2E", email, password: `${PASSWORD}-other` });
+      expect(res.status()).toBe(200);
+      const main = dup.getByRole("main");
+      await expect(main.getByRole("heading", { level: 1, name: "Check your email" })).toBeVisible();
+      await expect(main.getByText(`We sent a message to ${email}. Open it to continue, then sign in.`)).toBeVisible();
+      await main.getByRole("button", { name: "Sign in" }).click();
+      await expect(dup).toHaveURL(/\/sign-in$/);
       expect(await axeViolations(dup)).toEqual([]);
     } finally {
       await again.close();

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { auth } from "#src/lib/authHelper/auth";
 import { clearOutbox, getOutbox } from "#src/lib/email";
 import { prisma } from "#src/lib/prisma-helper";
 
@@ -88,6 +89,64 @@ describe("auth upgrade", () => {
     expect((await request("/api/me", { cookie: other.cookie })).status).toBe(200);
     expect((await signIn(password)).status).toBe(401);
     expect((await signIn(newPassword)).status).toBe(200);
+  });
+
+  it("answers sign-up the same for an existing email, and tells the owner by email", async () => {
+    const fresh = await signUp();
+    expect(fresh.status).toBe(200);
+    expect(fresh.body.token).toBeNull();
+    expect(fresh.headers.getSetCookie().some((c) => c.includes("session_token"))).toBe(false);
+    clearOutbox();
+
+    const dup = await request("/api/auth/sign-up/email", {
+      method: "POST",
+      json: { email, password: "some-other-password-9", name: "Someone" },
+    });
+    expect(dup.status).toBe(200);
+    expect(dup.body.token).toBeNull();
+    expect(Object.keys(dup.body).sort()).toEqual(Object.keys(fresh.body).sort());
+    expect(await prisma.user.count({ where: { email } })).toBe(1);
+    const outbox = getOutbox();
+    expect(outbox).toHaveLength(1);
+    expect(outbox[0]?.to).toBe(email);
+    expect(outbox[0]?.subject).toMatch(/tried to sign up/i);
+  });
+
+  it("verifying an email does not sign the browser into that account", async () => {
+    const someone = await createUser();
+    clearOutbox();
+    await signUp();
+    const token = /verify-email\?token=([^"&\s<]+)/.exec(getOutbox()[0]?.html ?? "")?.[1];
+    expect(token).toBeTruthy();
+
+    // A signed-in victim opens someone else's link: their own session must stay theirs.
+    const res = await request(`/api/auth/verify-email?token=${token}`, { cookie: someone.cookie });
+    expect(res.status).toBeLessThan(400);
+    expect(res.headers.getSetCookie().some((c) => c.includes("session_token"))).toBe(false);
+    expect((await prisma.user.findUniqueOrThrow({ where: { email } })).emailVerified).toBe(true);
+    const me = await request("/api/me", { cookie: someone.cookie });
+    expect(me.body.data.user.id).toBe(someone.user.id);
+  });
+
+  it("drops a pre-existing password and its sessions when Google is linked", async () => {
+    const victim = await createUser();
+    const other = await createUser();
+    const ctx = await auth.$context;
+    await ctx.internalAdapter.createAccount({
+      userId: victim.user.id,
+      providerId: "google",
+      accountId: "google-sub-123",
+    });
+
+    const accounts = await prisma.account.findMany({ where: { userId: victim.user.id } });
+    expect(accounts.map((a) => a.providerId)).toEqual(["google"]);
+    expect((await request("/api/me", { cookie: victim.cookie })).status).toBe(401);
+    expect((await request("/api/me", { cookie: other.cookie })).status).toBe(200);
+    const signIn = await request("/api/auth/sign-in/email", {
+      method: "POST",
+      json: { email: victim.user.email, password: "correct-password-1" },
+    });
+    expect(signIn.status).toBe(401);
   });
 
   it("refuses a new sign-in for a banned user", async () => {

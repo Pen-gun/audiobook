@@ -21,7 +21,11 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/server/session", () => ({ getServerMe: () => h.getServerMe() }));
 vi.mock("@/lib/env", () => ({ API_URL: "http://localhost:3000", GOOGLE_AUTH_ENABLED: false }));
 vi.mock("@/lib/auth-client", () => ({
-  authClient: { signUp: { email: vi.fn() }, signIn: { social: vi.fn() }, sendVerificationEmail: vi.fn() },
+  authClient: {
+    signUp: { email: vi.fn() },
+    signIn: { social: vi.fn(), email: vi.fn() },
+    sendVerificationEmail: vi.fn(),
+  },
 }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
 
@@ -30,6 +34,7 @@ import { resetResendVerification } from "./hooks/use-resend-verification";
 import { SignUpForm } from "./components/sign-up-form";
 
 const signUpEmail = vi.mocked(authClient.signUp.email);
+const signInEmail = vi.mocked(authClient.signIn.email);
 const sendVerification = vi.mocked(authClient.sendVerificationEmail);
 const me = { user: { id: "u1", name: "Ada", email: "ada@example.com", image: null }, roles: [] };
 
@@ -63,6 +68,8 @@ async function fillAndSubmit(user: ReturnType<typeof userEvent.setup>, v: Parame
 beforeEach(() => {
   vi.clearAllMocks();
   signUpEmail.mockReset();
+  signInEmail.mockReset();
+  signInEmail.mockResolvedValue({ data: {}, error: null } as never);
   sendVerification.mockReset();
   resetResendVerification();
   qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -238,6 +245,24 @@ describe("sign-up success panel", () => {
     await screen.findByRole("heading", { level: 1, name: "Check your email" });
     return ctx;
   }
+
+  it("signs in with the submitted credentials after sign-up", async () => {
+    await succeed();
+    expect(signInEmail).toHaveBeenCalledWith({ email: "ada@example.com", password: "pw-123456" });
+  });
+
+  it.each([
+    ["the sign-in is refused", () => signInEmail.mockResolvedValue({ data: null, error: { status: 401 } } as never)],
+    ["the sign-in throws", () => signInEmail.mockRejectedValue(new TypeError("Failed to fetch"))],
+  ])("when %s: a neutral panel that sends them to sign in, and no me", async (_name, arrange) => {
+    arrange();
+    const { user } = await succeed("/books/x");
+    expect(screen.getByText("We sent a message to ada@example.com. Open it to continue, then sign in.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Resend email" })).not.toBeInTheDocument();
+    expect(qc.getQueryData(qk.me)).toBeUndefined();
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(h.replace).toHaveBeenCalledWith(`/sign-in?returnTo=${encodeURIComponent("/books/x")}`);
+  });
 
   it("replaces the form, shows the submitted email, focuses the heading and seeds me", async () => {
     await succeed();

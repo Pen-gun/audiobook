@@ -15,11 +15,15 @@ export async function createUser(
   } = {},
 ): Promise<{ user: User; cookie: string }> {
   const email = opts.email ?? `user-${randomUUID()}@example.test`;
-  const res = await auth.api.signUpEmail({
-    body: { email, password: "correct-password-1", name: "Test User" },
+  const password = "correct-password-1";
+  const signUp = await auth.api.signUpEmail({
+    body: { email, password, name: "Test User" },
     asResponse: true,
   });
-  if (!res.ok) throw new Error(`sign-up failed: ${res.status} ${await res.text()}`);
+  if (!signUp.ok) throw new Error(`sign-up failed: ${signUp.status} ${await signUp.text()}`);
+  // Sign-up starts no session (autoSignIn is off), so sign in for the cookie.
+  const res = await auth.api.signInEmail({ body: { email, password }, asResponse: true });
+  if (!res.ok) throw new Error(`sign-in failed: ${res.status} ${await res.text()}`);
 
   const cookie = res.headers
     .getSetCookie()

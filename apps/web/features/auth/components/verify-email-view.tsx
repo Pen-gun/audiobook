@@ -5,9 +5,9 @@ import { Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { adoptSession } from "@/features/access-control/api/apply-identity";
 import { useMe } from "@/features/access-control/api/use-me";
 import { authClient } from "@/lib/auth-client";
+import { qk } from "@/lib/query-keys";
 import { useResendVerification } from "../hooks/use-resend-verification";
 import { verifyViewFor, type VerifyView } from "../verify-state";
 import { AuthHeading } from "./auth-heading";
@@ -59,6 +59,27 @@ function Recovery({ title, body, focus }: { title: string; body: string; focus: 
   );
 }
 
+/** Success: signed-in visitors go listen, signed-out ones (verifying signs nobody in) sign in. */
+function Verified() {
+  const { data: me, isPending } = useMe();
+  return (
+    <div className="flex flex-col gap-6">
+      <AuthHeading
+        focusOnMount
+        title="Your email is verified"
+        sub={me || isPending ? "You can start listening now." : "Sign in to start listening."}
+      />
+      {isPending ? null : me ? (
+        <StartListening />
+      ) : (
+        <Button asChild size="lg" className="w-full">
+          <Link href="/sign-in?returnTo=%2F">Sign in</Link>
+        </Button>
+      )}
+    </div>
+  );
+}
+
 export function VerifyEmailView({ token }: { token?: string }) {
   const qc = useQueryClient();
   // Every settled result, by token: returning to an earlier token shows its result, not a new request.
@@ -78,9 +99,9 @@ export function VerifyEmailView({ token }: { token?: string }) {
           view = verifyViewFor("throw");
         }
         if (view === "success") {
-          // The link may belong to another account than the signed-in one. Best effort: the email is
-          // verified either way, and useMe refetches on its own.
-          await adoptSession(qc).catch(() => undefined);
+          // Verifying signs nobody in, so whoever is signed in stays; refetch me in case it was
+          // their own address that just became verified.
+          await qc.invalidateQueries({ queryKey: qk.me }).catch(() => undefined);
         }
         setResults((r) => ({ ...r, [forToken]: view }));
       } finally {
@@ -120,14 +141,7 @@ export function VerifyEmailView({ token }: { token?: string }) {
       </div>
     );
   }
-  if (view === "success") {
-    return (
-      <div className="flex flex-col gap-6">
-        <AuthHeading focusOnMount title="Your email is verified" sub="You can start listening now." />
-        <StartListening />
-      </div>
-    );
-  }
+  if (view === "success") return <Verified />;
   if (view === "network") {
     return (
       <div className="flex flex-col gap-6">
