@@ -1,0 +1,73 @@
+name: Docker Image CI
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+
+  CI:
+
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      packages: write
+
+    strategy:
+      matrix:
+        include:
+          - target: web
+            buildArgs: NEXT_PUBLIC_API_URL=https://eartone.paraslimbu.com.np,NEXT_PUBLIC_COVER_HOST=https://eartone-audiobook.s3.ap-south-1.amazonaws.com,NEXT_PUBLIC_GOOGLE_AUTH=1,COVER_HOST_IS_PRIVATE=0
+          - target: api
+            buildArgs: ""
+          - target: migrate
+            buildArgs: ""
+
+    steps:
+    - uses: actions/checkout@v4
+      name: Check out code
+
+    - uses: mr-smithers-excellent/docker-build-push@v7
+      name: Build & push ${{ matrix.target }} image
+      with:
+        image: audiobook-${{ matrix.target }}
+        tags: latest
+        target: ${{ matrix.target }}
+        buildArgs: ${{ matrix.buildArgs }}
+        registry: ghcr.io
+        dockerfile: ./Dockerfile
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+
+  CD:
+    runs-on: ubuntu-latest
+    needs: CI
+    steps:
+      - name: Tailscale
+        uses: tailscale/github-action@v4
+        with:
+          authkey: ${{ secrets.TAILSCALE_AUTHKEY }}
+
+      - name: Load SSH private key
+        uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+
+      - name: Deploy over SSH via tailnet
+        run: |
+          ssh -o "StrictHostKeyChecking=no" ${{ secrets.REMOTE_SERVER }} << 'EOF'
+          cd docker/audiobook
+          docker compose pull
+          docker compose up -d
+          EOF
+
+      - name: Wait for application to start
+        run: sleep 60
+
+      - name: Verify deployment
+        run: |
+          echo "Checking deployment status..."
+          ssh -o "StrictHostKeyChecking=no" ${{ secrets.REMOTE_SERVER }} 'cd docker/audiobook && docker compose ps && docker compose logs --tail=20 api web'
+          echo "✅ Deployment completed!"
