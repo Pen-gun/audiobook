@@ -85,15 +85,15 @@
 - [ ] **Step 4:** Run the tests. Expected: PASS.
 - [ ] **Step 5:** Commit `feat(web): auth client, current user and permission checks`.
 
-### Task 4: Rename email branding to Earmark (API)
+### Task 4: Rename email branding to Eartone (API)
 
 **Files:** Modify `apps/api/src/lib/authHelper/auth.ts:47-66` (email copy). Test: `apps/api/test/email.test.ts` (extend it).
 
-- [ ] **Step 1: Write the failing test** (in the existing email test style): the reset email's html contains `Reset your Earmark password.`, and the verification email's html contains `Confirm your email to finish setting up Earmark.`
+- [ ] **Step 1: Write the failing test** (in the existing email test style): the reset email's html contains `Reset your Eartone password.`, and the verification email's html contains `Confirm your email to finish setting up Eartone.`
 - [ ] **Step 2:** Run `pnpm --filter @audiobook/api test email`. Expected: FAIL.
-- [ ] **Step 3:** Replace "Audiobook" with "Earmark" in those two strings. Check `EMAIL_FROM`'s default too (`Earmark <onboarding@resend.dev>`, in `apps/api/src/lib/email*.ts` where it's defined) and the README env table.
+- [ ] **Step 3:** Replace "Audiobook" with "Eartone" in those two strings. Check `EMAIL_FROM`'s default too (`Eartone <onboarding@resend.dev>`, in `apps/api/src/lib/email*.ts` where it's defined) and the README env table.
 - [ ] **Step 4:** Run the test. Expected: PASS.
-- [ ] **Step 5:** Commit `chore(api): brand auth emails as Earmark`.
+- [ ] **Step 5:** Commit `chore(api): brand auth emails as Eartone`.
 
 ### Task 5: End-to-end fixture users
 

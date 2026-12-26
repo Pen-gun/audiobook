@@ -26,7 +26,7 @@ async function submitSignUp(page: Page, user: { name: string; email: string; pas
 test.describe("page (no API needed)", () => {
   test("shows the heading, the title and a column no wider than 400px", async ({ page }) => {
     await page.goto("/sign-up");
-    await expect(page).toHaveTitle("Sign up · Earmark");
+    await expect(page).toHaveTitle("Sign up · Eartone");
     const main = page.getByRole("main");
     await expect(main.getByRole("heading", { level: 1, name: "Create your account" })).toBeVisible();
     await expect(main.getByText("Free to stream. No card needed.")).toBeVisible();

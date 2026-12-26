@@ -37,7 +37,7 @@ This is where the reset email lands. The person sets a new password, then signs 
 
 | Element | Copy and behaviour |
 |---|---|
-| `<title>` | **New password · Earmark** |
+| `<title>` | **New password · Eartone** |
 | New password | Label **New password**, `autoComplete="new-password"`, helper **At least 8 characters.**, errors as P6 |
 | Confirm | Label **Confirm new password**. Mismatch → **The passwords don't match.** |
 | Submit | **Change password** |

@@ -11,7 +11,7 @@
 
 `/` serves two audiences on one URL:
 
-- **Signed out → landing.** A short hero says what Earmark is. Then real book rows to browse straight away, with no sign-up wall. Sign-up is asked for only when the visitor presses Play on a tile (S3 gate, reason `play`). This is the user's brief, and it matches research P1.
+- **Signed out → landing.** A short hero says what Eartone is. Then real book rows to browse straight away, with no sign-up wall. Sign-up is asked for only when the visitor presses Play on a tile (S3 gate, reason `play`). This is the user's brief, and it matches research P1.
 - **Signed in → home.** No hero. "Continue listening" first, then the same catalogue rows.
 
 > **Superseded by [the 2026-12-24 hero, player and covers design](../2026-12-24-hero-player-covers-design.md):** signed-in listeners have a hero too. It shows the greeting and their most recent unfinished book with **Resume**, or up to 5 new releases when there is none.
@@ -89,7 +89,7 @@ The server decides which one to render (`getServerMe()`), so the wrong variant n
 
 | Element | Copy and behaviour |
 |---|---|
-| `<title>` | Landing: **Earmark · Audiobooks, free to stream.** Home: **Home · Earmark** |
+| `<title>` | Landing: **Eartone · Audiobooks, free to stream.** Home: **Home · Eartone** |
 | Hero h1 | **Great books, read aloud.** (display, serif). The line break after the comma is `<br>` at ≥ md only. |
 | Hero body | **Stream classic and new audiobooks for free. Pick up where you left off on any device.** |
 | Primary CTA | **Browse books**. Scrolls smoothly to `#catalogue` (the first row) and moves focus to its heading. Instant under reduced motion. |

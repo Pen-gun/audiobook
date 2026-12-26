@@ -24,7 +24,7 @@ async function submitReal(page: Page, email: string) {
 test.describe("page (no API needed)", () => {
   test("shows the heading, the title and the form", async ({ page }) => {
     await page.goto("/forgot-password");
-    await expect(page).toHaveTitle("Reset password · Earmark");
+    await expect(page).toHaveTitle("Reset password · Eartone");
     const main = page.getByRole("main");
     await expect(main.getByRole("heading", { level: 1, name: "Reset your password" })).toBeVisible();
     await expect(main.getByText("Enter the email you signed up with and we'll send you a link.")).toBeVisible();

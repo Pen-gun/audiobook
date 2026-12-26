@@ -7,8 +7,8 @@ import { getServerMe } from "@/lib/server/session";
 
 export async function generateMetadata(): Promise<Metadata> {
   const me = await getServerMe();
-  // The landing title carries its own brand, so it skips the "· Earmark" template.
-  return me ? { title: "Home" } : { title: { absolute: "Earmark · Audiobooks, free to stream." } };
+  // The landing title carries its own brand, so it skips the "· Eartone" template.
+  return me ? { title: "Home" } : { title: { absolute: "Eartone · Audiobooks, free to stream." } };
 }
 
 export default async function Page() {

@@ -53,8 +53,8 @@ export function Navbar() {
       <Container>
         <nav aria-label="Main" className="flex h-16 items-center gap-4">
           <MobileMenu />
-          <Link href="/" aria-label="Earmark home" className="text-wordmark">
-            Earmark
+          <Link href="/" aria-label="Eartone home" className="text-wordmark">
+            Eartone
           </Link>
           <NavLinks className="ml-2 hidden md:flex" />
           <div data-slot="nav-actions" className="ml-auto flex items-center gap-2">

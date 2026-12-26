@@ -50,7 +50,7 @@ describe("book page server side", () => {
     serveBook(detailFixture);
     const meta = await generateMetadata(params());
     expect(meta.title).toBe("The Silent Signal by Ada Author");
-    expect(meta.openGraph?.title).toBe("The Silent Signal by Ada Author · Earmark");
+    expect(meta.openGraph?.title).toBe("The Silent Signal by Ada Author · Eartone");
     expect(meta.openGraph?.images).toEqual([detailFixture.coverUrl]);
     expect(meta.description).toBe("A radio operator hears something nobody else can.");
   });
@@ -59,7 +59,7 @@ describe("book page server side", () => {
     serveBook({ ...detailFixture, description: "x".repeat(300) });
     expect((await generateMetadata(params())).description).toHaveLength(160);
     serveBook({ ...detailFixture, description: null });
-    expect((await generateMetadata(params())).description).toBe("Listen to The Silent Signal by Ada Author on Earmark.");
+    expect((await generateMetadata(params())).description).toBe("Listen to The Silent Signal by Ada Author on Eartone.");
   });
 
   it("a 404 calls notFound", async () => {

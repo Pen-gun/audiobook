@@ -32,7 +32,7 @@ The library is the listener's own shelf, in three tabs: books they saved, books 
 
 | Element | Copy and behaviour |
 |---|---|
-| `<title>` | **Library · Earmark** |
+| `<title>` | **Library · Eartone** |
 | h1 | **Your library** |
 | Tabs | **Saved** (`saved`) · **In progress** (`in_progress`) · **Finished** (`finished`). URL param `tab` (nuqs literal), default `saved`. A tab change uses history `replace`. Tabs are links-as-tabs (`role="tablist"`), with the panel `role="tabpanel"`. |
 | Saved tile | `BookTile` with `onPlay → playBook({ slug })`, plus a link-button **Remove** under it (`aria-label="Remove {title} from library"`). It removes optimistically, with toast **Removed from your library.** and action **Undo** (re-PUTs). |

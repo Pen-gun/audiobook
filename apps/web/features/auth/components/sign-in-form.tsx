@@ -112,7 +112,7 @@ export function SignInForm({ returnTo, googleError }: { returnTo: string; google
       <GoogleButton returnTo={target} />
 
       <p className="text-small text-muted-foreground">
-        New to Earmark?{" "}
+        New to Eartone?{" "}
         <Link href={`/sign-up${carry}`} className="text-primary underline underline-offset-4">
           Create an account
         </Link>

@@ -160,4 +160,4 @@ export type PresignResult = { key: string; uploadUrl: string; expiresAt: string 
 
 ## Open questions
 
-Index questions 1 (response types), 2 (DTOs in shared), 4 (Google flag) and 5 (email brand) all touch this piece. The plan works under the current answers: web-side types, an env flag, and renaming emails to Earmark.
+Index questions 1 (response types), 2 (DTOs in shared), 4 (Google flag) and 5 (email brand) all touch this piece. The plan works under the current answers: web-side types, an env flag, and renaming emails to Eartone.

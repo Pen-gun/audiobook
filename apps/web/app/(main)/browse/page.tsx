@@ -8,7 +8,7 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 export async function generateMetadata({ searchParams }: { searchParams: SearchParams }): Promise<Metadata> {
   const { q } = await searchParams;
   const text = typeof q === "string" ? clean(q, Q_MAX) : null;
-  // The layout's template adds "· Earmark".
+  // The layout's template adds "· Eartone".
   return { title: text ? `"${text}" · Browse` : "Browse" };
 }
 

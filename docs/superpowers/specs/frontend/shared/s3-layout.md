@@ -23,7 +23,7 @@ Audience: everyone.
 | File | Role |
 |---|---|
 | `app/(main)/layout.tsx` | `<Navbar/>`, `<VerifyEmailBanner/>`, `<main id="main" tabIndex={-1}>{children}</main>`, `<Footer/>`, `<PlayerHost/>`, `<SignUpGate/>`. Main gets `pb-[var(--player-h,0px)]`. |
-| `app/(auth)/layout.tsx` | Centred column (max width 400px, 16px side gutters). The "Earmark" wordmark (links to `/`) sits 48px above the content. No navbar or footer. |
+| `app/(auth)/layout.tsx` | Centred column (max width 400px, 16px side gutters). The "Eartone" wordmark (links to `/`) sits 48px above the content. No navbar or footer. |
 | `app/not-found.tsx` | Page-level error pattern: serif h1 **Page not found**, line **The page you're looking for doesn't exist or has moved.**, link **Go to home**. |
 | `app/(main)/error.tsx` | Client error boundary. h1 **Something went wrong**, line **Try again, or come back in a minute.**, buttons **Try again** (`retry()`; Next 16.5 passes `retry`, which re-fetches and re-renders, where `reset` only clears state) and **Go to home** (link). |
 | `app/global-error.tsx` | The same copy with its own `<html>`/`<body>` and no fonts (rare). |
@@ -53,7 +53,7 @@ Audience: everyone.
 **`(auth)` frame (the same layout at every width; the column caps at 400px)**
 
 ```
-                 Earmark                         ← wordmark, links to /
+                 Eartone                         ← wordmark, links to /
           ┌──────────────────────────┐
           │  page content (P5–P9)    │           max-w 400px, no card box
           └──────────────────────────┘
@@ -65,7 +65,7 @@ Audience: everyone.
 ┌────────────────────────────────────────────┐
 │ Sign up to start listening             [×] │  ← h3, title depends on reason
 │                                            │
-│ Earmark is free. Create an account to      │
+│ Eartone is free. Create an account to      │
 │ play books, pick up where you left off     │
 │ and keep a library.                        │
 │                                            │
@@ -94,7 +94,7 @@ Every listener-only action calls it first, for example `if (!(await requireListe
 
 | Reason | Title | Body (the same for all) |
 |---|---|---|
-| `play` | **Sign up to start listening** | **Earmark is free. Create an account to play books, pick up where you left off and keep a library.** |
+| `play` | **Sign up to start listening** | **Eartone is free. Create an account to play books, pick up where you left off and keep a library.** |
 | `save` | **Sign up to keep a library** | same |
 | `bookmark` | **Sign up to save bookmarks** | same |
 | `review` | **Sign up to rate this book** | same |

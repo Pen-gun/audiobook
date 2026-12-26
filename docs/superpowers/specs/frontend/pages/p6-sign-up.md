@@ -15,7 +15,7 @@ Signed-out visitors create a free account with name, email and password, or Goog
 
 **Form**
 ```
-                 Earmark
+                 Eartone
  Create your account                       (h1)
  Free to stream. No card needed.           (body, muted)
  Name
@@ -44,7 +44,7 @@ Signed-out visitors create a free account with name, email and password, or Goog
 
 | Element | Copy and behaviour |
 |---|---|
-| `<title>` | **Sign up · Earmark** |
+| `<title>` | **Sign up · Eartone** |
 | h1 / sub | **Create your account** / **Free to stream. No card needed.** |
 | Name | Label **Name**, `autoComplete="name"`, required, trimmed, max 100 → **Enter your name.** |
 | Email | As P5 (`autoComplete="email"`). |

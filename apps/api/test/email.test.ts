@@ -44,14 +44,14 @@ describe("sendEmail", () => {
     expect(String(spy.mock.calls[0]?.[0])).toContain("[email] send failed");
   });
 
-  it("sends from the Earmark default sender when EMAIL_FROM is unset", async () => {
+  it("sends from the Eartone default sender when EMAIL_FROM is unset", async () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("RESEND_API_KEY", "re_fake");
     vi.stubEnv("EMAIL_FROM", "");
     sendState.fail = false;
     await sendEmail({ to: "a@example.test", subject: "s", html: "<p>x</p>" });
     expect(sendState.sent).toHaveLength(1);
-    expect(sendState.sent[0]?.from).toBe("Earmark <onboarding@resend.dev>");
+    expect(sendState.sent[0]?.from).toBe("Eartone <onboarding@resend.dev>");
   });
 });
 
@@ -61,7 +61,7 @@ describe("auth email branding", () => {
     clearOutbox();
   });
 
-  it("reset password email says Earmark", async () => {
+  it("reset password email says Eartone", async () => {
     await request("/api/auth/sign-up/email", {
       method: "POST",
       json: { email, password, name: "Branding Listener" },
@@ -74,16 +74,16 @@ describe("auth email branding", () => {
     expect(res.status).toBe(200);
     const outbox = getOutbox();
     expect(outbox).toHaveLength(1);
-    expect(outbox[0]?.html).toContain("Reset your Earmark password.");
+    expect(outbox[0]?.html).toContain("Reset your Eartone password.");
   });
 
-  it("verification email says Earmark", async () => {
+  it("verification email says Eartone", async () => {
     await request("/api/auth/sign-up/email", {
       method: "POST",
       json: { email, password, name: "Branding Listener" },
     });
     const outbox = getOutbox();
     expect(outbox).toHaveLength(1);
-    expect(outbox[0]?.html).toContain("Confirm your email to finish setting up Earmark.");
+    expect(outbox[0]?.html).toContain("Confirm your email to finish setting up Eartone.");
   });
 });

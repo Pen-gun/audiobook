@@ -14,7 +14,7 @@ test.describe("page (no API needed)", () => {
       return route.abort();
     });
     await page.goto("/verify-email");
-    await expect(page).toHaveTitle("Verify email · Earmark");
+    await expect(page).toHaveTitle("Verify email · Eartone");
     const main = page.getByRole("main");
     await expect(main.getByRole("heading", { level: 1, name: "This link is incomplete" })).toBeVisible();
     await expect(main.getByText("Open the link from your email again, or send yourself a new one.")).toBeVisible();

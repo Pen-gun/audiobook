@@ -53,7 +53,7 @@ export function Footer() {
         <div className="flex flex-col gap-8 md:flex-row md:gap-24">
           <div className="flex flex-col gap-2 md:w-72">
             <Link href="/" className="text-wordmark text-foreground">
-              Earmark
+              Eartone
             </Link>
             <p className="text-small text-muted-foreground">Audiobooks, free to stream.</p>
           </div>
@@ -118,7 +118,7 @@ export function Footer() {
         </p>
         {/* suppressHydrationWarning: the server and browser may disagree across New Year's. */}
         <p className="text-caption text-muted-foreground" suppressHydrationWarning>
-          © {new Date().getFullYear()} Earmark
+          © {new Date().getFullYear()} Eartone
         </p>
       </Container>
     </footer>

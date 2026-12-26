@@ -30,7 +30,7 @@ export function AdminTopbar({ user, initialPermissions }: { user: AdminShellUser
           <AdminSidebarContent user={user} initialPermissions={initialPermissions} inSheet />
         </SheetContent>
       </Sheet>
-      <p className="text-body truncate font-medium">Earmark Admin{current ? ` · ${current.label}` : ""}</p>
+      <p className="text-body truncate font-medium">Eartone Admin{current ? ` · ${current.label}` : ""}</p>
     </header>
   );
 }

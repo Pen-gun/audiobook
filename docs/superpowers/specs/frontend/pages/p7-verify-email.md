@@ -36,7 +36,7 @@ This is where the link in the verification email lands. The page confirms the em
 | No `token` param | **This link is incomplete** | **Open the link from your email again, or send yourself a new one.** | As the expired case |
 | Network / 5xx | **We couldn't verify your email** | **Check your connection and try again.** | **Try again** (re-runs the verification) |
 
-`<title>`: **Verify email · Earmark**.
+`<title>`: **Verify email · Eartone**.
 
 **Flow:**
 1. A client effect runs once per token. A `useRef` guard stops the React dev double effect from using the token twice.

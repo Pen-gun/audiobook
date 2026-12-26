@@ -56,7 +56,7 @@ export const auth = betterAuth({
         to: user.email,
         subject: "Someone tried to sign up with your email",
         html: linkEmail(
-          "Someone tried to create an Earmark account with this email, which already has one. If it was you, sign in or reset your password.",
+          "Someone tried to create an Eartone account with this email, which already has one. If it was you, sign in or reset your password.",
           `${webUrl}/sign-in`,
           "Sign in",
         ),
@@ -67,7 +67,7 @@ export const auth = betterAuth({
       void sendEmail({
         to: user.email,
         subject: "Reset your password",
-        html: linkEmail("Reset your Earmark password.", link, "Reset password"),
+        html: linkEmail("Reset your Eartone password.", link, "Reset password"),
       });
     },
   },
@@ -81,7 +81,7 @@ export const auth = betterAuth({
       void sendEmail({
         to: user.email,
         subject: "Verify your email address",
-        html: linkEmail("Confirm your email to finish setting up Earmark.", link, "Verify email"),
+        html: linkEmail("Confirm your email to finish setting up Eartone.", link, "Verify email"),
       });
     },
   },

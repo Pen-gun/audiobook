@@ -53,7 +53,7 @@ export function AdminSidebarContent({
           href="/admin"
           className="flex flex-col rounded-sm px-2 outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <span className="font-serif text-xl font-medium">Earmark</span>
+          <span className="font-serif text-xl font-medium">Eartone</span>
           <span className="text-label text-muted-foreground">Admin</span>
         </Link>
       </Close>
@@ -84,7 +84,7 @@ export function AdminSidebarContent({
         <Close enabled={inSheet}>
           <Link href="/" className={cn(ITEM, "text-muted-foreground hover:text-foreground")}>
             <ArrowLeft className="size-4" aria-hidden />
-            Back to Earmark
+            Back to Eartone
           </Link>
         </Close>
         <div className="flex items-center gap-2 px-3">
