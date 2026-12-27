@@ -15,6 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useMe } from "@/features/access-control/api/use-me";
 import { usePlayBook } from "@/features/player/api/use-play-book";
 import type { BookDetail, Bookmark } from "@/lib/api-types";
+import { collapseOnRemove } from "@/lib/collapse-on-remove";
 import { formatClock } from "@/lib/format";
 import { useBookmarks } from "../api/use-bookmarks";
 import { useDeleteBookmark } from "../api/use-delete-bookmark";
@@ -77,7 +78,7 @@ function BookmarkRow({
   }
 
   return (
-    <li className="flex flex-col gap-2 border-b border-border py-3 last:border-b-0">
+    <li ref={collapseOnRemove} className="flex flex-col gap-2 border-b border-border py-3 last:border-b-0">
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
           <p className="text-small font-medium tabular-nums">{label}</p>

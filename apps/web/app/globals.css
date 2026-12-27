@@ -145,6 +145,20 @@
 
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --ease-out-slow: cubic-bezier(0.4, 0, 1, 1);
+
+  /* A lucide Check that draws itself: put it on the icon's path. The path (23 long) starts at the long arm's tip, so
+     a negative offset draws it from the short arm, as by hand. */
+  --animate-check-draw: check-draw 480ms var(--ease-standard) both;
+  @keyframes check-draw {
+    from {
+      stroke-dasharray: 24;
+      stroke-dashoffset: -24;
+    }
+    to {
+      stroke-dasharray: 24;
+      stroke-dashoffset: 0;
+    }
+  }
 }
 
 /*

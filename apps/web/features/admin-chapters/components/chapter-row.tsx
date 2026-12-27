@@ -4,7 +4,7 @@ import type { AdminChapter } from "@audiobook/shared";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { GripVertical, MoreHorizontal, Play, Square } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { InlineTitleEdit } from "@/components/admin/inline-title-edit";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,6 +13,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { collapseOnRemove } from "@/lib/collapse-on-remove";
 import { formatClock } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -48,6 +49,17 @@ export function ChapterRow({
     id: chapter.id,
     disabled: !canEdit,
   });
+  const rowRef = useCallback(
+    (row: HTMLLIElement | null) => {
+      setNodeRef(row);
+      const collapse = collapseOnRemove(row);
+      return () => {
+        setNodeRef(null);
+        collapse?.();
+      };
+    },
+    [setNodeRef],
+  );
   const [renaming, setRenaming] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
 
@@ -63,7 +75,7 @@ export function ChapterRow({
 
   return (
     <li
-      ref={setNodeRef}
+      ref={rowRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn("border-b bg-card py-2 last:border-b-0", isDragging && "relative z-10 shadow-popover")}
     >

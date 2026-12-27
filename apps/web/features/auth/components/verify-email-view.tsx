@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { CheckDraw } from "@/components/check-draw";
 import { Button } from "@/components/ui/button";
 import { useMe } from "@/features/access-control/api/use-me";
 import { authClient } from "@/lib/auth-client";
@@ -64,6 +65,9 @@ function Verified() {
   const { data: me, isPending } = useMe();
   return (
     <div className="flex flex-col gap-6">
+      <span className="flex size-12 items-center justify-center rounded-full bg-accent text-accent-foreground">
+        <CheckDraw className="size-6" />
+      </span>
       <AuthHeading
         focusOnMount
         title="Your email is verified"

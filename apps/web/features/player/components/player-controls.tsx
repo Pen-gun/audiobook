@@ -4,6 +4,7 @@ import { CircleAlert, RotateCcw, RotateCw, SkipBack, SkipForward } from "lucide-
 import { useState } from "react";
 import { BookCover } from "@/components/book/book-cover";
 import { PlayButton } from "@/components/book/play-button";
+import { CheckDraw } from "@/components/check-draw";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { durationValueText, formatClock } from "@/lib/format";
@@ -73,7 +74,12 @@ export function BookTitle({ className, as: Tag = "p" }: { className?: string; as
   return (
     <Tag className={cn("block truncate text-small font-medium", className)}>
       {title}
-      {ended ? <span className="ml-2 text-caption font-normal text-muted-foreground">Finished</span> : null}
+      {ended ? (
+        <span className="ml-2 text-caption font-normal text-muted-foreground">
+          <CheckDraw className="mr-1 inline size-3.5 align-[-0.2em] text-primary" />
+          Finished
+        </span>
+      ) : null}
     </Tag>
   );
 }

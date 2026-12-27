@@ -16,6 +16,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { hasCode } from "@/features/admin/mutation-helpers";
 import { stacked } from "@/features/admin/stacked-table";
 import type { Genre } from "@/lib/api-types";
+import { collapseOnRemove } from "@/lib/collapse-on-remove";
 import { formatCount } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { nameError } from "../api/genre-cache";
@@ -54,7 +55,7 @@ function GenreRow({ genre, onGone }: { genre: Genre; onGone: (id: string) => voi
   }
 
   return (
-    <TableRow className={cn("relative", stacked.row)}>
+    <TableRow ref={collapseOnRemove} className={cn("relative", stacked.row)}>
       <TableCell className={cn(stacked.cell, "break-words max-md:w-full max-md:pr-12", renaming && "max-md:pl-1")}>
         {renaming ? (
           <InlineTitleEdit
