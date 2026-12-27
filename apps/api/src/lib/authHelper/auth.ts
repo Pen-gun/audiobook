@@ -3,6 +3,7 @@ import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { APIError } from "better-auth/api";
 
+import { existingAccountEmail, resetPasswordEmail, verifyEmail } from "#src/emails/auth-emails";
 import { buildIpAddressOptions } from "#src/lib/authHelper/ip-address";
 import { assertValidProfile } from "#src/lib/authHelper/profile";
 import { sendEmail } from "#src/lib/email";
@@ -30,12 +31,6 @@ const cookieDomain = process.env.COOKIE_DOMAIN?.trim() || undefined;
 // Client IP resolution for Better Auth's rate limiter (TRUSTED_PROXY_HEADERS / TRUSTED_PROXIES).
 const ipAddress = buildIpAddressOptions(process.env);
 
-const escapeHtml = (s: string) =>
-  s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-
-const linkEmail = (heading: string, link: string, cta: string) =>
-  `<p>${escapeHtml(heading)}</p><p><a href="${link}">${escapeHtml(cta)}</a></p><p>If the button does not work, copy this link: ${link}</p>`;
-
 export const auth = betterAuth({
   database: prismaAdapter(prisma, {
     provider: "postgresql",
@@ -52,23 +47,11 @@ export const auth = betterAuth({
     // web app signs in right after. The real owner of an existing email is told by email.
     autoSignIn: false,
     onExistingUserSignUp: async ({ user }) => {
-      void sendEmail({
-        to: user.email,
-        subject: "Someone tried to sign up with your email",
-        html: linkEmail(
-          "Someone tried to create an Eartone account with this email, which already has one. If it was you, sign in or reset your password.",
-          `${webUrl}/sign-in`,
-          "Sign in",
-        ),
-      });
+      void sendEmail({ to: user.email, ...(await existingAccountEmail(webUrl)) });
     },
     sendResetPassword: async ({ user, token }) => {
       const link = `${webUrl}/reset-password?token=${encodeURIComponent(token)}`;
-      void sendEmail({
-        to: user.email,
-        subject: "Reset your password",
-        html: linkEmail("Reset your Eartone password.", link, "Reset password"),
-      });
+      void sendEmail({ to: user.email, ...(await resetPasswordEmail(webUrl, link)) });
     },
   },
   emailVerification: {
@@ -78,11 +61,7 @@ export const auth = betterAuth({
     autoSignInAfterVerification: false,
     sendVerificationEmail: async ({ user, token }) => {
       const link = `${webUrl}/verify-email?token=${encodeURIComponent(token)}`;
-      void sendEmail({
-        to: user.email,
-        subject: "Verify your email address",
-        html: linkEmail("Confirm your email to finish setting up Eartone.", link, "Verify email"),
-      });
+      void sendEmail({ to: user.email, ...(await verifyEmail(webUrl, link)) });
     },
   },
   ...(googleId && googleSecret

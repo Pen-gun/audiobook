@@ -2,8 +2,9 @@
   "extends": "@audiobook/tsconfig/base.json",
   "compilerOptions": {
     "noEmit": true,
+    "jsx": "react-jsx",
     "types": ["node", "vitest/globals"]
   },
-  "include": ["src/**/*.ts", "scripts/**/*.ts","prisma/**/*.ts", "prisma.config.ts", "test/**/*.ts", "vitest.config.ts"],
+  "include": ["src/**/*.ts", "src/**/*.tsx", "scripts/**/*.ts","prisma/**/*.ts", "prisma.config.ts", "test/**/*.ts", "vitest.config.ts"],
   "exclude": ["node_modules", "dist", "generated"]
 }

@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { Resend } from "resend";
 
-export type EmailMsg = { to: string; subject: string; html: string };
+export type EmailMsg = { to: string; subject: string; html: string; text?: string };
 
 const outbox: EmailMsg[] = [];
 
@@ -36,7 +36,7 @@ export async function sendEmail(msg: EmailMsg): Promise<void> {
         return;
       }
       console.log(`[email] (no RESEND_API_KEY) to=${msg.to} subject=${msg.subject}
-${msg.html}`);
+${msg.text ?? msg.html}`);
       return;
     }
     resend ??= new Resend(apiKey);
@@ -45,6 +45,7 @@ ${msg.html}`);
       to: msg.to,
       subject: msg.subject,
       html: msg.html,
+      text: msg.text,
     });
     if (error) console.error("[email] Resend failed:", error);
   } catch (err) {

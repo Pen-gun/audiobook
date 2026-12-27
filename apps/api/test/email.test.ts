@@ -74,7 +74,7 @@ describe("auth email branding", () => {
     expect(res.status).toBe(200);
     const outbox = getOutbox();
     expect(outbox).toHaveLength(1);
-    expect(outbox[0]?.html).toContain("Reset your Eartone password.");
+    expect(outbox[0]?.html).toContain("Choose a new password for your Eartone account.");
   });
 
   it("verification email says Eartone", async () => {
@@ -84,6 +84,6 @@ describe("auth email branding", () => {
     });
     const outbox = getOutbox();
     expect(outbox).toHaveLength(1);
-    expect(outbox[0]?.html).toContain("Confirm your email to finish setting up Eartone.");
+    expect(outbox[0]?.html).toContain("Confirm your email to start listening on Eartone.");
   });
 });
