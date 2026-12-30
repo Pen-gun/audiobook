@@ -4,7 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
-import { Logo } from "@/components/logo";
+import { Wordmark } from "@/components/logo";
 import { initials } from "@/components/navbar/initials";
 import { isActive } from "@/components/navbar/is-active";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -54,7 +54,7 @@ export function AdminSidebarContent({
           href="/admin"
           className="flex flex-col rounded-sm px-2 outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <Logo />
+          <Wordmark />
           <span className="text-label text-muted-foreground">Admin</span>
         </Link>
       </Close>

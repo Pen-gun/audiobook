@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { Container } from "@/components/container";
-import { Logo } from "@/components/logo";
+import { Wordmark } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -55,8 +55,7 @@ export function Navbar() {
         <nav aria-label="Main" className="flex h-16 items-center gap-4">
           <MobileMenu />
           <Link href="/" aria-label="Gyanfy home" className="shrink-0">
-            {/* The narrowest phones have room for the name only. */}
-            <Logo markClassName="max-[359px]:hidden" />
+            <Wordmark />
           </Link>
           <NavLinks className="ml-2 hidden md:flex" />
           <div data-slot="nav-actions" className="ml-auto flex items-center gap-2">

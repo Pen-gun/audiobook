@@ -34,7 +34,7 @@ export function NavSearch() {
             placeholder="Search by title, author or narrator"
             value={value}
             onChange={(event) => setValue(event.target.value)}
-            className="w-52 pl-9 lg:w-80"
+            className="w-60 pl-9 lg:w-80"
           />
         </form>
       )}

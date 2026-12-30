@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { Container } from "@/components/container";
-import { Logo } from "@/components/logo";
+import { Wordmark } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { useMe } from "@/features/access-control/api/use-me";
 import { useSignOut } from "@/features/auth/hooks/use-sign-out";
@@ -54,7 +54,7 @@ export function Footer() {
         <div className="flex flex-col gap-8 md:flex-row md:gap-24">
           <div className="flex flex-col gap-2 md:w-72">
             <Link href="/" className="self-start">
-              <Logo />
+              <Wordmark />
             </Link>
             <p className="text-small text-muted-foreground">Audiobooks, free to stream.</p>
           </div>
