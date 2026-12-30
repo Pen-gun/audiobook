@@ -257,7 +257,7 @@ describe("useRequireListener", () => {
     expect(await screen.findByRole("heading", { name: title })).toBeInTheDocument();
     expect(
       screen.getByText(
-        "Eartone is free. Create an account to play books, pick up where you left off and keep a library.",
+        "Gyanfy is free. Create an account to play books, pick up where you left off and keep a library.",
       ),
     ).toBeInTheDocument();
   });

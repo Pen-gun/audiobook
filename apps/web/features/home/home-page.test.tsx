@@ -120,7 +120,7 @@ describe("prefetchDehydrated", () => {
 
 describe("generateMetadata", () => {
   it("the landing title is absolute, home goes through the template", async () => {
-    expect(await generateMetadata()).toEqual({ title: { absolute: "Eartone · Audiobooks, free to stream." } });
+    expect(await generateMetadata()).toEqual({ title: { absolute: "Gyanfy · Audiobooks, free to stream." } });
     h.me = ada;
     expect(await generateMetadata()).toEqual({ title: "Home" });
   });

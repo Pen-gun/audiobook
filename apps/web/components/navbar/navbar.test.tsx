@@ -79,7 +79,7 @@ describe("Navbar", () => {
     expect(screen.queryByRole("link", { name: "Library" })).toBeNull();
     expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/");
     expect(screen.getByRole("link", { name: "Browse" })).toHaveAttribute("href", "/browse");
-    expect(screen.getByRole("link", { name: "Eartone home" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "Gyanfy home" })).toHaveAttribute("href", "/");
     expect(screen.getByRole("navigation", { name: "Main" })).toBeInTheDocument();
   });
 

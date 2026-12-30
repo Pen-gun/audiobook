@@ -31,7 +31,7 @@ const TITLES: Record<GateReason, string> = {
   review: "Sign up to rate this book",
 };
 const SIGNUP_BODY =
-  "Eartone is free. Create an account to play books, pick up where you left off and keep a library.";
+  "Gyanfy is free. Create an account to play books, pick up where you left off and keep a library.";
 type OpenState = Extract<GateState, { open: true }>;
 function ResendButton({ email }: { email: string }) {
   const { send, state } = useResendVerification(email);

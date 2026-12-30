@@ -13,7 +13,7 @@ The footer is a calm close to each page: it repeats the main links, says where t
 ```
 ──────────────────────────────────────────────────────────────────────── 1px --border
                                                                           96px top padding (64 on phone)
-Eartone                         Listen            Account
+Gyanfy                         Listen            Account
 Audiobooks, free to stream.     Home              Sign in        ← signed out
                                 Browse            Sign up
                                 Library*          — or —
@@ -21,7 +21,7 @@ Audiobooks, free to stream.     Home              Sign in        ← signed out
                                                   Sign out
 
 Many recordings are public-domain readings from LibriVox volunteers.     ← caption, muted
-© 2026 Eartone                                                           ← caption, muted
+© 2026 Gyanfy                                                           ← caption, muted
                                                                           48px bottom padding
 ```
 `*` Library is shown only when signed in.
@@ -32,14 +32,14 @@ Many recordings are public-domain readings from LibriVox volunteers.     ← cap
 
 | Element | Detail |
 |---|---|
-| Wordmark | **Eartone**, Newsreader 500, 22px, links to `/`. |
+| Wordmark | **Gyanfy**, Newsreader 500, 22px, links to `/`. |
 | Tagline | **Audiobooks, free to stream.** `small`, `--muted-foreground`. |
 | Column headings | **Listen**, **Account**. `label` style, `--subtle-foreground`, as `<h2>` elements with the `label` visual style (one `h1` per page stays on the page). |
 | Listen links | **Home** `/` · **Browse** `/browse` · **Library** `/library` (signed in). `small`, `--foreground`, underline on hover. 8px apart. |
 | Account (signed out) | **Sign in** `/sign-in?returnTo={current}` · **Sign up** `/sign-up?returnTo={current}` (`useReturnTo` from S2, as in the navbar) |
 | Account (signed in) | **Your library** `/library` · **Sign out** (a button styled as a link, same behaviour as the navbar's) |
 | Credit | **Many recordings are public-domain readings from LibriVox volunteers.** The word **LibriVox** links to `https://librivox.org` (`rel="noopener"`, opens in the same tab). This is a factual credit: LibriVox imports link to LibriVox audio (platform spec §9). |
-| Copyright | **© {current year} Eartone**. The year comes from `new Date().getFullYear()` at render. |
+| Copyright | **© {current year} Gyanfy**. The year comes from `new Date().getFullYear()` at render. |
 
 Landmark: `<footer>` with `<nav aria-label="Footer">` around the two link columns.
 

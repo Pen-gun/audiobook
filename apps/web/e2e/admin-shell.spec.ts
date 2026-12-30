@@ -39,7 +39,7 @@ test.describe("moderator", () => {
     await page.goto("/admin");
     await expect(page).toHaveURL(/\/admin\/books$/);
     await expect(page.getByRole("heading", { level: 1, name: "Books" })).toBeVisible();
-    await expect(page).toHaveTitle("Books · Admin · Eartone");
+    await expect(page).toHaveTitle("Books · Admin · Gyanfy");
     if (testInfo.project.name !== "mobile") {
       const nav = adminNav(page);
       await expect(nav.getByRole("link", { name: "Books" })).toHaveAttribute("aria-current", "page");
@@ -63,7 +63,7 @@ test.describe("super admin", () => {
       await expect(nav.getByRole("link", { name, exact: true })).toBeVisible();
     }
     await expect(nav.getByRole("link")).toHaveCount(5);
-    await expect(page.getByRole("link", { name: "Back to Eartone" })).toHaveAttribute("href", "/");
+    await expect(page.getByRole("link", { name: "Back to Gyanfy" })).toHaveAttribute("href", "/");
     await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
   });
 
@@ -71,7 +71,7 @@ test.describe("super admin", () => {
     test.skip(testInfo.project.name !== "mobile", "phone only");
     await skipUnlessApi(page);
     await page.goto("/admin/books");
-    await expect(page.getByText("Eartone Admin · Books")).toBeVisible();
+    await expect(page.getByText("Gyanfy Admin · Books")).toBeVisible();
     await page.getByRole("button", { name: "Admin menu" }).tap();
     const dialog = page.getByRole("dialog", { name: "Admin menu" });
     await expect(dialog).toBeVisible();

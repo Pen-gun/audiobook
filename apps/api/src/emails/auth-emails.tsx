@@ -7,9 +7,9 @@ const color = {
   card: "#ffffff",
   foreground: "#1c1a17",
   muted: "#5f5a52",
-  primary: "#1f6f5c",
+  primary: "#5f6d29",
   onPrimary: "#ffffff",
-  wave: "#8fd8c0",
+  wave: "#c6d487",
   border: "#e4dfd7",
 };
 const sans = "-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
@@ -75,7 +75,7 @@ function AuthEmailLayout({ webUrl, preview, heading, body, cta, link, notYou }: 
                 alt=""
                 style={{ display: "inline-block", verticalAlign: "middle", borderRadius: 6, marginRight: 10 }}
               />
-              <span style={{ fontFamily: serif, fontSize: 22, verticalAlign: "middle" }}>Eartone</span>
+              <span style={{ fontFamily: serif, fontSize: 22, verticalAlign: "middle" }}>Gyanfy</span>
             </Link>
           </Section>
 
@@ -148,20 +148,20 @@ export const verifyEmail = (webUrl: string, link: string) =>
   build("Verify your email address", {
     webUrl,
     link,
-    preview: "Confirm your email to start listening on Eartone.",
+    preview: "Confirm your email to start listening on Gyanfy.",
     heading: "Your next listen is waiting",
-    body: "Confirm your email to start listening on Eartone. The link works for one hour.",
+    body: "Confirm your email to start listening on Gyanfy. The link works for one hour.",
     cta: "Verify email",
-    notYou: "Didn't sign up for Eartone? You can ignore this email.",
+    notYou: "Didn't sign up for Gyanfy? You can ignore this email.",
   });
 
 export const resetPasswordEmail = (webUrl: string, link: string) =>
   build("Reset your password", {
     webUrl,
     link,
-    preview: "Choose a new password for your Eartone account.",
+    preview: "Choose a new password for your Gyanfy account.",
     heading: "Let's get you back in",
-    body: "Choose a new password for your Eartone account. The link works once, for one hour. After you change it, you'll be signed out on all your devices.",
+    body: "Choose a new password for your Gyanfy account. The link works once, for one hour. After you change it, you'll be signed out on all your devices.",
     cta: "Reset password",
     notYou: "Didn't ask for this? Ignore this email and your password stays the same.",
   });
@@ -170,11 +170,11 @@ export const existingAccountEmail = (webUrl: string) =>
   build("Someone tried to sign up with your email", {
     webUrl,
     link: `${webUrl}/sign-in`,
-    preview: "You already have an Eartone account.",
+    preview: "You already have an Gyanfy account.",
     heading: "You already have an account",
     body: (
       <>
-        {"Someone just tried to sign up for Eartone with this email. If it was you, sign in instead. Forgotten your password? "}
+        {"Someone just tried to sign up for Gyanfy with this email. If it was you, sign in instead. Forgotten your password? "}
         <Link href={`${webUrl}/forgot-password`} style={{ color: color.primary, textDecoration: "underline" }}>
           Reset it here
         </Link>

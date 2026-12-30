@@ -12,7 +12,7 @@ async function noHorizontalScroll(page: Page) {
 test.describe("page (no API needed)", () => {
   test("shows the heading, the title and a column no wider than 400px", async ({ page }) => {
     await page.goto("/sign-in");
-    await expect(page).toHaveTitle("Sign in · Eartone");
+    await expect(page).toHaveTitle("Sign in · Gyanfy");
     const main = page.getByRole("main");
     await expect(main.getByRole("heading", { level: 1, name: "Welcome back" })).toBeVisible();
     await expect(main.getByText("Sign in to keep listening.")).toBeVisible();

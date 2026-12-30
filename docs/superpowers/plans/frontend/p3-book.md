@@ -37,7 +37,7 @@
 - Produces: `useBook(slug): UseQueryResult<BookDetail>`. `languageName(code: string): string`.
 
 - [ ] **Step 1: Write the failing tests:**
-  - `metadata`: `generateMetadata({ params: { slug } })` → title "The Silent Signal by Ada Author · Eartone", and `openGraph.images[0]` is the cover URL.
+  - `metadata`: `generateMetadata({ params: { slug } })` → title "The Silent Signal by Ada Author · Gyanfy", and `openGraph.images[0]` is the cover URL.
   - `404`: `serverFetchApi` throws `ApiError(…, 404, "BOOK_NOT_FOUND")` → `notFound` is called.
   - `hero renders`: the h1 title, "by" + author, "Narrated by …", genre links `/browse?genre=science-fiction`, strip labels NARRATOR, LENGTH, LANGUAGE, RELEASED, CHAPTERS.
   - `omits null narrator and year`.

@@ -21,7 +21,7 @@ const sans = Geist({
 });
 
 export const metadata: Metadata = {
-  title: { default: "Eartone", template: "%s · Eartone" },
+  title: { default: "Gyanfy", template: "%s · Gyanfy" },
   description: "Audiobooks, free to stream.",
 };
 

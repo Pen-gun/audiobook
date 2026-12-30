@@ -12,8 +12,8 @@
   --card-foreground: #1c1a17;
   --popover: #ffffff;
   --popover-foreground: #1c1a17;
-  --primary: #1f6f5c;
-  --primary-hover: #185a4a;
+  --primary: #5f6d29;
+  --primary-hover: #4c5820;
   --primary-foreground: #ffffff;
   --secondary: #f2efea;
   --secondary-foreground: #1c1a17;
@@ -21,13 +21,14 @@
   --placeholder: #e9e4dc;
   --muted-foreground: #5f5a52;
   --subtle-foreground: #736d64;
-  --accent: #e3efea;
-  --accent-foreground: #185a4a;
+  --accent: #edf0dc;
+  --accent-foreground: #4c5820;
   --destructive: #b42318;
   --warning: #8a5a00;
   --border: #e4dfd7;
   --input: #8f887d;
-  --ring: #1f6f5c;
+  --ring: #5f6d29;
+  --logo: #6b7a2f;
 
   --radius: var(--radius-md);
 
@@ -43,22 +44,23 @@
   --card-foreground: #f2efea;
   --popover: #1c1b19;
   --popover-foreground: #f2efea;
-  --primary: #6cc3a8;
-  --primary-hover: #86d2ba;
-  --primary-foreground: #0b1f19;
+  --primary: #b5c46a;
+  --primary-hover: #c7d485;
+  --primary-foreground: #171b08;
   --secondary: #0e0d0c;
   --secondary-foreground: #f2efea;
   --muted: #0e0d0c;
   --placeholder: #302d2a;
   --muted-foreground: #a8a29a;
   --subtle-foreground: #8c867d;
-  --accent: #183129;
-  --accent-foreground: #a9e0cf;
+  --accent: #292e16;
+  --accent-foreground: #d3dda0;
   --destructive: #f2877e;
   --warning: #e0b04f;
   --border: #2b2926;
   --input: #6b665f;
-  --ring: #6cc3a8;
+  --ring: #b5c46a;
+  --logo: #b5c46a;
 }
 
 /*
@@ -73,22 +75,22 @@
     --foreground: #faf8f5;
     --card: #1c1a17;
     --card-foreground: #faf8f5;
-    --primary: #8fd8c0;
-    --primary-hover: #a9e4d0;
-    --primary-foreground: #0b1f19;
+    --primary: #c6d487;
+    --primary-hover: #d6e1a3;
+    --primary-foreground: #171b08;
     --secondary: rgb(255 255 255 / 0.08);
     --secondary-foreground: #faf8f5;
     --muted: rgb(255 255 255 / 0.08);
     --placeholder: rgb(255 255 255 / 0.16);
     --muted-foreground: #e9e5de;
     --subtle-foreground: #d8d3cb;
-    --accent: rgb(143 216 192 / 0.2);
-    --accent-foreground: #d5f5ea;
+    --accent: rgb(198 212 135 / 0.2);
+    --accent-foreground: #eaf0cc;
     --destructive: #ffb4ab;
     --warning: #f2c879;
     --border: rgb(255 255 255 / 0.18);
     --input: #a8a39b;
-    --ring: #8fd8c0;
+    --ring: #c6d487;
 
     background-color: var(--background);
     color: var(--foreground);
@@ -130,6 +132,7 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-logo: var(--logo);
 
 }
 
@@ -191,12 +194,6 @@
 }
 
 /* Type scale. Phone sizes apply below md (768px). */
-@utility text-wordmark {
-  font-family: var(--font-serif);
-  font-weight: 500;
-  font-size: 1.375rem;
-  line-height: 1.75rem;
-}
 @utility text-display {
   font-family: var(--font-serif);
   font-weight: 500;

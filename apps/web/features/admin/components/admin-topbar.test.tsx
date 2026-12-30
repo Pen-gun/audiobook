@@ -10,5 +10,5 @@ it("is a banner landmark, so nothing on the phone page is outside one", () => {
   renderAdmin(<AdminTopbar user={adminMe!.user} initialPermissions={permissions} />);
   const banner = within(screen.getByRole("banner"));
   expect(banner.getByRole("button", { name: "Admin menu" })).toBeInTheDocument();
-  expect(banner.getByText("Eartone Admin · Books")).toBeInTheDocument();
+  expect(banner.getByText("Gyanfy Admin · Books")).toBeInTheDocument();
 });

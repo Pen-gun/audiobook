@@ -55,7 +55,7 @@ Genre                      Language             Length
 
 | Element | Copy and behaviour |
 |---|---|
-| `<title>` | **Browse · Eartone**. With `q`: **"{q}" · Browse · Eartone** |
+| `<title>` | **Browse · Gyanfy**. With `q`: **"{q}" · Browse · Gyanfy** |
 | h1 | **Browse** |
 | Search | Placeholder **Search by title, author or narrator**. `aria-label="Search books"`, `type="search"`. A clear button `×` (`aria-label="Clear search"`) appears when there's text. Typing updates `q` in the URL after a 300ms debounce (history `replace`). Enter commits immediately. Autofocus when the URL has `focus=search`; the param is then removed. |
 | Genre | Radio list (`RadioGroup`) inside a Popover (desktop) or the Sheet (phone). The first option is **Any genre**. Options come from `GET /api/genres`, label **{name}**, with the count `{bookCount}` muted on the right. Value = `genre.slug`. Trigger label: **Genre** or the selected genre name. |

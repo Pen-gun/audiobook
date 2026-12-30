@@ -90,7 +90,7 @@ The sections below the hero line up with the details column (column 5 onwards). 
 
 | Element | Copy and behaviour |
 |---|---|
-| `<title>` / meta | `{title} by {authorName} · Eartone`. Description: the first 160 characters of `description` (or **Listen to {title} by {authorName} on Eartone.**). Open Graph image: `coverUrl`. |
+| `<title>` / meta | `{title} by {authorName} · Gyanfy`. Description: the first 160 characters of `description` (or **Listen to {title} by {authorName} on Gyanfy.**). Open Graph image: `coverUrl`. |
 | Genres line | Genre names joined by ` · ` in the `label` style, each linking to `/browse?genre={slug}`. Hidden if there are none. |
 | Author | **by {authorName}**, the word "by" in `--muted-foreground`. |
 | Narrator | **Narrated by {narrator}**. Omitted when `null`. |

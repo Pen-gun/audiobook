@@ -33,7 +33,7 @@ This map lives in `features/admin/sections.ts` as `ADMIN_SECTIONS: { key, label,
 **Desktop (≥ lg)**
 ```
 ┌──────────────┬─────────────────────────────────────────────────────────────────┐
-│ Eartone      │  Books                                         [New book]       │ ← AdminPageHeader
+│ Gyanfy      │  Books                                         [New book]       │ ← AdminPageHeader
 │ ADMIN        │  Add, edit and publish books.                                   │   h1 serif + small muted
 │              │ ─────────────────────────────────────────────────────────────── │
 │ ▌Books       │                                                                 │
@@ -45,7 +45,7 @@ This map lives in `features/admin/sections.ts` as `ADMIN_SECTIONS: { key, label,
 │              │                                                                 │
 │ ──────────── │                                                                 │
 │ ← Back to    │                                                                 │
-│   Eartone    │                                                                 │
+│   Gyanfy    │                                                                 │
 │ (PL) Paras   │                                                                 │
 │   Sign out   │                                                                 │
 └──────────────┴─────────────────────────────────────────────────────────────────┘
@@ -56,7 +56,7 @@ This map lives in `features/admin/sections.ts` as `ADMIN_SECTIONS: { key, label,
 **Tablet and phone (< lg)**
 ```
 ┌──────────────────────────────────────────┐
-│ ☰  Eartone Admin · Books                 │  56px top bar; ☰ opens a left Sheet with the sidebar content
+│ ☰  Gyanfy Admin · Books                 │  56px top bar; ☰ opens a left Sheet with the sidebar content
 └──────────────────────────────────────────┘
 │ Books                         [New book] │
 │ Add, edit and publish books.             │
@@ -67,14 +67,14 @@ This map lives in `features/admin/sections.ts` as `ADMIN_SECTIONS: { key, label,
 
 | Element | Detail |
 |---|---|
-| Wordmark | **Eartone** (Newsreader 500, 20px) with **ADMIN** under it in the `label` style. Links to `/admin`. |
+| Wordmark | **Gyanfy** (Newsreader 500, 20px) with **ADMIN** under it in the `label` style. Links to `/admin`. |
 | Nav items | Labels **Books**, **Imports**, **Genres**, **Users**, **Roles**. 40px rows, `small` 500. |
-| Back link | **Back to Eartone** → `/`, with an `ArrowLeft` icon. |
+| Back link | **Back to Gyanfy** → `/`, with an `ArrowLeft` icon. |
 | User block | Avatar 28px + name (`small`, truncated). **Sign out** link-button (`useSignOut`). |
 | `AdminPageHeader` | Props `{ title: string; description?: string; actions?: ReactNode }`. The title is the page's `h1` (serif, `h1` size on desktop, `h2` size below `md`). The description is `small` muted. Actions sit on the right (≥ md) or under the description (phone). A bottom rule follows, with 24px spacing. |
-| Phone top bar | `☰` (`aria-label="Admin menu"`), then **Eartone Admin · {section label}**. |
+| Phone top bar | `☰` (`aria-label="Admin menu"`), then **Gyanfy Admin · {section label}**. |
 | `/admin` index | Server redirect to the first section in `ADMIN_SECTIONS` order that the user can open. |
-| Document title | `"{Section} · Admin · Eartone"` through `metadata.title` in each page. |
+| Document title | `"{Section} · Admin · Gyanfy"` through `metadata.title` in each page. |
 
 ## Guarding
 

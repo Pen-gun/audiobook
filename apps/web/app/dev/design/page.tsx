@@ -55,7 +55,7 @@ export default function DesignPage() {
   return (
     <main id="main" tabIndex={-1} className="mx-auto flex outline-none max-w-5xl flex-col gap-10 px-4 py-8 md:px-8">
       <header className="flex items-center justify-between gap-4">
-        <h1 className="text-h1 font-serif">Eartone · design reference</h1>
+        <h1 className="text-h1 font-serif">Gyanfy · design reference</h1>
         <ThemeToggle />
       </header>
 

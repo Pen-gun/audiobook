@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { Container } from "@/components/container";
+import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { useMe } from "@/features/access-control/api/use-me";
 import { useSignOut } from "@/features/auth/hooks/use-sign-out";
@@ -52,8 +53,8 @@ export function Footer() {
       <Container className="flex flex-col gap-8">
         <div className="flex flex-col gap-8 md:flex-row md:gap-24">
           <div className="flex flex-col gap-2 md:w-72">
-            <Link href="/" className="text-wordmark text-foreground">
-              Eartone
+            <Link href="/" className="self-start">
+              <Logo />
             </Link>
             <p className="text-small text-muted-foreground">Audiobooks, free to stream.</p>
           </div>
@@ -118,7 +119,7 @@ export function Footer() {
         </p>
         {/* suppressHydrationWarning: the server and browser may disagree across New Year's. */}
         <p className="text-caption text-muted-foreground" suppressHydrationWarning>
-          © {new Date().getFullYear()} Eartone
+          © {new Date().getFullYear()} Gyanfy
         </p>
       </Container>
     </footer>

@@ -35,7 +35,7 @@ No end user sees S1 directly. Developers see `/dev/design`, which is the visual 
 
 ```
 ┌────────────────────────────────────────────────────────────────────────┐
-│ Eartone · design reference                       [Light|Dark|System]  │
+│ Gyanfy · design reference                       [Light|Dark|System]  │
 ├────────────────────────────────────────────────────────────────────────┤
 │ Colour                                                                 │
 │ [■ background] [■ card] [■ muted] [■ border] [■ input] [■ foreground]  │

@@ -4,6 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { Logo } from "@/components/logo";
 import { initials } from "@/components/navbar/initials";
 import { isActive } from "@/components/navbar/is-active";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -53,7 +54,7 @@ export function AdminSidebarContent({
           href="/admin"
           className="flex flex-col rounded-sm px-2 outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <span className="font-serif text-xl font-medium">Eartone</span>
+          <Logo />
           <span className="text-label text-muted-foreground">Admin</span>
         </Link>
       </Close>
@@ -84,7 +85,7 @@ export function AdminSidebarContent({
         <Close enabled={inSheet}>
           <Link href="/" className={cn(ITEM, "text-muted-foreground hover:text-foreground")}>
             <ArrowLeft className="size-4" aria-hidden />
-            Back to Eartone
+            Back to Gyanfy
           </Link>
         </Close>
         <div className="flex items-center gap-2 px-3">

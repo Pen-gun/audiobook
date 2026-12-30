@@ -1,4 +1,4 @@
-# Eartone web app: doc index
+# Gyanfy web app: doc index
 
 Start here. The frontend (`apps/web`) is split into **shared pieces** and **pages**. Each piece has:
 
@@ -70,7 +70,7 @@ The user accepted every recommendation below ("Sub agent with your suggestion"):
 | 2 | Move the response DTOs into `packages/shared/src/dto.ts`; the web imports them from `@audiobook/shared` | S0 Task 2 |
 | 3 | Fixed language list in `apps/web/lib/languages.ts` | P2 |
 | 4 | `NEXT_PUBLIC_GOOGLE_AUTH=1` shows the Google button | S2, P5 |
-| 5 | Rename the emails to Eartone | S2 Task 4 |
+| 5 | Rename the emails to Gyanfy | S2 Task 4 |
 | 6 | Store the LibriVox title on `ImportJob` (nullable, filled when the worker fetches the book) | S0 Task 3 |
 | 7 | Accept abandoned uploads for now | — |
 
@@ -94,7 +94,7 @@ S0 runs before S1. It changes only the API and `packages/shared`.
 4. **The web can't tell whether Google sign-in is configured.**
    - The API only enables Google when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set, and exposes no flag.
    - The docs use a web env var, `NEXT_PUBLIC_GOOGLE_AUTH=1`, to show the Google button. Both sides must be configured together.
-5. **Emails say "Audiobook".** Renaming them to "Eartone" is a one-line change in `apps/api/src/lib/authHelper/auth.ts`. It is included as a task in S2's plan. Say no if you want the API untouched.
+5. **Emails say "Audiobook".** Renaming them to "Gyanfy" is a one-line change in `apps/api/src/lib/authHelper/auth.ts`. It is included as a task in S2's plan. Say no if you want the API untouched.
 6. **Import jobs have no title** (A4). `ImportJob` stores only the LibriVox id, so Recent imports shows `#4711` until the job is done, plus the remembered title for jobs started in the same browser session. I recommend the API saving the title on the job (one nullable column).
 7. **Abandoned uploads stay in storage** (A2, A3). If an admin cancels an upload, or uploads a cover and then doesn't save, the object is never removed. There's no endpoint to delete an unused upload. My call: accept it for now, and add a bucket lifecycle rule or a cleanup job later.
 

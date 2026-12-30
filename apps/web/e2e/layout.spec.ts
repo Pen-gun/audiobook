@@ -8,7 +8,7 @@ for (const url of ["/nope", "/nope/deeper/still", "/e2e-fixtures/not-found"]) {
     await expect(page.getByRole("heading", { level: 1, name: "Page not found" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Go to home" })).toHaveAttribute("href", "/");
     // The (main) layout supplies the navbar and a single #main landmark around the 404 body.
-    await expect(page.locator("header").getByRole("link", { name: "Eartone" })).toBeVisible();
+    await expect(page.locator("header").getByRole("link", { name: "Gyanfy" })).toBeVisible();
     await expect(page.locator("#main")).toHaveCount(1);
     await expect(page.locator("#main").getByRole("heading", { name: "Page not found" })).toBeVisible();
     await expect(page.locator("main")).toHaveCount(1);
@@ -152,9 +152,9 @@ for (const { width, gutter } of [
     const header = page.getByRole("banner");
     const actions = (await header.locator("[data-slot=nav-actions]").boundingBox())!;
     expect(actions.x + actions.width).toBe(width - gutter);
-    const inFooter = (await page.getByRole("contentinfo").getByRole("link", { name: "Eartone" }).boundingBox())!;
+    const inFooter = (await page.getByRole("contentinfo").getByRole("link", { name: "Gyanfy" }).boundingBox())!;
     expect(inFooter.x).toBe(gutter);
     // On phones the menu button comes before the wordmark.
-    if (width >= 768) expect((await header.getByRole("link", { name: "Eartone home" }).boundingBox())!.x).toBe(gutter);
+    if (width >= 768) expect((await header.getByRole("link", { name: "Gyanfy home" }).boundingBox())!.x).toBe(gutter);
   });
 }

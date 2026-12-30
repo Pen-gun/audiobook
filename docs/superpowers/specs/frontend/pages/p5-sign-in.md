@@ -13,7 +13,7 @@ Signed-out visitors sign in with email + password, or Google when enabled, and r
 ## Wireframe (the same at every width; the column is max 400px, from S3)
 
 ```
-                 Eartone
+                 Gyanfy
  Welcome back                              (h1 serif, h2 size on phone)
  Sign in to keep listening.                (body, muted)
  24px
@@ -25,14 +25,14 @@ Signed-out visitors sign in with email + password, or Google when enabled, and r
  ───────────────  or  ───────────────       (only if Google enabled)
  [  G  Continue with Google     ]           secondary lg, full width
  24px
- New to Eartone? Create an account          (small; link)
+ New to Gyanfy? Create an account          (small; link)
 ```
 
 ## Components and copy
 
 | Element | Copy and behaviour |
 |---|---|
-| `<title>` | **Sign in · Eartone** |
+| `<title>` | **Sign in · Gyanfy** |
 | h1 / sub | **Welcome back** / **Sign in to keep listening.** |
 | Email | Label **Email**, `type="email"`, `autoComplete="email"`, required. Empty → **Enter your email.** Invalid → **Enter a valid email address.** |
 | Password | Label **Password**, `type="password"`, `autoComplete="current-password"`, required → **Enter your password.** The toggle is an icon button **Show password** / **Hide password** (`aria-pressed`). |
@@ -44,7 +44,7 @@ Signed-out visitors sign in with email + password, or Google when enabled, and r
 | Network | Alert: the S2 offline message. |
 | Google | **Continue with Google** (shown when `GOOGLE_AUTH_ENABLED`) → `authClient.signIn.social({ provider: "google", callbackURL: origin + returnTo, errorCallbackURL: origin + "/sign-in?error=google" + (returnTo !== "/" ? "&returnTo=" + encodeURIComponent(returnTo) : "") })` |
 | `?error=google` | Alert: **Google sign-in didn't work. Try again or use your email.** |
-| Switch link | **New to Eartone?** + link **Create an account** → `/sign-up?returnTo=…` |
+| Switch link | **New to Gyanfy?** + link **Create an account** → `/sign-up?returnTo=…` |
 
 **Flow:**
 1. Validate with zod (`email`, `password` non-empty).

@@ -31,7 +31,7 @@ function expectExpiredView(page: Page) {
 test.describe("page (no API needed)", () => {
   test("shows the form and the document title when the link has a token", async ({ page }) => {
     await page.goto("/reset-password?token=abc");
-    await expect(page).toHaveTitle("New password · Eartone");
+    await expect(page).toHaveTitle("New password · Gyanfy");
     const main = page.getByRole("main");
     await expect(main.getByRole("heading", { level: 1, name: "Choose a new password" })).toBeVisible();
     await expect(main.getByText("At least 8 characters.")).toBeVisible();
@@ -42,7 +42,7 @@ test.describe("page (no API needed)", () => {
 
   test("no token shows the expired view and no form", async ({ page }) => {
     await page.goto("/reset-password");
-    await expect(page).toHaveTitle("New password · Eartone");
+    await expect(page).toHaveTitle("New password · Gyanfy");
     await expectExpiredView(page);
   });
 

@@ -18,7 +18,7 @@ The navbar is the one header across the listener app. It gets people to Home, Br
 **Desktop (≥ lg, 1280 shown)**
 ```
 ┌──────────────────────────────────────────────────────────────────────────────────┐
-│ Eartone    Home   Browse   Library      [🔍 Search by title, author or narrator] ◐  (PL)▾ │
+│ Gyanfy    Home   Browse   Library      [🔍 Search by title, author or narrator] ◐  (PL)▾ │
 │            ▔▔▔▔                                                                   │
 └──────────────────────────────────────────────────────────────────────────────────┘
   64px tall · container 1280 · active link has 2px --primary underline
@@ -30,7 +30,7 @@ The navbar is the one header across the listener app. It gets people to Home, Br
 **Phone (< md)**
 ```
 ┌──────────────────────────────────────────┐
-│ ☰  Eartone                      🔍  (PL) │   signed out: ☰ Eartone  🔍  [Sign in]
+│ ☰  Gyanfy                      🔍  (PL) │   signed out: ☰ Gyanfy  🔍  [Sign in]
 └──────────────────────────────────────────┘
 ☰ opens a bottom Sheet:
 ┌──────────────────────────────────────────┐
@@ -61,7 +61,7 @@ The navbar is the one header across the listener app. It gets people to Home, Br
 
 | Element | Detail |
 |---|---|
-| Wordmark | Text **Eartone**, Newsreader 500, 22px, links to `/`, `aria-label="Eartone home"`. |
+| Wordmark | Text **Gyanfy**, Newsreader 500, 22px, links to `/`, `aria-label="Gyanfy home"`. |
 | Nav links | **Home** `/` · **Browse** `/browse` · **Library** `/library` (signed in only). `small` 500, ghost style. Active (pathname match; `/` exact, the others by prefix) → `aria-current="page"` and a 2px `--primary` underline 20px below the text. |
 | Search (≥ md) | Input with a leading `Search` icon, placeholder **Search by title, author or narrator**, `aria-label="Search"`, width 320px (240 at md–lg). Submit (Enter) → `router.push("/browse?q=" + encodeURIComponent(value.trim()))`. An empty value goes to `/browse`. **Hidden on `/browse`**, which has its own field. |
 | Search (phone) | Icon button `aria-label="Search"` → `/browse?focus=search`. |

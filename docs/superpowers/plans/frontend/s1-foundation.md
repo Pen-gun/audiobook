@@ -51,7 +51,7 @@ apps/web/
 ### Task 1: Scaffold `apps/web` in the workspace
 
 **Files:**
-- Create: `apps/web/package.json`, `next.config.ts`, `tsconfig.json`, `postcss.config.mjs`, `app/layout.tsx` (minimal), `app/page.tsx` (temporary "Eartone" text, replaced by P1)
+- Create: `apps/web/package.json`, `next.config.ts`, `tsconfig.json`, `postcss.config.mjs`, `app/layout.tsx` (minimal), `app/page.tsx` (temporary "Gyanfy" text, replaced by P1)
 - Modify: `README.md` (layout table: `apps/web` row → "Next.js web app (port 3001)")
 - Delete: `prototype/web/`
 
@@ -103,7 +103,7 @@ expect(durationValueText(60, 60)).toBe("1 minute of 1 minute");
 **Interfaces:**
 - Produces: Tailwind utilities for every token, e.g. `bg-background`, `bg-card`, `bg-muted`, `text-foreground`, `text-muted-foreground`, `text-subtle-foreground`, `bg-primary`, `hover:bg-primary-hover`, `text-primary-foreground`, `bg-accent`, `text-accent-foreground`, `text-destructive`, `text-warning`, `border-border`, `border-input`, `ring-ring`, `font-serif`, `font-sans`. Radius utilities: `rounded-sm` (4px), `rounded-md` (8px), `rounded-lg` (12px). Type utilities defined with `@utility` in `globals.css`: `text-display`, `text-h1`, `text-h2`, `text-h3`, `text-body-lg`, `text-label`, `text-caption`, each with the design system §3 size, line height, family and weight, plus the phone sizes below `md`. Motion: `--ease-standard: cubic-bezier(0.2,0,0,1)`, durations `--duration-fast: 120ms`, `--duration-base: 200ms`, `--duration-slow: 320ms`, all zeroed under `prefers-reduced-motion: reduce`.
 - Produces: `<ThemeToggle />`.
-- Produces: `app/layout.tsx` renders `<html lang="en" suppressHydrationWarning className={`${serif.variable} ${sans.variable}`}>`, a body with `bg-background text-foreground font-sans antialiased`, `<a href="#main" className="sr-only focus:not-sr-only …">Skip to content</a>`, `<ThemeProvider>` and `<Toaster position="bottom-center" />` (sonner). `metadata = { title: { default: "Eartone", template: "%s · Eartone" }, description: "Audiobooks, free to stream." }`.
+- Produces: `app/layout.tsx` renders `<html lang="en" suppressHydrationWarning className={`${serif.variable} ${sans.variable}`}>`, a body with `bg-background text-foreground font-sans antialiased`, `<a href="#main" className="sr-only focus:not-sr-only …">Skip to content</a>`, `<ThemeProvider>` and `<Toaster position="bottom-center" />` (sonner). `metadata = { title: { default: "Gyanfy", template: "%s · Gyanfy" }, description: "Audiobooks, free to stream." }`.
 
 - [ ] **Step 1: Write the failing e2e test** `e2e/smoke.spec.ts`:
   - `test("dark persists across reload without flash")`: go to `/dev/design`, open the Theme menu, choose **Dark**, and expect `html` to have class `dark`. Then reload, and immediately after `domcontentloaded` expect `html` to have class `dark`.

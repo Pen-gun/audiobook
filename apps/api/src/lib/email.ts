@@ -11,7 +11,7 @@ export const clearOutbox = (): void => {
   outbox.length = 0;
 };
 
-const DEFAULT_FROM = "Eartone <onboarding@resend.dev>";
+const DEFAULT_FROM = "Gyanfy <onboarding@resend.dev>";
 
 let resend: Resend | undefined;
 

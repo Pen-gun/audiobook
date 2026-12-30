@@ -27,7 +27,7 @@ async function expectNoOverlap(page: Page) {
   const header = page.locator("header").first();
   await expect(header.getByRole("button", { name: "Menu", exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  const wordmark = await header.getByRole("link", { name: "Eartone home" }).boundingBox();
+  const wordmark = await header.getByRole("link", { name: "Gyanfy home" }).boundingBox();
   const actions = await header.locator("[data-slot=nav-actions]").boundingBox();
   expect(wordmark).not.toBeNull();
   expect(actions).not.toBeNull();

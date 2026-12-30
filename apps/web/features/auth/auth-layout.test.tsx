@@ -9,7 +9,7 @@ describe("(auth) layout", () => {
         <p>page</p>
       </AuthLayout>,
     );
-    expect(screen.getByRole("banner")).toContainElement(screen.getByRole("link", { name: "Eartone" }));
+    expect(screen.getByRole("banner")).toContainElement(screen.getByRole("link", { name: "Gyanfy" }));
     expect(screen.getByRole("main")).toHaveTextContent("page");
   });
 });

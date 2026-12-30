@@ -14,13 +14,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const book = await getServerBook(slug);
   const description = book.description?.trim()
     ? book.description.trim().slice(0, DESCRIPTION_MAX)
-    : `Listen to ${book.title} by ${book.authorName} on Eartone.`;
+    : `Listen to ${book.title} by ${book.authorName} on Gyanfy.`;
   return {
-    // The layout's template adds "· Eartone".
+    // The layout's template adds "· Gyanfy".
     title: `${book.title} by ${book.authorName}`,
     description,
     openGraph: {
-      title: `${book.title} by ${book.authorName} · Eartone`,
+      title: `${book.title} by ${book.authorName} · Gyanfy`,
       description,
       ...(book.coverUrl ? { images: [book.coverUrl] } : {}),
     },

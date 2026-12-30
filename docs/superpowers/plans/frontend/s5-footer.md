@@ -37,7 +37,7 @@
 - [ ] **Step 1: Write the failing tests:**
   - `signed out links`: links with names "Sign in" (`/sign-in`) and "Sign up" (`/sign-up`). No link named "Library".
   - `signed in links`: "Your library", the button "Sign out", and the link "Library".
-  - `uses current year`: `vi.setSystemTime(new Date("2027-01-01"))` → the text "© 2027 Eartone".
+  - `uses current year`: `vi.setSystemTime(new Date("2027-01-01"))` → the text "© 2027 Gyanfy".
   - `no h1 in footer`: `queryByRole("heading", { level: 1 })` is null. The headings "Listen" and "Account" are level 2.
   - `librivox link`: `href="https://librivox.org"` and `rel` contains `noopener`.
   - `sign out once`: two quick clicks → `authClient.signOut` called once.

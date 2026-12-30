@@ -64,7 +64,7 @@ describe("Footer", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2027-01-01T12:00:00Z"));
     renderFooter();
-    expect(screen.getByText("© 2027 Eartone")).toBeInTheDocument();
+    expect(screen.getByText("© 2027 Gyanfy")).toBeInTheDocument();
   });
 
   it("no h1 in footer", () => {

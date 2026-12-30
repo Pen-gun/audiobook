@@ -32,7 +32,7 @@ A signed-out visitor who forgot their password enters their email and gets a res
 
 | Element | Copy and behaviour |
 |---|---|
-| `<title>` | **Reset password · Eartone** |
+| `<title>` | **Reset password · Gyanfy** |
 | h1 / sub | **Reset your password** / **Enter the email you signed up with and we'll send you a link.** |
 | Email | As P5, same validation messages |
 | Submit | **Send reset link** |
